@@ -47,6 +47,12 @@ func _ready() -> void:
 	_start(_max_health)
 	marker.radius = Data.pixels(_stats.swing_radius) if not _shoots() else BODY_RADIUS * 1.8
 	marker.visible = false
+	died.connect(_burst)
+
+
+func _burst() -> void:
+	var direction := _last_hit.push.normalized() if _last_hit != null else Vector2.ZERO
+	Feel.killed(sprite, direction, Color(str(_stats.color)))
 
 
 func _shoots() -> bool:
@@ -78,7 +84,7 @@ func _physics_process(delta: float) -> void:
 					else:
 						_swing()
 	if _push_left > 0.0:
-		velocity = _push_velocity
+		velocity = _push_velocity + (Vector2.ZERO if _staggered else velocity)
 	move_and_slide()
 	marker.visible = state == State.WINDUP or _swing_shown > 0.0
 	marker.position = Vector2.ZERO if _shoots() else facing * Data.pixels(_stats.swing_forward)
@@ -112,6 +118,7 @@ func _is_way_clear() -> bool:
 
 ## Aimed where the target is now, but slow enough to walk out of the way.
 func _shoot(direction: Vector2) -> void:
+	Feel.sound("throw", 0.7)
 	var shot: Shot = SHOT_SCENE.instantiate()
 	shot.setup(self, direction, Hit.new(_damage), _stats.shot_speed, _stats.shot_range, PLAYER_LAYER)
 	shot.modulate = SHOT_COLOR
@@ -120,6 +127,7 @@ func _shoot(direction: Vector2) -> void:
 
 
 func _swing() -> void:
+	Feel.sound("swing", 0.8)
 	_swing_shown = SWING_SHOWN
 	var centre := global_position + facing * Data.pixels(_stats.swing_forward)
 	for victim in _fighters_in(centre, Data.pixels(_stats.swing_radius), PLAYER_LAYER):

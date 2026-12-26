@@ -1,0 +1,12 @@
+{
+	"freeze_seconds": {"heaviest_hit": 0.08, "kill": 0.05, "last_kill": 0.13, "hurt": 0.09},
+	"freeze_from_weight": 0.2,
+	"shake_pixels": {"heaviest_hit": 5, "kill": 2.5, "last_kill": 5, "hurt": 8},
+	"shake_fade_seconds": 0.25,
+	"heavy_from_weight": 0.5,
+	"number_seconds": 0.6,
+	"hurt_edge_seconds": 0.6,
+	"kill_fly_seconds": 0.13,
+	"kill_fly_distance": 130,
+	"volume_db": -6
+}

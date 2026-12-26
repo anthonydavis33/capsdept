@@ -8,6 +8,7 @@ const Vitals := preload("res://scripts/core/vitals.gd")
 const WORLD_LAYER := 1
 const PLAYER_LAYER := 2
 const ENEMY_LAYER := 4
+const Feel := preload("res://scripts/game/feel.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const DIRECTIONS := 8
 const FLASH := Color(3.0, 3.0, 3.0)
@@ -21,6 +22,8 @@ var facing := Vector2.RIGHT
 var _flash := 0.0
 var _push_velocity := Vector2.ZERO
 var _push_left := 0.0
+var _staggered := false  # a heavy push stops all other movement
+var _last_hit: Hit  # the one landing now, or null
 var _step := 0.0
 
 @onready var sprite: Sprite2D = $Sprite
@@ -29,18 +32,34 @@ var _step := 0.0
 
 func _start(max_health: float) -> void:
 	vitals = Vitals.new(max_health)
-	vitals.hurt.connect(func(_amount: float) -> void: _flash = FLASH_SECONDS)
+	vitals.hurt.connect(_on_hurt_by)
 	vitals.died.connect(func() -> void: died.emit())
+
+
+func _on_hurt_by(amount: float) -> void:
+	_flash = FLASH_SECONDS
+	if _last_hit == null:  # burning, poison
+		Feel.number(self, amount, effect_color(vitals.active_effects(), Color.WHITE), 14)
+
+
+## What a hit looks and sounds like. The player has their own.
+func _react(hit: Hit, damage: float) -> void:
+	Feel.landed(self, damage, hit)
 
 
 ## Every hit goes through here, whoever it comes from. Returns the damage done.
 func take_hit(hit: Hit) -> float:
+	_last_hit = hit
 	var done := vitals.damage(hit.damage)
+	_last_hit = null
+	_react(hit, done)
 	for effect in hit.effects:
 		vitals.apply_effect(effect, hit.lasting)
-	if hit.push != Vector2.ZERO:
+	var heavy: bool = hit.weight >= Data.feel.heavy_from_weight
+	if hit.push != Vector2.ZERO and (heavy or not _staggered or _push_left <= 0.0):
 		_push_velocity = hit.push / PUSH_SECONDS
 		_push_left = PUSH_SECONDS
+		_staggered = heavy
 	return done
 
 

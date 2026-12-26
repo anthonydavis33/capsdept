@@ -90,6 +90,15 @@ There are no fixed recipes. Discovering combinations is the fun.
 - The other elite room is an optional detour.
 - Numbers: `exits`, `elites` and what starts with them in `balance.json`. Code: `_place_exits` and `_place_elites` in `game/scripts/core/floor_plan.gd`.
 
+**Hits**
+- Every weapon has a weight from 0 to 1. Heavier hits freeze the game for a moment, shake the screen more and sound deeper. Knives do none of that, on purpose.
+- Every weapon pushes. A light push only slows an enemy down, and a heavy one stops it.
+- Damage numbers show on every hit: white normally, yellow for a crit, red on you.
+- Defeated enemies are knocked away and burst. The last one in a room gets a longer freeze.
+- After getting hurt or blocking, nothing can hurt you for 0.5 seconds, so a group can't hit you all at once.
+- Strengths: `game/data/feel.json`, plus `weight` and `push` in `weapons.json`. F5 in practice turns the effects and sounds off to compare. Pushes and the 0.5 seconds stay on, because they're rules.
+- Sounds are stand-ins made by script.
+
 **Going deeper** (depth = rooms from the start)
 - Enemies get 20% more health per room, and groups get bigger, up to 5.
 - Drops go from 5% Prime at depth 1 to 40% at depth 5.

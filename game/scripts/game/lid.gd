@@ -10,7 +10,7 @@ const CATCH_DISTANCE := 16.0
 const SPIN := 18.0
 
 var _thrower: Fighter
-var _make_hit: Callable  # -> Hit
+var _make_hit: Callable  # (victim) -> Hit
 var _direction: Vector2
 var _speed: float
 var _distance_left: float
@@ -59,7 +59,7 @@ func _physics_process(delta: float) -> void:
 		for victim in _touching(Fighter.ENEMY_LAYER):
 			if victim not in _touched:
 				_touched.append(victim)
-				_thrower.deal(_make_hit.call(), victim)
+				_thrower.deal(_make_hit.call(victim), victim)
 
 
 func _touching(layer: int) -> Array[Node2D]:

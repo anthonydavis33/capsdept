@@ -10,6 +10,7 @@ const Player := preload("res://scripts/game/player.gd")
 const Room := preload("res://scripts/game/room.gd")
 const Station := preload("res://scripts/game/station.gd")
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
+const Feel := preload("res://scripts/game/feel.gd")
 const Minimap := preload("res://scripts/game/minimap.gd")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const CAMERA_OFFSET := Vector2(-70, 16)  # leaves space for the text on the left
@@ -36,9 +37,11 @@ var _between_rooms := false
 @onready var message: Label = $Hud/Message
 @onready var prompt: Label = $Hud/Prompt
 @onready var minimap: Minimap = $Hud/Minimap
+@onready var feel: Feel = $Feel
 
 
 func _ready() -> void:
+	feel.setup(camera)
 	SaveFile.restore(run, save_path)
 	station.setup(run.cooking)
 	run.cooking.eaten.connect(_save_in_kitchen)
@@ -97,7 +100,7 @@ func _arrive(cell: Vector2i) -> void:
 	minimap.show_floor(plan if run.in_dungeon else null, here)
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "C cooking station   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary"
+		keys.text += "C cooking station   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off"
 	elif not run.in_dungeon:
 		keys.text += "C cooking station   E switch chef or weapon   F1 debug text"
 	else:
@@ -127,11 +130,12 @@ func _on_door_used(side: Vector2i) -> void:
 
 
 func _clear_shots() -> void:
-	for shot in get_tree().get_nodes_in_group("shots"):
+	for shot in get_tree().get_nodes_in_group("shots") + get_tree().get_nodes_in_group("effects"):
 		shot.queue_free()
 
 
 func _on_room_cleared() -> void:
+	Feel.room_cleared()
 	player.vitals.heal(run.stat("room_heal"))
 	if room.info.kind == FloorPlan.Kind.EXIT:
 		say("A way out! Leave now, or keep going for better ingredients.")
@@ -191,6 +195,9 @@ func _input(event: InputEvent) -> void:
 		_try_next_weapon()
 	elif event.is_action_pressed("toggle_enemies") and practice:
 		room.set_enemies(not room.enemies_on)
+	elif event.is_action_pressed("toggle_feel") and practice:
+		Feel.on = not Feel.on
+		say("Hit effects and sounds are %s." % ("on" if Feel.on else "off"))
 	elif event.is_action_pressed("restock") and practice:
 		_restock()
 	else:

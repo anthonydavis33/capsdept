@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/game/station.gd" id="station"]
 [ext_resource type="Script" path="res://scripts/game/minimap.gd" id="minimap"]
 
+[ext_resource type="Script" path="res://scripts/game/feel.gd" id="feel"]
+
 [node name="Main" type="Node"]
 process_mode = 3
 script = ExtResource("script")
@@ -59,6 +61,9 @@ offset_right = 280.0
 offset_bottom = 640.0
 mouse_filter = 2
 script = ExtResource("minimap")
+
+[node name="Feel" type="Node" parent="."]
+script = ExtResource("feel")
 
 [node name="StationLayer" type="CanvasLayer" parent="."]
 layer = 2

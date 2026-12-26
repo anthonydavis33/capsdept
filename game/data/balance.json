@@ -8,6 +8,7 @@
 			"room_heal": 0, "room_block": 0
 		},
 		"crit_multiplier": 2,
+		"hurt_safe_seconds": 0.5,
 		"dodge_seconds": 0.2,
 		"dodge_min_cooldown": 0.3,
 		"dodge_touch_radius": 90,
@@ -15,6 +16,7 @@
 	},
 	"enemies": {
 		"tomato": {
+			"color": "#e0402f",
 			"stats": {"max_health": 150, "attack_damage": 15, "move_speed": 450},
 			"turn_speed": 10,
 			"notice_range": 800,
@@ -25,6 +27,7 @@
 			"swing_radius": 90
 		},
 		"onion": {
+			"color": "#c65b94",
 			"stats": {"max_health": 90, "attack_damage": 10, "move_speed": 250},
 			"turn_speed": 10,
 			"notice_range": 1500,

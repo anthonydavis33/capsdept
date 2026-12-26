@@ -13,6 +13,7 @@ A complete run works: kitchen, practice room, branching floor of 10 rooms, two e
   - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal, discoveries), `recipe.gd` (what a set of items does, reactions included), `run_state.gd` (what outlives a room, plus player stats, potions, chef and weapons), `vitals.gd` (health, shield, effects over time), `hit.gd`, `loot.gd`, `floor_plan.gd` (rooms, doors, exits), `save_file.gd`.
   - `scripts/game/`: `main.gd` owns the run and moves the player between rooms. `room.gd` runs one room: doors, enemies, drops. `fighter.gd` is shared by `player.gd`, `enemy.gd` and `dummy.gd`. `usable.gd` is anything E works on: waiting chefs, weapon stands and weapon drops. `station*.gd` is the cooking screen.
   - `art/`: pixel art, 32 pixels per tile. `art/ingredients/<id>.png`, `art/weapons/<id>.png` and `art/characters/<chef>.png` are found by id. A character is a strip of 8 frames of 48 x 48, one per direction, clockwise from right. Its position is at the feet, and shots are drawn at chest height. `art/tiles/kitchen.tres` and `dungeon.tres` are tile sets with the same tile in the same place. Paint walls with the plain wall tile; `room.gd` adds wall fronts and torches. Tiles with a collision shape block movement, shots and paths.
+  - `audio/`: stand-in sounds, found by name.
   - `scenes/rooms/`: layouts painted on a `Tiles` layer, with (0, 0) in the middle. Paint in the Godot editor. Leave the middle and the tile inside each door free; doors are added in code. A new layout must be listed in `balance.json` `floor.layouts`.
   - `tests/`: headless tests.
 
@@ -22,6 +23,7 @@ A complete run works: kitchen, practice room, branching floor of 10 rooms, two e
 - Anything that must survive a room change goes in `run_state.gd`, never in a room or the player. What a room must remember goes in its `RoomInfo`.
 - Player numbers come from `run.stat(...)`, so meals always count. Hits go through `Fighter.deal`, and effects come from `run.attack_effects(dish)`.
 - A weapon is an entry in `weapons.json`. Its `kind` picks the function in `player.gd` that does it, and its `damage` multiplies the player's. A new secondary also needs a stand in `kitchen.tscn`, and a new chef a place there. The tests check both.
+- Freezes, shaking, numbers, bursts and sounds go through the static functions in `feel.gd`, and never change who gets hurt. Tests that count frames turn `Feel.on` off.
 - A new stat needs a base in `balance.json` `player.stats` and a text in `stat_text`. The rules test checks this, and that every reaction can be cooked.
 - Never show an undiscovered effect or reaction in the UI.
 - Something that moves fast must check for hits along its path (see `shot.gd`), not wait for an Area2D signal, which comes late.

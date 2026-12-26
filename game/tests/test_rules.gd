@@ -381,7 +381,7 @@ func _test_weapons() -> void:
 	var needs := {"shot": ["speed", "range"], "swing": ["forward", "radius", "push"], "charge": ["distance", "seconds", "radius", "push"],
 			"boomerang": ["speed", "range"], "bomb": ["range", "seconds", "radius", "push"]}
 	for id: String in Data.weapons:
-		check(Data.weapon_art(id) != null and Data.weapons[id].has_all(needs[Data.weapons[id].kind] + ["name", "about", "damage", "interval"]), id + " is complete")
+		check(Data.weapon_art(id) != null and Data.weapons[id].has_all(needs[Data.weapons[id].kind] + ["name", "about", "damage", "interval", "push", "weight", "sound"]), id + " is complete")
 	var run := RunState.new()
 	check(run.weapon_id("main_dish") == "ladle" and run.weapon_id("appetizer") == "big_ladle", "starts as Button")
 	eat(run.cooking, {MAIN: "chili:2", "appetizer/protein/0": "mushroom:2"})

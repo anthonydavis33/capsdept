@@ -14,6 +14,7 @@ static var reactions: Dictionary = _read("reactions")
 static var balance: Dictionary = _read("balance")
 static var chefs: Dictionary = _read("chefs")
 static var weapons: Dictionary = _read("weapons")
+static var feel: Dictionary = _read("feel")
 static var slots: Array[String] = _all_slots()
 
 

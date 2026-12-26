@@ -4,6 +4,7 @@ extends "res://tests/scene_test.gd"
 const SAVE := "user://test_game_save.json"
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
 
+const Feel := preload("res://scripts/game/feel.gd")
 const CHOICE := "pepper:2"
 const PRIME := "pepper:3"
 const MAIN_SLOT := "main_dish/spice/0"
@@ -13,6 +14,7 @@ const SIDE_SLOT := "side/spice/0"
 func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	await start_game(SAVE)
+	Feel.on = shots != ""  # freezes would upset the timing of the other tests
 	main._start_plan(FloorPlan.kitchen(), Vector2i.ZERO)
 	await frames(3)
 	await _test_move_and_aim()
@@ -30,6 +32,8 @@ func _run() -> void:
 	await _test_rolling_pin()
 	await _test_pot_lid()
 	await _test_pepper_bomb()
+	await _test_feel()
+	await _test_hurt_safety()
 	await _test_potion()
 	await _test_dessert_dash()
 	await _test_dummy()
@@ -279,6 +283,7 @@ func _test_blocked_hit() -> void:
 	check(player.blocks == 1, "egg blocks one hit")
 	player.take_hit(Hit.new(30.0))
 	check(player.vitals.health == player.vitals.max_health and player.blocks == 0, "blocked")
+	await frames(35)
 	player.take_hit(Hit.new(30.0))
 	check(player.vitals.health == player.vitals.max_health - 30.0, "only once")
 	player.start_room()
@@ -453,6 +458,75 @@ func _test_pepper_bomb() -> void:
 	await clear_enemy()
 	await tap(KEY_F4)
 	check(main.run.secondary == "big_ladle" and main.run.unlocked.size() == 2, "F4 tries the next one without unlocking it")
+
+
+func _test_feel() -> void:
+	await clear_enemy()
+	Feel.on = true
+	var player := main.player
+	main.run.choose_chef("enoki")
+	player.position = at(-1, 0)
+	var enemy := still_enemy(at(0.4, 0))
+	await frames(50)
+	await aim_at(enemy)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(8)
+	check(lost(enemy) == 5.0 and main.feel._freeze == 0.0 and main.feel._shake == 0.0, "a knife doesn't freeze or shake")
+	check(enemy.position.x > at(0.4, 0).x + 1.0, "but nudges")
+	main.run.choose_chef("portobello")
+	await frames(20)
+	await aim_at(enemy)
+	await click(MOUSE_BUTTON_LEFT)
+	check(Engine.time_scale < 0.1 and main.feel._shake > 2.0, "the pan does both")
+	check(main.feel._numbers.get_children().any(func(node: Node) -> bool: return node is Label and node.text == "25"), "shows the damage")
+	await shot("feel_hit")
+	await frames(15)
+	check(Engine.time_scale == 1.0, "a freeze ends")
+	await frames(40)
+	check(main.camera.offset == Vector2.ZERO, "and so does shaking")
+	enemy.vitals.health = 1.0
+	player.position = enemy.position - Vector2(1.2 * TILE, 0)
+	await frames(5)
+	await aim_at(enemy)
+	await click(MOUSE_BUTTON_LEFT)
+	check(get_nodes_in_group("effects").size() == 1, "a kill bursts")
+	await frames(16)
+	await shot("feel_burst")
+	await frames(60)
+	check(get_nodes_in_group("effects").is_empty(), "and cleans up")
+	# Aim must not follow the shaking.
+	await point_at(screen(at(5, 0)))
+	await frames(3)
+	var aim := player.aim_direction
+	main.feel._shake = 200.0
+	await frames(2)
+	check(player.aim_direction.distance_to(aim) < 0.01, "shaking doesn't move your aim")
+	main.feel._shake = 0.0
+	await tap(KEY_F5)
+	check(not Feel.on, "F5 turns it off")
+	main.run.choose_chef("button")
+	Feel.on = shots != ""
+
+
+func _test_hurt_safety() -> void:
+	await clear_enemy()
+	var player := main.player
+	player.blocks = 0
+	player.vitals.heal(1000.0)
+	var full := player.vitals.health
+	Feel.on = true
+	for i in 3:
+		player.take_hit(Hit.new(15.0))
+	check(player.vitals.health == full - 15.0, "a group only hits you once")
+	check(main.feel._edge > 0.0, "the screen edge turns red")
+	await frames(3)
+	await shot("feel_hurt")
+	Feel.on = shots != ""
+	await frames(45)
+	player.take_hit(Hit.new(15.0))
+	check(player.vitals.health == full - 30.0, "then you can be hurt again")
+	await frames(35)
+	player.vitals.heal(1000.0)
 
 
 func _test_potion() -> void:

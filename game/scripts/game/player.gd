@@ -12,6 +12,7 @@ const LID_SCENE := preload("res://scenes/lid.tscn")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const PRIMARY := "main_dish"
 const SECONDARY := "appetizer"
+const BLINK_SECONDS := 0.06
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
 const FLOOR_HALF := Vector2(6.4, 3.4)  # tiles from the middle of the room that a bomb can reach
@@ -41,6 +42,7 @@ var _dash_left := 0.0
 var _dash_velocity := Vector2.ZERO
 var _dash_touched: Array[Node2D] = []
 var _safe_left := 0.0
+var _hurt_safe := 0.0  # after getting hurt, so a group can't hit you all at once
 var _stats: Dictionary = Data.balance.player
 
 @onready var held: Sprite2D = $Weapon
@@ -95,6 +97,7 @@ func _physics_process(delta: float) -> void:
 	_swing_shown = maxf(_swing_shown - delta, 0.0)
 	dodge_wait = maxf(dodge_wait - delta, 0.0)
 	_safe_left = maxf(_safe_left - delta, 0.0)
+	_hurt_safe = maxf(_hurt_safe - delta, 0.0)
 
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_aim()
@@ -139,6 +142,8 @@ func _physics_process(delta: float) -> void:
 	_show_weapon()
 	if _safe_left > 0.0:
 		sprite.modulate = SAFE_COLOR
+	elif _hurt_safe > 0.0 and fmod(_hurt_safe, BLINK_SECONDS * 2.0) < BLINK_SECONDS:
+		sprite.modulate.a = 0.35
 
 
 func _wants(action: String) -> bool:
@@ -147,8 +152,13 @@ func _wants(action: String) -> bool:
 	return _pressed.has(action) or _held.has(action)
 
 
+## Where the mouse points in the room, as if the screen weren't shaking.
+func _mouse() -> Vector2:
+	return get_global_mouse_position() - get_viewport().get_camera_2d().offset
+
+
 func _aim() -> void:
-	var to_mouse := get_global_mouse_position() - global_position - CHEST
+	var to_mouse := _mouse() - global_position - CHEST
 	if to_mouse.length() > 1.0:
 		aim_direction = to_mouse.normalized()
 
@@ -167,6 +177,7 @@ func _show_weapon() -> void:
 
 func _use(dish: String) -> void:
 	var weapon := run.weapon(dish)
+	Feel.sound(weapon.sound)
 	match weapon.kind:
 		"shot":
 			_shoot(dish, weapon)
@@ -181,15 +192,23 @@ func _use(dish: String) -> void:
 
 
 func _attack_hit(dish: String) -> Hit:
-	var damage := run.weapon_damage(dish)
+	var hit := Hit.new(run.weapon_damage(dish), run.attack_effects(dish), run.cooking.lasting(dish))
+	hit.weight = run.weapon(dish).weight
 	if randf() * 100.0 < run.stat("crit_chance"):
-		damage *= _stats.crit_multiplier
-	return Hit.new(damage, run.attack_effects(dish), run.cooking.lasting(dish))
+		hit.damage *= _stats.crit_multiplier
+		hit.crit = true
+	return hit
+
+
+func _pushing_hit(dish: String, weapon: Dictionary, direction: Vector2) -> Hit:
+	var hit := _attack_hit(dish)
+	hit.push = direction * Data.pixels(weapon.push)
+	return hit
 
 
 func _shoot(dish: String, weapon: Dictionary) -> void:
 	var shot: Shot = SHOT_SCENE.instantiate()
-	shot.setup(self, aim_direction, _attack_hit(dish), weapon.speed, weapon.range, ENEMY_LAYER)
+	shot.setup(self, aim_direction, _pushing_hit(dish, weapon, aim_direction), weapon.speed, weapon.range, ENEMY_LAYER)
 	if weapon.has("art"):
 		shot.texture = Data.weapon_art(weapon.art)
 	shot.position = position
@@ -206,9 +225,7 @@ func _swing(dish: String, weapon: Dictionary) -> void:
 
 
 func _push_hit(dish: String, weapon: Dictionary, enemy: Node2D, direction: Vector2) -> void:
-	var hit := _attack_hit(dish)
-	hit.push = direction * Data.pixels(weapon.push)
-	deal(hit, enemy)
+	deal(_pushing_hit(dish, weapon, direction), enemy)
 
 
 ## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.
@@ -228,18 +245,21 @@ func _charge_into_enemies() -> void:
 
 func _throw_lid(dish: String, weapon: Dictionary) -> void:
 	_lid = LID_SCENE.instantiate()
-	_lid.setup(self, aim_direction, _attack_hit.bind(dish), weapon.speed, weapon.range)
+	# Away from you both ways, so it never drags anyone closer.
+	var make_hit := func(victim: Node2D) -> Hit: return _pushing_hit(dish, weapon, global_position.direction_to(victim.global_position))
+	_lid.setup(self, aim_direction, make_hit, weapon.speed, weapon.range)
 	_lid.position = position
 	get_parent().add_child(_lid)
 
 
 func _throw_bomb(dish: String, weapon: Dictionary) -> void:
 	var bomb: Bomb = BOMB_SCENE.instantiate()
-	var target := global_position + (get_global_mouse_position() - global_position).limit_length(Data.pixels(weapon.range))
+	var target := global_position + (_mouse() - global_position).limit_length(Data.pixels(weapon.range))
 	var edge := FLOOR_HALF * Data.TILE_PIXELS
 	bomb.position = target.clamp(room_centre - edge, room_centre + edge)
 	var radius := Data.pixels(weapon.radius)
 	bomb.setup(position + CHEST, weapon.seconds, radius, func(centre: Vector2) -> void:
+		Feel.sound("explode")
 		for enemy in _fighters_seen_from(centre, centre, radius, ENEMY_LAYER):
 			_push_hit(dish, weapon, enemy, centre.direction_to(enemy.global_position)))
 	get_parent().add_child(bomb)
@@ -255,6 +275,7 @@ func _dodge(direction: Vector2) -> void:
 	_dash_touched.clear()
 	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
+	Feel.sound("dash")
 
 
 ## Dessert effects land on enemies the dash passes through.
@@ -277,12 +298,19 @@ func _drink() -> void:
 
 
 func take_hit(hit: Hit) -> float:
-	if _safe_left > 0.0:
+	if _safe_left > 0.0 or _hurt_safe > 0.0:
 		return 0.0
-	if blocks > 0 and hit.damage > 0.0:
-		blocks -= 1
-		return 0.0
+	if hit.damage > 0.0:
+		_hurt_safe = _stats.hurt_safe_seconds
+		if blocks > 0:
+			blocks -= 1
+			Feel.sound("block")
+			return 0.0
 	return super(hit)
+
+
+func _react(_hit: Hit, damage: float) -> void:
+	Feel.hurt(self, damage)
 
 
 func debug_text() -> String:
