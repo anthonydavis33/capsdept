@@ -28,6 +28,12 @@ func _run() -> void:
 	await _test_garlic_moves()
 	await _test_popcorn_pops()
 	await _test_popcorn_as_bomb()
+	await _test_egg()
+	await _test_clam()
+	await _test_pearl_bounces()
+	await _test_carrot()
+	await _test_chili()
+	await _test_rat()
 	await _test_practice_turns()
 	await _test_debug_text()
 	DirAccess.remove_absolute(SAVE)
@@ -417,15 +423,219 @@ func _test_popcorn_as_bomb() -> void:
 	check(main.room.enemies.size() == 1 and lost(near) == 120.0, "one pop each (%s)" % lost(near))
 
 
+func _test_egg() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	var egg := await new_enemy(at(-4, 3), "egg")
+	await until(egg, Enemy.State.WINDUP)
+	await until(egg, Enemy.State.ROLL)
+	await until(egg, Enemy.State.CHASE)
+	check(player.vitals.health == 86.0, "its headbutt costs 14 (%s)" % player.vitals.health)
+	await ready_player(at(-10, 3))
+	egg = await new_enemy(at(4, 3), "egg")
+	egg.take_hit(Hit.new(1000.0))
+	await frames(5)
+	check(egg.is_yolk and egg.vitals.health == 25.0 and main.room.enemies.size() == 1, "a huge hit only breaks the shell")
+	await shot("yolk")
+	await frames(185)
+	check(not egg.is_yolk and egg.vitals.health == 45.0, "left alone, it gets a new shell with half its health (%s)" % egg.vitals.health)
+	egg.take_hit(Hit.new(45.0))
+	check(egg.is_yolk, "which breaks too")
+	egg.take_hit(Hit.new(25.0))
+	await frames(2)
+	check(main.room.enemies.is_empty(), "the yolk can be finished")
+
+
+func _test_clam() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	main._clear_shots()
+	var clam := await new_enemy(at(-6, 3), "clam")
+	clam._cooldown = 1.0
+	await frames(3)
+	var from := clam.position
+	var hit := Hit.new(10.0, ["fire"])
+	hit.push = Vector2(100, 0)
+	clam.take_hit(hit)
+	await frames(10)
+	check(lost(clam) == 0.0 and clam.vitals.active_effects().is_empty(), "nothing gets through while it's shut")
+	check(clam.position == from, "and it can't be pushed")
+	await until(clam, Enemy.State.WINDUP)
+	await frames(20)
+	await shot("clam_open")
+	clam.take_hit(Hit.new(10.0))
+	check(lost(clam) == 10.0, "it can be hurt from when it opens")
+	await until(clam, Enemy.State.OPEN)
+	clam.take_hit(Hit.new(10.0))
+	check(lost(clam) == 20.0, "and just after spitting")
+	await frames(70)
+	check(player.vitals.health == 86.0, "the pearl costs 14 (%s)" % player.vitals.health)
+	await until(clam, Enemy.State.CHASE)
+	clam.take_hit(Hit.new(10.0))
+	check(lost(clam) == 20.0, "then it's shut again")
+
+
+func _test_pearl_bounces() -> void:
+	await clear_enemy()
+	await ready_player(at(-10, -5))
+	main._clear_shots()
+	await frames(2)
+	var clam := await new_enemy(at(10, 5), "clam")
+	clam.asleep = 1000.0
+	clam._spit(Vector2(1, 0))
+	await frames(2)
+	var pearl: Node2D = get_nodes_in_group("shots")[0]
+	var ways: Array[Vector2] = [pearl._direction]
+	for i in 600:
+		await frames(1)
+		if not is_instance_valid(pearl) or pearl.is_queued_for_deletion():
+			break
+		check(absf(pearl.position.x - main.room.position.x) < 13.5 * TILE, "stays in the room")
+		if pearl._direction != ways.back():
+			ways.append(pearl._direction)
+	check(ways == ([Vector2.RIGHT, Vector2.LEFT, Vector2.RIGHT] as Array[Vector2]), "bounces off two walls (%s)" % [ways])
+	check(not is_instance_valid(pearl), "and breaks on the third")
+	# At an angle, it keeps going the same way along the wall.
+	clam._spit(Vector2(1, -1).normalized())
+	await frames(2)
+	pearl = get_nodes_in_group("shots")[0]
+	while pearl._direction.x > 0.0:
+		await frames(1)
+	check(pearl._direction.is_equal_approx(Vector2(-1, -1).normalized()), "bounces like a ball (%s)" % pearl._direction)
+	main._clear_shots()
+
+
+func _test_carrot() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	var carrot := await new_enemy(at(-7, 3), "carrot")
+	await frames(20)
+	await shot("carrot_digging")
+	check(player._fighters_in(carrot.global_position, 40.0, 4).is_empty(), "nothing can hit it underground")
+	await until(carrot, Enemy.State.WINDUP)
+	await frames(15)
+	await shot("carrot_cracks")
+	check(player.vitals.health == 100.0, "cracks don't hurt")
+	await until(carrot, Enemy.State.OPEN)
+	check(player.vitals.health == 82.0, "standing still costs 18 (%s)" % player.vitals.health)
+	check(carrot in player._fighters_in(carrot.global_position, 40.0, 4), "now it can be hit")
+	await frames(5)
+	await shot("carrot_stuck")
+	await until(carrot, Enemy.State.CHASE)
+	check(player._fighters_in(carrot.global_position, 40.0, 4).is_empty(), "until it's gone again")
+	await ready_player(at(0, 3))
+	await until(carrot, Enemy.State.WINDUP)
+	var cracks: Vector2 = carrot._spot
+	key(KEY_D, true)
+	await frames(30)
+	key(KEY_D, false)
+	await until(carrot, Enemy.State.OPEN)
+	check(player.vitals.health == 100.0, "walking away dodges it")
+	check(carrot.position.distance_to(cracks) < 0.4 * TILE, "it comes up where the cracks were (%.2f)" % (carrot.position.distance_to(cracks) / TILE))
+	# Out of reach for good, it still has to come up.
+	carrot = await new_enemy(at(-7, 3), "carrot")
+	carrot._cooldown = 1000.0
+	for i in 420:
+		await frames(1)
+		if carrot.state == Enemy.State.OPEN:
+			break
+	check(carrot.state == Enemy.State.OPEN, "can't stay down forever")
+
+
+func _test_chili() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 1))
+	main._clear_shots()
+	var chili := await new_enemy(at(4.2, 1), "chili")
+	chili._cooldown = 3.0
+	await frames(120)
+	var flames := get_nodes_in_group("shots")
+	check(flames.size() > 8, "leaves a trail (%d)" % flames.size())
+	check(player.vitals.health == 100.0, "which hurts nobody who stays out of it")
+	await shot("chili_ring")
+	var oldest: Node2D = flames[0]
+	player.position = oldest.position
+	await frames(3)
+	check(player.vitals.health == 92.0, "standing in it costs 8 (%s)" % player.vitals.health)
+	await ready_player(at(0, 1))
+	player.position = chili.position
+	await frames(2)
+	check(player.vitals.health == 100.0, "fresh flames and the chili itself don't hurt (%s)" % player.vitals.health)
+	player.position = at(0, 1)
+	await until(chili, Enemy.State.OPEN)
+	check(chili.velocity == Vector2.ZERO, "has to stop for breath")
+	chili.take_hit(Hit.new(1000.0))
+	await frames(35)
+	check(get_nodes_in_group("shots").is_empty(), "its fire goes out with it")
+
+
+func _test_rat() -> void:
+	var player := main.player
+	main.run.in_dungeon = true
+	main.run.bag = {"egg:3": 1} as Dictionary[String, int]
+	await clear_enemy()
+	await ready_player(at(-8, 3))
+	var rat := await new_enemy(at(-4, 3), "rat")
+	await until(rat, Enemy.State.ROLL)
+	await until(rat, Enemy.State.CHASE)
+	check(rat.carrying == "egg:3" and main.run.bag.is_empty() and player.vitals.health == 95.0, "takes something out of the bag")
+	check("Prime Egg" in main.message.text, "and you're told (%s)" % main.message.text)
+	await frames(30)
+	await shot("rat_running")
+	check(rat.position.distance_to(player.position) > 3.0 * TILE, "then runs")
+	var lucky := [false]
+	rat.left.connect(func() -> void: lucky[0] = true)
+	for i in 600:
+		if lucky[0]:
+			break
+		await frames(1)
+	await frames(2)
+	check(lucky[0] and main.room.enemies.is_empty() and "got away" in main.message.text, "and gets away if you let it")
+	# With nothing to take, it stays and bites.
+	await ready_player(at(-8, 3))
+	rat = await new_enemy(at(-4, 3), "rat")
+	await until(rat, Enemy.State.ROLL)
+	await until(rat, Enemy.State.CHASE)
+	check(rat.carrying == "" and player.vitals.health == 95.0, "an empty bag has nothing to steal")
+	# Dodged.
+	main.run.bag = {"egg:3": 1} as Dictionary[String, int]
+	player._safe_left = 100.0
+	await until(rat, Enemy.State.ROLL)
+	await until(rat, Enemy.State.CHASE)
+	check(rat.carrying == "" and main.run.bag_size() == 1, "a dodged bite takes nothing")
+	player._safe_left = 0.0
+	# Dying gives it back, as in a dungeon room.
+	rat.carrying = "salt:3"
+	main.room.info.kind = FloorPlan.Kind.FIGHT
+	main.room.info.cleared = true
+	rat.take_hit(Hit.new(1000.0))
+	await frames(1)
+	var dropped := main.room.get_children().filter(func(node: Node) -> bool: return "item" in node).map(func(node: Node) -> String: return node.item)
+	check("salt:3" in dropped and dropped.any(func(item: String) -> bool: return item.begins_with("cheese:")), "caught, it drops that and its cheese (%s)" % [dropped])
+	for node in main.room.get_children():
+		if "item" in node:
+			node.queue_free()
+	main.room.info.kind = FloorPlan.Kind.PRACTICE
+	main.run.bag.clear()
+	main.run.in_dungeon = false
+	await frames(2)
+
+
 func _test_practice_turns() -> void:
 	await clear_enemy()
 	await ready_player(at(-10, 3))
 	main.room._practice_turn = 0
 	var seen: Array[String] = []
-	for i in 6:
+	for i in 11:
 		await tap(KEY_F6)
 		seen.append(main.message.text.trim_prefix("Now fighting: ").trim_suffix("."))
-	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic"], "F6 goes through every kind (%s)" % [seen])
+	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat"], "F6 goes through every kind (%s)" % [seen])
+	for i in 6:
+		await tap(KEY_F6)
 	check(main.room.enemies.size() == 2, "garlic brings someone to protect")
 	main.player.vitals.heal(1000.0)
 

@@ -87,6 +87,8 @@ func stacks(effect: String) -> int:
 
 func tick(delta: float) -> void:
 	for effect in active_effects():
+		if not _over_time.has(effect):
+			continue  # an earlier one was deadly, which clears them all
 		var data: Dictionary = Data.balance.effects[effect]
 		var state := _over_time[effect]
 		state.wait -= delta
@@ -94,7 +96,5 @@ func tick(delta: float) -> void:
 			state.wait += data.interval
 			state.ticks -= 1
 			damage(data.damage * state.stacks)
-		if is_dead():
-			return  # dying cleared every effect, also the ones still to come
 		if state.ticks <= 0:
 			_over_time.erase(effect)

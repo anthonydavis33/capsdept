@@ -116,5 +116,101 @@
 			"dessert": {"stats": {"dodge_cooldown": [-0.05, -0.1, -0.15]}},
 			"side": {"stats": {"move_speed": [40, 60, 80], "armor": [3, 5, 8]}}
 		}
+	},
+	"tomato": {
+		"name": "Tomato", "color": "#e0402f", "found_only": true,
+		"food_tags": ["fruit", "acid"],
+		"fits": ["topping", "base", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"attack_damage": [4, 6, 9]}},
+			"appetizer": {"grants": ["acid"]},
+			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
+			"side": {"stats": {"move_speed": [80, 120, 160]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+		}
+	},
+	"onion": {
+		"name": "Onion", "color": "#c65b94", "found_only": true,
+		"food_tags": ["allium"],
+		"fits": ["extra", "topping", "base", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"grants": ["poison"]},
+			"appetizer": {"stats": {"secondary_damage": [4, 6, 9]}},
+			"dessert": {"grants": ["poison"]},
+			"side": {"stats": {"max_health": [7, 10, 15]}},
+			"drink": {"grants": ["poison"]}
+		}
+	},
+	"crab": {
+		"name": "Crab", "color": "#d65c2c", "found_only": true,
+		"food_tags": ["protein"],
+		"fits": ["protein", "base", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"armor": [4, 6, 10], "attack_damage": [2, 3, 5]}},
+			"appetizer": {"stats": {"secondary_damage": [5, 8, 12]}},
+			"dessert": {"stats": {"room_block": 1}},
+			"side": {"stats": {"armor": [5, 8, 12], "move_speed": -30}},
+			"drink": {"stats": {"potion_shield": [20, 30, 45]}}
+		}
+	},
+	"peas": {
+		"name": "Peas", "color": "#96d44c", "found_only": true,
+		"food_tags": ["protein", "starch"],
+		"fits": ["carb", "base", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"attack_damage": [3, 5, 8]}},
+			"appetizer": {"stats": {"room_heal": [4, 6, 10]}},
+			"dessert": {"stats": {"dodge_heal": [1, 2, 3]}},
+			"side": {"stats": {"move_speed": [60, 90, 120]}},
+			"drink": {"stats": {"potion_charges": 1}}
+		}
+	},
+	"corn": {
+		"name": "Corn", "color": "#f0ba2c", "found_only": true,
+		"food_tags": ["starch", "sweet"],
+		"fits": ["carb", "base", "sweetener", "enhancement"],
+		"effects": {
+			"main_dish": {"stats": {"crit_chance": [5, 8, 12]}},
+			"appetizer": {"stats": {"secondary_damage": [4, 6, 9]}},
+			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
+			"side": {"stats": {"max_health": [7, 10, 15]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+		}
+	},
+	"clam": {
+		"name": "Clam", "color": "#9680b0", "found_only": true,
+		"food_tags": ["protein", "mineral"],
+		"fits": ["protein", "base", "liquid"],
+		"effects": {
+			"main_dish": {"stats": {"attack_damage": [6, 9, 13]}},
+			"appetizer": {"stats": {"armor": [4, 6, 10]}},
+			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
+			"side": {"stats": {"armor": [4, 6, 10]}},
+			"drink": {"stats": {"potion_shield": [15, 20, 30]}}
+		}
+	},
+	"carrot": {
+		"name": "Carrot", "color": "#f08228", "found_only": true,
+		"food_tags": ["herb", "sweet"],
+		"fits": ["extra", "topping", "base", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"crit_chance": [4, 6, 10]}},
+			"appetizer": {"stats": {"crit_chance": [4, 6, 10]}},
+			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
+			"side": {"stats": {"move_speed": [100, 150, 200]}},
+			"drink": {"stats": {"potion_heal": [20, 25, 35]}}
+		}
+	},
+	"cheese": {
+		"name": "Cheese", "color": "#f4c040", "found_only": true,
+		"food_tags": ["dairy", "fat", "umami"],
+		"fits": ["extra", "topping", "base", "texture", "enhancement"],
+		"effects": {
+			"main_dish": {"stats": {"max_health": [8, 12, 18]}},
+			"appetizer": {"grants": ["heal"]},
+			"dessert": {"stats": {"room_heal": [4, 6, 10]}},
+			"side": {"stats": {"max_health": [10, 15, 20]}},
+			"drink": {"grants": ["heal"]}
+		}
 	}
 }

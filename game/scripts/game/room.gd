@@ -17,7 +17,9 @@ const ENEMY_SCENES := {
 	"tomato": preload("res://scenes/tomato.tscn"), "onion": preload("res://scenes/onion.tscn"),
 	"crab": preload("res://scenes/crab.tscn"), "popcorn": preload("res://scenes/popcorn.tscn"),
 	"pea_pod": preload("res://scenes/pea_pod.tscn"), "pea": preload("res://scenes/pea.tscn"),
-	"garlic": preload("res://scenes/garlic.tscn"),
+	"garlic": preload("res://scenes/garlic.tscn"), "egg": preload("res://scenes/egg.tscn"),
+	"clam": preload("res://scenes/clam.tscn"), "carrot": preload("res://scenes/carrot.tscn"),
+	"chili": preload("res://scenes/chili.tscn"), "rat": preload("res://scenes/rat.tscn"),
 }
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
@@ -37,6 +39,7 @@ const LIGHT_EVERY := 3  # tiles
 const SPAWN_DISTANCE := 6.0  # tiles
 
 signal cleared
+signal announced(text: String)
 signal door_used(side: Vector2i)
 
 var run: RunState
@@ -187,7 +190,11 @@ func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	enemy.target = player
 	enemy.find_way = next_step
 	enemy.spawn = func(what: String, where: Vector2) -> Enemy: return spawn_enemy(what, to_local(where), health_factor)
+	enemy.steal = _steal
+	enemy.far_spot = _far_spot
 	enemy.died.connect(_on_enemy_died.bind(enemy))
+	enemy.left.connect(_on_enemy_left.bind(enemy))
+	enemy.announced.connect(announced.emit)
 	add_child(enemy)
 	enemies.append(enemy)
 	return enemy
@@ -203,20 +210,47 @@ func _spawn_spots() -> Array[Vector2]:
 	return spots
 
 
+## In practice it only pretends.
+func _steal() -> String:
+	return run.lose_one(_rng) if run.in_dungeon else "butter:2"
+
+
+## Next to a wall, as far from the player as possible.
+func _far_spot() -> Vector2:
+	var best := player.global_position
+	for cell in floor_cells():
+		var by_wall := absi(cell.x) == HALF.x - 1 or absi(cell.y) == HALF.y - 1
+		if by_wall and centre_of(cell).distance_to(player.global_position) > best.distance_to(player.global_position):
+			best = centre_of(cell)
+	return best
+
+
+## It got away, so it leaves nothing.
+func _on_enemy_left(enemy: Enemy) -> void:
+	enemies.erase(enemy)
+	enemy.queue_free()
+	if info.kind == FloorPlan.Kind.PRACTICE:
+		_respawn = Data.balance.practice_respawn_seconds
+	elif enemies.is_empty() and not info.cleared:
+		_clear()
+
+
 func _on_enemy_died(enemy: Enemy) -> void:
 	enemies.erase(enemy)
 	enemy.queue_free()
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_respawn = Data.balance.practice_respawn_seconds
 		return
-	if enemy.leaves_drops():
-		_drop_loot(cell_at(enemy.global_position))
+	if enemy.carrying != "":
+		_add_pickup(enemy.carrying, to_local(centre_of(_free_tile_near(cell_at(enemy.global_position)))))
+	if enemy.ingredient() != "":
+		_drop_loot(cell_at(enemy.global_position), enemy.ingredient())
 	if enemies.is_empty() and not info.cleared:
 		_clear()
 
 
-func _drop_loot(cell: Vector2i) -> void:
-	for item in Loot.roll(_rng, info.depth, info.elite):
+func _drop_loot(cell: Vector2i, own: String) -> void:
+	for item in Loot.roll(_rng, info.depth, own, info.elite):
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
 	var weapon := Loot.roll_weapon(_rng, info.elite, run.secondary, run.unlocked)
 	if weapon != "":

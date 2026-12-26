@@ -13,10 +13,16 @@ const FLEE_LOOK := 48.0  # pixels ahead that must be free
 const APART_SPEED := 60.0  # pixels per second
 const WARN_COLOR := Color(1.0, 0.6, 0.1, 0.35)
 
+signal left  # got away alive
+signal announced(text: String)  # something the player should know
+
 var state := State.IDLE
 var target: Node2D
 var find_way: Callable  # (from, to) -> the point to walk to next, from the room
 var spawn: Callable  # (kind, where) -> a new enemy in the room
+var steal: Callable  # () -> an item from the bag, or ""
+var far_spot: Callable  # () -> a spot by the walls, far from the player
+var carrying := ""  # a stolen item, dropped when it dies
 var asleep := 0.0  # seconds before it does anything
 var _state_left := 0.0  # seconds until a wind-up or dizziness ends
 var _cooldown := 0.0
@@ -65,8 +71,9 @@ func _burst() -> void:
 	Feel.killed(sprite, direction, Color(str(_stats.color)))
 
 
-func leaves_drops() -> bool:
-	return _stats.get("drops", true)
+## What it always drops, or "" if it drops nothing at all.
+func ingredient() -> String:
+	return _stats.get("ingredient", "")
 
 
 ## Dies along with whatever made it.
@@ -163,14 +170,16 @@ func _approach(to_target: Vector2, delta: float) -> bool:
 
 ## The best free direction away from a spot. Prefers the last one, so it doesn't dither.
 func _way_from(spot: Vector2) -> Vector2:
-	var away := spot.direction_to(global_position)
+	return _free_way(spot.direction_to(global_position))
+
+
+func _free_way(wanted: Vector2) -> Vector2:
 	var best := Vector2.ZERO
 	var best_score := -INF
 	for i in DIRECTIONS:
 		var direction := Vector2.from_angle(TAU * i / DIRECTIONS)
-		var sight := PhysicsRayQueryParameters2D.create(global_position, global_position + direction * FLEE_LOOK, WORLD_LAYER | ENEMY_WALL_LAYER | ENEMY_LAYER, [get_rid()])
-		var blocked := not get_world_2d().direct_space_state.intersect_ray(sight).is_empty()
-		var score := direction.dot(away) + 0.4 * direction.dot(_fleeing) - (2.0 if blocked else 0.0)
+		var blocked := test_move(global_transform, direction * FLEE_LOOK)  # with its whole body
+		var score := direction.dot(wanted) + 0.4 * direction.dot(_fleeing) - (2.0 if blocked else 0.0)
 		if score > best_score:
 			best_score = score
 			best = direction

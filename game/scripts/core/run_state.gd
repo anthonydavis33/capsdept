@@ -24,7 +24,7 @@ func _init() -> void:
 	home_secondary = unlocked[0]
 	secondary = home_secondary
 	var start: Dictionary = Data.balance.starting_stock
-	for id: String in Data.ingredients:
+	for id in Data.pantry():
 		cooking.add(Data.make_item(id, int(start.quality)), int(start.count))
 	cooking.eaten.connect(refill_potions)
 
@@ -41,6 +41,21 @@ func collect(item: String, count: int) -> void:
 		bag[item] = bag.get(item, 0) + count
 	else:
 		cooking.add(item, count)
+
+
+## Takes one random ingredient out of the bag. Returns "" if there is none.
+func lose_one(rng: RandomNumberGenerator) -> String:
+	if bag.is_empty():
+		return ""
+	var at := rng.randi() % bag_size()
+	for item in bag:
+		at -= bag[item]
+		if at < 0:
+			bag[item] -= 1
+			if bag[item] == 0:
+				bag.erase(item)
+			return item
+	return ""
 
 
 func bag_size() -> int:

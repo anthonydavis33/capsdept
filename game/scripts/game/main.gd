@@ -16,6 +16,7 @@ const Minimap := preload("res://scripts/game/minimap.gd")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const CAMERA_OFFSET := Vector2(-124, 40)  # leaves space for the text on the left
 const SLIDE_SECONDS := 0.25
+const BAG_LINES := 7  # kinds of ingredient listed, so the text stays clear of the map
 const MESSAGE_SECONDS := 4.0
 const KEYS := "WASD move   Mouse aim   Left mouse primary   Right mouse secondary   Space dash   Q potion\n"
 
@@ -87,6 +88,7 @@ func _add_room(cell: Vector2i) -> Room:
 	new_room.position = Vector2(cell) * Room.SIZE
 	new_room.door_used.connect(_on_door_used)
 	new_room.cleared.connect(_on_room_cleared)
+	new_room.announced.connect(say)
 	world.add_child(new_room)
 	for node in new_room.get_children():
 		if node is CookingStation:
@@ -272,7 +274,7 @@ func _info_lines() -> Array[String]:
 	return lines
 
 
-## Counts per ingredient, then how many are Prime, so a full bag still fits.
+## The ingredients you have most of, then how many are Prime, so a full bag still fits.
 func _bag_summary() -> String:
 	var counts := {}
 	var prime := 0
@@ -282,8 +284,12 @@ func _bag_summary() -> String:
 		if Data.quality_of(item) == 3:
 			prime += run.bag[item]
 	var parts: Array[String] = []
-	for ingredient: String in counts:
+	var names := counts.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b] or (counts[a] == counts[b] and a < b))
+	for ingredient: String in names.slice(0, BAG_LINES):
 		parts.append("%s %d" % [ingredient, counts[ingredient]])
+	if names.size() > BAG_LINES:
+		parts.append("%d other kinds" % (names.size() - BAG_LINES))
 	return ", ".join(parts) + (" (%d Prime)" % prime if prime > 0 else "")
 
 

@@ -65,6 +65,15 @@ static func quality_of(item: String) -> int:
 	return int(item.get_slice(":", 1))
 
 
+## Ingredients you start with, and that any enemy can drop. The rest only come from their own enemy.
+static func pantry() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in ingredients:
+		if not ingredients[id].get("found_only", false):
+			ids.append(id)
+	return ids
+
+
 static func is_item(item: String) -> bool:
 	return not ingredient_of(item).is_empty() and quality_of(item) in [1, 2, 3]
 

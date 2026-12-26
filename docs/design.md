@@ -56,13 +56,17 @@ There are no fixed recipes. Discovering combinations is the fun.
 **Reactions**
 - Need all their tags in one dish, nothing that blocks them, and at least two slotted items that take part. Two Garlics count, one doesn't.
 - Curdled needs Dairy plus either Acid or Citrus.
-- Pickle can only be made in Dessert for now, because Lemon and Vinegar share a single slot everywhere else.
+- Pickle can only be made in Dessert, or in Drink with Vinegar and Tomato. Everywhere else, what it needs shares a single slot.
 - Oxidized, Fortified and Bitter Finish wait for an ingredient that is Alcohol or Bitter.
 
 **Discovery**
 - The station shows "???" until you've eaten that ingredient in that dish. Any quality counts.
 - The station's Known combos tab lists every way you know to set off a reaction you've found, using only ingredients you've eaten in that dish. One click puts it in, best quality first.
 - A reaction is only announced and shown once you've triggered it.
+
+**Ingredients from enemies** (their numbers are first guesses)
+- Tomato is Fruit and Acid, Onion is Allium, Crab is Protein, Peas are Protein and Starch, Corn is Starch and Sweet, Clam is Protein and Mineral, Carrot is Herb and Sweet, and Cheese is Dairy, Fat and Umami. So they set off reactions with what you already have, like Peas with Chili or Onion with Garlic.
+- Each follows its enemy a little: Crab gives armor and a blocked hit, and Onion poisons. Peas and Corn are the first that fit Carb.
 
 **Numbers** are in `game/data`. They follow ingredients.md, except that its speed bonuses are multiplied by about 6, since +15 on 600 can't be felt, and Pepper keeps the version built in Unreal (Fire in Main Dish). Chili also adds a little damage in Main Dish, so it isn't the same as Pepper.
 
@@ -104,6 +108,8 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Going deeper** (depth = rooms from the start)
 - Enemies get 20% more health per room, and groups get bigger, up to 5.
+- Every enemy drops 1 or 2 ingredients, and elites one more. The first is always its own: the one it is named after, except Peas from the Pea Pod, Corn from Popcorn and Cheese from the Rat. The rest come from the pantry.
+- The pantry is the first ten ingredients, which you start with. Tomato, Onion, Crab, Peas, Corn, Clam, Carrot and Cheese only come from their enemy, so you go looking for it.
 - Drops go from 5% Prime at depth 1 to 40% at depth 5.
 
 **Enemies**
@@ -114,7 +120,12 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Pea Pod, the spawner: keeps away and lets out 3 peas every few seconds, at most 6 at once. Peas die in one hit and hop at you. They die with the pod and drop nothing.
 - Garlic, the protector: never attacks. Nothing can hurt other enemies inside its smell, not even burning. It follows them and shies away from you. Two Garlics don't protect each other.
 - Popcorn, the bomber: runs at you, swells for 0.9 seconds and pops, which hurts enemies too. Killing it lights a 0.5 second fuse, and it can still be knocked into others until it pops.
-- A room has at most three kinds, with one Garlic, one Pea Pod, two Crabs and three Popcorns at most. Garlic and Pea Pods start at depth 2. The numbers are with each enemy in `balance.json`.
+- Egg, the one that comes back: headbutts you. Breaking its shell, even with a huge hit, leaves a yolk with 25 health that crawls away. After 3 seconds it has a new shell with half its health, every time.
+- Clam, the timing one: never moves, and nothing gets through while it's shut. It opens for 1.9 seconds to spit a pearl that bounces off two walls. Being on fire keeps hurting it when it shuts.
+- Carrot, the burrower: nothing can hit it underground, but you see the dirt move. The floor cracks where you stand, it bursts out there 0.6 seconds later and is stuck for 1.6 seconds. It comes up by itself after 6 seconds.
+- Chili, the trail: runs rings around you and leaves fire for 4 seconds. Only the fire hurts. It stops for breath every 4 seconds, and its fire goes out when it dies.
+- Rat, the thief: bites, takes a random ingredient from your run bag and runs for a hole on the far side of the room. Caught, it drops that and its own. If it escapes, both are gone. A dodged or blocked bite takes nothing. In practice it only pretends.
+- A room has at most three kinds, with one each of Garlic, Pea Pod, Chili and Rat, two each of Crab, Egg, Clam and Carrot, and three Popcorns at most. Tomato, Onion, Crab and Popcorn start at depth 1, Chili at 3 and the rest at 2. The numbers are with each enemy in `balance.json`.
 - In practice they take turns, and F6 brings the next one.
 - [enemy-ideas.md](enemy-ideas.md) has ideas for more.
 - Standing in an enemy never shoves you: you can walk out of it, and overlapping enemies drift apart.
@@ -126,7 +137,6 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 - Reinforcements, the boss and the recipe book.
 - Lemon and Vinegar in Drink should remove bad effects, but nothing puts any on the player yet. For now they only give the potion.
-- None of the first 10 ingredients fits Carb.
 
 ## Open questions
 

@@ -1,13 +1,13 @@
 extends RefCounted
-## What an enemy drops: any ingredient, with better quality the deeper the room, and now and
-## then a secondary weapon.
+## What an enemy drops: always its own ingredient, sometimes more from the pantry, with better
+## quality the deeper the room. Now and then a secondary weapon.
 
 const Data := preload("res://scripts/core/data.gd")
 
 
-static func roll(rng: RandomNumberGenerator, depth: int, elite: bool = false) -> Array[String]:
+static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: bool = false) -> Array[String]:
 	var drops: Dictionary = Data.balance.drops
-	var ids: Array = Data.ingredients.keys()
+	var pantry := Data.pantry()
 	var items: Array[String] = []
 	var amount := rng.randi_range(int(drops.min), int(drops.max))
 	if elite:
@@ -15,7 +15,7 @@ static func roll(rng: RandomNumberGenerator, depth: int, elite: bool = false) ->
 		depth += int(Data.balance.floor.elite_drop_depth)
 	for i in amount:
 		var quality := rng.rand_weighted(quality_weights(depth)) + 1
-		items.append(Data.make_item(ids[rng.randi() % ids.size()], quality))
+		items.append(Data.make_item(own if i == 0 else pantry[rng.randi() % pantry.size()], quality))
 	return items
 
 

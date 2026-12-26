@@ -1,6 +1,6 @@
 # Enemy ideas
 
-Ideas, not decisions. The Tomato, Onion, Crab, Pea Pod, Garlic and Popcorn are built, and [design.md](design.md) says how they work now.
+Ideas, not decisions. The Tomato, the Onion and everything under "Built" below are in the game, and [design.md](design.md) says how they work now.
 
 The list comes from reading about enemies in The Binding of Isaac: Rebirth, Enter the Gungeon, Hades and Nuclear Throne, then grouping them by what they make the player do. These games have hundreds of enemies, but far fewer different lessons.
 
@@ -14,13 +14,13 @@ The list comes from reading about enemies in The Binding of Isaac: Rebirth, Ente
 | Spawner | Reach the source instead of fighting what it makes | Hive, Nest (Isaac), Big Rat, Maggot Nest (Nuclear Throne) | **Pea Pod**, built |
 | Protector | Pick the right target first | Bishop (Isaac), Voidstone (Hades), Gunsinger (Gungeon) | **Garlic**, built |
 | Bomber | Choose where it dies | Mulliboom, Boom Fly (Isaac), Pinhead (Gungeon) | **Popcorn**, built |
-| Comes back | Finish it off | Globin (Isaac), Greatshield's soul (Hades) | Egg |
-| Opens and closes | Wait for the moment | Host (Isaac), Lead Maiden (Gungeon) | Clam |
-| Burrower | Keep moving, watch the floor | Lump, Para-Bite (Isaac), Tarnisher (Gungeon) | Carrot |
-| Trail or puddles | Plan where you walk | Dump, Cyclopia (Isaac), Gigantic Vermin (Hades) | Chili |
+| Comes back | Finish it off | Globin (Isaac), Greatshield's soul (Hades) | **Egg**, built |
+| Opens and closes | Wait for the moment | Host (Isaac), Lead Maiden (Gungeon) | **Clam**, built |
+| Burrower | Keep moving, watch the floor | Lump, Para-Bite (Isaac), Tarnisher (Gungeon) | **Carrot**, built |
+| Trail or puddles | Plan where you walk | Dump, Cyclopia (Isaac), Gigantic Vermin (Hades) | **Chili**, built |
 | Beam | Move around it, use cover | Vis (Isaac), Brimstone (Hades) | Kettle |
 | Reacts to hits | Stop attacking | Faceless, Blurb (Isaac), Chancellor (Gungeon) | Pufferfish |
-| Runaway with loot | Chase it, or let it go | Chance Kin (Gungeon), Keeper, which knocks coins out of you (Isaac) | Rat |
+| Runaway with loot | Chase it, or let it go | Chance Kin (Gungeon), Keeper, which knocks coins out of you (Isaac) | **Rat**, built |
 | Grabber | Kill it before the others arrive | Wringer (Hades) | Honey |
 | Lobber | Leave the marked spot; cover doesn't help | Inferno Bomber (Hades), Grunt's grenades (Nuclear Throne) | Lemon |
 | Splitter | Handle a growing crowd | Blobulon (Gungeon), Big Spider (Isaac) | Dough |
@@ -50,8 +50,6 @@ Every attack is shown first and can be dodged. All three chefs must be able to b
 **4. Popcorn, the bomber.** A kernel that runs at you, glows and swells for a second, then pops in a marked circle. The pop hurts enemies too. Killing it also sets off the pop.
 - *Learn:* use it as your bomb. Knock it into the others, or lead it there.
 - *Good weapons:* the Big Ladle and Rolling Pin.
-
-### Build next
 
 **5. Egg, the one that comes back.** Waddles up and headbutts. At zero health the shell breaks and a slow, harmless yolk crawls out. After 3 seconds it has a new shell with half its health.
 - *Learn:* finishing one enemy beats hurting three.
@@ -107,12 +105,13 @@ The advice we found is to make enemies extreme instead of average, and to pair o
 | Clam + Chili | You need to be close on time, and the floor is on fire |
 | Carrot + Egg | You want to stay and finish the Egg, but can't stand still |
 
-Rooms already limit how many kinds they mix. A Rat should also be limited to one. Later, a kind could first appear alone, so you can learn it.
+Rooms already limit how many kinds they mix. Later, a kind could first appear alone, so you can learn it.
 
 ## Open questions
 
-1. Should enemies drop their own ingredient, so you hunt what you want to cook? Of the first ten ingredients, Garlic, Egg, Chili, Lemon and Honey are on this list. The others would need an ingredient of their own.
-2. Are a Crab, a Rat and a Kettle fine, or should every enemy be a vegetable or fruit?
+Decided: enemies drop their own ingredient. Lemon and Honey already exist as ingredients, and the other ideas need a new one.
+
+1. Are a Crab, a Rat and a Kettle fine, or should every enemy be a vegetable or fruit?
 
 ## Sources
 

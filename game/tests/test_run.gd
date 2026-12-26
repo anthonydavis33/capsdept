@@ -56,12 +56,13 @@ func walk(side: Vector2i) -> void:
 
 
 func defeat_all() -> void:
-	# Popcorn has a fuse, and garlic protects others until it's gone.
-	for i in 60:
+	# Popcorn has a fuse, garlic protects others, eggs have a yolk and clams must be open.
+	for i in 200:
 		main.player._hurt_safe = 1.0
 		for enemy in main.room.enemies.duplicate():
 			enemy.take_hit(Hit.new(100000.0))
 		await frames(2)
+		main.player.vitals.health = 50.0 if not main.room.enemies.is_empty() else main.player.vitals.health
 		if main.room.enemies.is_empty():
 			return
 	check(false, "every enemy can be defeated")
@@ -218,8 +219,12 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 	if info.elite:
 		await frames(60)
 		await shot("elite")
+	var expected := room.enemies.map(func(enemy: Node) -> String: return enemy.ingredient()).filter(func(id: String) -> bool: return id != "")
 	main.player.vitals.health = 50.0
 	await defeat_all()
+	var dropped := pickups().map(func(pickup: Node) -> String: return pickup.item.get_slice(":", 0))
+	for id: String in expected:
+		check(dropped.count(id) >= expected.count(id), "every enemy drops its own (%s in %s)" % [id, dropped])
 	check(info.cleared and not room.is_solid(side * Room.HALF), "doors open once it's clear")
 	check(main.player.vitals.health == 58.0, "mushroom heals after a room")
 	check(not pickups().is_empty(), "drops")

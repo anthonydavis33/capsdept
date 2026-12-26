@@ -36,6 +36,7 @@ func _init() -> void:
 	_test_floor()
 	_test_enemy_groups()
 	_test_bag()
+	_test_theft()
 	_test_save()
 	_test_weapons()
 	_test_vitals()
@@ -139,7 +140,7 @@ func near(a: float, b: float) -> bool:
 func _test_meals() -> void:
 	var run := RunState.new()
 	var c := run.cooking
-	check(c.stock.size() == 10 and c.count(CHOICE) == 4, "starts with every ingredient")
+	check(c.stock.size() == 10 and c.count(CHOICE) == 4, "starts with the whole pantry")
 	check(not c.eat(), "can't eat nothing")
 	c.add(PRIME)
 	c.place(PRIME, SIDE)
@@ -163,7 +164,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 10, "ten ingredients")
+	check(Data.ingredients.size() == 18 and Data.pantry().size() == 10, "ten ingredients, and eight only from enemies")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -321,12 +322,13 @@ func _test_loot() -> void:
 	rng.seed = 33
 	var seen := {}
 	for i in 1000:
-		var items := Loot.roll(rng, 3)
+		var items := Loot.roll(rng, 3, "crab")
 		check(items.size() in [1, 2], "1 or 2 drops")
+		check(items[0].begins_with("crab:") and items.slice(1).all(func(item: String) -> bool: return not item.begins_with("crab:")), "its own first, then from the pantry")
 		for item in items:
 			check(Data.is_item(item), "drop exists: " + item)
 			seen[item] = true
-	check(seen.size() == 30, "everything can drop in every quality")
+	check(seen.size() == 33, "everything in the pantry can drop in every quality")
 	var last := Loot.quality_weights(1)
 	check(last == PackedFloat32Array([65, 30, 5]), "shallow odds")
 	for depth in range(2, 6):
@@ -338,13 +340,20 @@ func _test_loot() -> void:
 	var elite := 0
 	var elite_prime := 0
 	for i in 2000:
-		for item in Loot.roll(rng, 1):
+		for item in Loot.roll(rng, 1, "corn"):
 			plain += 1
 			plain_prime += int(Data.quality_of(item) == 3)
-		for item in Loot.roll(rng, 1, true):
+		for item in Loot.roll(rng, 1, "corn", true):
 			elite += 1
 			elite_prime += int(Data.quality_of(item) == 3)
 	check(elite > plain * 1.5 and elite_prime > plain_prime * 4, "elites drop more and better")
+	var from_enemies := {}
+	for kind in EnemyGroup.kinds():
+		from_enemies[Data.balance.enemies[kind].ingredient] = true
+		check(Data.ingredients.has(Data.balance.enemies[kind].ingredient), kind + " drops something real")
+	for id: String in Data.ingredients:
+		check(id in Data.pantry() or from_enemies.has(id), "%s can be found" % id)
+		check(ResourceLoader.exists("res://art/ingredients/%s.png" % id), id + " has a picture")
 	check(Loot.quality_weights(9) == PackedFloat32Array([15, 45, 40]), "deep odds")
 
 
@@ -400,6 +409,20 @@ func _test_enemy_groups() -> void:
 		for kind: String in counts:
 			check(counts[kind] <= Data.balance.enemies[kind].get("most", amount), "not too many of " + kind)
 	check(seen.size() == EnemyGroup.kinds().size() and not seen.has("pea"), "every kind turns up, and peas only from a pod")
+
+
+func _test_theft() -> void:
+	var rng := RandomNumberGenerator.new()
+	var run := RunState.new()
+	check(run.lose_one(rng) == "", "nothing to steal")
+	run.start()
+	run.collect("egg:2", 2)
+	run.collect("salt:3", 1)
+	var stock := run.cooking.stock.duplicate()
+	var taken: Array[String] = [run.lose_one(rng), run.lose_one(rng), run.lose_one(rng)]
+	taken.sort()
+	check(taken == (["egg:2", "egg:2", "salt:3"] as Array[String]) and run.bag.is_empty(), "takes one at a time from the bag (%s)" % [taken])
+	check(run.cooking.stock == stock, "never from stock")
 
 
 func _test_bag() -> void:
@@ -545,6 +568,13 @@ func _test_vitals() -> void:
 	check(burning.damage(50.0) == 0.0 and burning.health == 100.0, "nothing hurts while protected")
 	burning.kill()
 	check(burning.is_dead(), "except dying with whatever made it")
+	# Comes back to life while it's burning and poisoned, like an egg.
+	var back := Vitals.new(1.0)
+	back.died.connect(func() -> void: back.health = 20.0)
+	back.apply_effect("fire")
+	back.apply_effect("poison")
+	back.tick(0.5)
+	check(back.health == 20.0 and back.active_effects().is_empty(), "a second life starts clean (%s)" % back.health)
 	var weak := Vitals.new(100.0)
 	weak.apply_effect("acid")
 	check(weak.damage(20.0) == 25.0 and weak.health == 75.0, "acid adds 25%")

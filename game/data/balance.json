@@ -16,7 +16,7 @@
 	},
 	"enemies": {
 		"tomato": {
-			"name": "Tomato", "weight": 3, "from_depth": 1,
+			"name": "Tomato", "ingredient": "tomato", "weight": 3, "from_depth": 1,
 			"color": "#e0402f",
 			"stats": {"max_health": 150, "attack_damage": 20, "move_speed": 450},
 			"turn_speed": 10,
@@ -29,7 +29,7 @@
 			"dizzy_seconds": 1.4, "dizzy_damage_taken": 1.5
 		},
 		"onion": {
-			"name": "Onion", "weight": 2, "from_depth": 1,
+			"name": "Onion", "ingredient": "onion", "weight": 2, "from_depth": 1,
 			"color": "#c65b94",
 			"stats": {"max_health": 120, "attack_damage": 10, "move_speed": 220},
 			"turn_speed": 10,
@@ -41,7 +41,7 @@
 			"layers": 3, "layer_sizes": [1.25, 1.0, 0.75], "speed_per_lost_layer": 0.4, "peel_windup": 0.4
 		},
 		"crab": {
-			"name": "Crab", "weight": 2, "from_depth": 1, "most": 2,
+			"name": "Crab", "ingredient": "crab", "weight": 2, "from_depth": 1, "most": 2,
 			"color": "#d65c2c",
 			"stats": {"max_health": 110, "attack_damage": 22, "move_speed": 260},
 			"turn_speed": 1.7,
@@ -53,7 +53,7 @@
 			"guard_degrees": 160
 		},
 		"popcorn": {
-			"name": "Popcorn", "weight": 2, "from_depth": 1, "most": 3,
+			"name": "Popcorn", "ingredient": "corn", "weight": 2, "from_depth": 1, "most": 3,
 			"color": "#fff0c4",
 			"stats": {"max_health": 40, "attack_damage": 25, "move_speed": 480},
 			"turn_speed": 10,
@@ -64,7 +64,7 @@
 			"pop_radius": 190, "pop_push": 150, "damage_to_enemies": 60
 		},
 		"pea_pod": {
-			"name": "Pea Pod", "weight": 1.5, "from_depth": 2, "most": 1,
+			"name": "Pea Pod", "ingredient": "peas", "weight": 1.5, "from_depth": 2, "most": 1,
 			"color": "#70b03a",
 			"stats": {"max_health": 100, "attack_damage": 0, "move_speed": 320},
 			"turn_speed": 10,
@@ -74,7 +74,7 @@
 			"windup": 0.7, "peas": 3, "most_peas": 6
 		},
 		"garlic": {
-			"name": "Garlic", "weight": 1.5, "from_depth": 2, "most": 1, "practice_with": "onion",
+			"name": "Garlic", "ingredient": "garlic", "weight": 1.5, "from_depth": 2, "most": 1, "practice_with": "onion",
 			"color": "#ece2ee",
 			"stats": {"max_health": 90, "attack_damage": 0, "move_speed": 330},
 			"turn_speed": 10,
@@ -83,8 +83,59 @@
 			"attack_interval": 1,
 			"smell_radius": 280
 		},
+		"egg": {
+			"name": "Egg", "ingredient": "egg", "weight": 1.5, "from_depth": 2, "most": 2,
+			"color": "#faeed6",
+			"stats": {"max_health": 90, "attack_damage": 14, "move_speed": 400},
+			"turn_speed": 10,
+			"notice_range": 4000,
+			"attack_range": 200, "too_close": 0,
+			"attack_interval": 1.0,
+			"windup": 0.5, "hop_speed": 900, "hop_seconds": 0.28, "hop_radius": 50,
+			"yolk_health": 25, "yolk_seconds": 3, "yolk_speed": 130, "new_shell_health": 0.5
+		},
+		"clam": {
+			"name": "Clam", "ingredient": "clam", "weight": 1.5, "from_depth": 2, "most": 2,
+			"color": "#9680b0",
+			"stats": {"max_health": 110, "attack_damage": 14, "move_speed": 0},
+			"notice_range": 4000,
+			"attack_interval": 2.0,
+			"windup": 0.7, "locked_seconds": 0.2, "shown_length": 250, "open_seconds": 1.2,
+			"pearl_speed": 650, "pearl_range": 5000, "pearl_bounces": 2
+		},
+		"carrot": {
+			"name": "Carrot", "ingredient": "carrot", "weight": 1.5, "from_depth": 2, "most": 2,
+			"color": "#f08228",
+			"stats": {"max_health": 90, "attack_damage": 18, "move_speed": 520},
+			"turn_speed": 10,
+			"notice_range": 4000,
+			"attack_range": 250, "too_close": 0,
+			"attack_interval": 1.0, "longest_dig": 6,
+			"windup": 0.6, "burst_radius": 110, "stuck_seconds": 1.6
+		},
+		"chili": {
+			"name": "Chili", "ingredient": "chili", "weight": 1.2, "from_depth": 3, "most": 1,
+			"color": "#de3828",
+			"stats": {"max_health": 80, "attack_damage": 8, "move_speed": 480},
+			"turn_speed": 12,
+			"notice_range": 4000,
+			"circle_radius": 420,
+			"attack_interval": 4.0, "breath_seconds": 1.2,
+			"flame_radius": 45, "flame_grows": 0.4, "flame_seconds": 4
+		},
+		"rat": {
+			"name": "Rat", "ingredient": "cheese", "weight": 0.7, "from_depth": 2, "most": 1,
+			"color": "#867c86",
+			"stats": {"max_health": 60, "attack_damage": 5, "move_speed": 500},
+			"turn_speed": 12,
+			"notice_range": 4000,
+			"attack_range": 200, "too_close": 0,
+			"attack_interval": 1.0,
+			"windup": 0.45, "hop_speed": 950, "hop_seconds": 0.28, "hop_radius": 45,
+			"run_speed": 520
+		},
 		"pea": {
-			"name": "Pea", "always_same": true, "drops": false,
+			"name": "Pea", "always_same": true,
 			"color": "#96d44c",
 			"stats": {"max_health": 5, "attack_damage": 6, "move_speed": 420},
 			"turn_speed": 10,
