@@ -23,6 +23,7 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"chef": run.chef,
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
+		"critic_wins": run.critic_wins,
 	}
 	# Written beside the old save first, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
@@ -45,6 +46,7 @@ static func restore(run: RunState, path: String) -> bool:
 		DirAccess.rename_absolute(path, path + ".broken")
 		return false
 	var content: Dictionary = json.data
+	run.critic_wins = maxi(int(content.get("critic_wins", 0)), 0)
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []))
 	return true

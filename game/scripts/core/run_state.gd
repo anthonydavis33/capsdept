@@ -17,6 +17,7 @@ var chef: String = Data.balance.starting_chef
 var secondary: String  # the one in hand
 var home_secondary: String  # chosen in the kitchen, and safe
 var unlocked: Array[String] = []  # secondaries
+var critic_wins := 0  # how often the first boss was beaten
 
 
 func _init() -> void:

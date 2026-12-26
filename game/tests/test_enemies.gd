@@ -1037,10 +1037,10 @@ func _test_big() -> void:
 	await frames(2)
 	check(not main.boss_bar.visible, "the bar goes away")
 	var names: Array[String] = []
-	for i in 3:
+	for i in 4:
 		await tap(KEY_F7)
 		names.append(main.message.text)
-	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel.", "F7 brings them (%s)" % [names])
+	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel." and names[3] == "Now fighting: The Critic.", "F7 brings them (%s)" % [names])
 	await clear_enemy()
 	main._clear_shots()
 

@@ -6,11 +6,11 @@ const Data := preload("res://scripts/core/data.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
-enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE, MINIBOSS }
+enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE, MINIBOSS, BOSS }
 
 const HOME := Vector2i.ZERO  # the kitchen
 const PRACTICE_CELL := Vector2i.RIGHT
-const BOSS_CELL := Vector2i.UP  # kept free
+const BOSS_CELL := Vector2i.UP  # only there during a fight, see add_boss
 const ENTRANCE := Vector2i.LEFT  # the first room of the dungeon
 
 
@@ -29,7 +29,7 @@ class RoomInfo:
 
 	## Behind a door with a skull.
 	func is_dangerous() -> bool:
-		return elite or kind == Kind.MINIBOSS
+		return elite or kind in [Kind.MINIBOSS, Kind.BOSS]
 
 	func _init(what: Kind, scene: String) -> void:
 		kind = what
@@ -58,6 +58,12 @@ static func with_dungeon(rng: RandomNumberGenerator) -> RefCounted:
 			plan._pick_layouts(rng)
 			return plan
 	return null
+
+
+## The dining room behind the big door. No doors: you win or you don't.
+func add_boss() -> void:
+	rooms[BOSS_CELL] = RoomInfo.new(Kind.BOSS, "dining")
+	rooms[BOSS_CELL].cleared = false
 
 
 func dungeon_cells() -> Array[Vector2i]:

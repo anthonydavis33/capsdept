@@ -1,10 +1,19 @@
 extends "res://scripts/game/usable.gd"
-## The big door in the kitchen. Nothing opens it yet.
+## The big door in the kitchen, with the Critic behind it. Open from the very first run.
+
+signal opened
+
+var _warned := false
 
 
 func prompt() -> String:
-	return "E: try the big door"
+	return "E: face the Critic" + (" again" if run.critic_wins > 0 else "")
 
 
+## Without a meal it asks twice.
 func use() -> String:
-	return "Locked tight. Something huge is moving behind it."
+	if run.cooking.meal.is_empty() and not _warned:
+		_warned = true
+		return "\"You haven't cooked anything?\" Press E again to go in hungry."
+	opened.emit()
+	return ""

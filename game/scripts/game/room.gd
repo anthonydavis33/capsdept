@@ -26,6 +26,7 @@ const ENEMY_SCENES := {
 	"pufferfish": preload("res://scenes/pufferfish.tscn"), "honey": preload("res://scenes/honey.tscn"),
 	"dough": preload("res://scenes/dough.tscn"), "dough_half": preload("res://scenes/dough.tscn"),
 	"dough_quarter": preload("res://scenes/dough.tscn"),
+	"critic": preload("res://scenes/critic.tscn"), "plate": preload("res://scenes/plate.tscn"),
 	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
 	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
 }
@@ -112,6 +113,10 @@ func enter(who: Player) -> void:
 	if info.kind == FloorPlan.Kind.MINIBOSS and not info.cleared:
 		var boss := spawn_enemy(Data.biomes[info.biome].miniboss, Vector2.ZERO, _health_factor())
 		boss.asleep = Data.balance.floor.miniboss_wakes
+	elif info.kind == FloorPlan.Kind.BOSS:
+		var rules: Dictionary = Data.balance.boss
+		var boss := spawn_enemy(rules.kind, Vector2(rules.x, rules.y) * Data.TILE_PIXELS, 1.0)
+		boss.asleep = Data.balance.floor.miniboss_wakes
 	elif not info.cleared:
 		_spawn_group()
 
@@ -156,11 +161,11 @@ func next_practice_enemy() -> String:
 	return rules.name
 
 
-## Minibosses take turns too. Returns the name.
+## Minibosses and the boss take turns too. Returns the name.
 func next_practice_miniboss() -> String:
 	set_enemies(false)
 	enemies_on = true
-	var kinds := EnemyGroup.minibosses()
+	var kinds := EnemyGroup.minibosses() + ([Data.balance.boss.kind] as Array[String])
 	var kind := kinds[_miniboss_turn % kinds.size()]
 	_miniboss_turn += 1
 	spawn_enemy(kind, Vector2(6, 3) * Data.TILE_PIXELS, 1.0).asleep = Data.balance.floor.miniboss_wakes
@@ -178,7 +183,8 @@ func set_enemies(on: bool) -> void:
 
 
 func is_at_way_out() -> bool:
-	return info.kind == FloorPlan.Kind.SAFE and _active and cell_at(player.global_position) == Vector2i.ZERO
+	var open := info.kind == FloorPlan.Kind.SAFE or (info.kind == FloorPlan.Kind.BOSS and info.cleared)
+	return open and _active and cell_at(player.global_position) == Vector2i.ZERO
 
 
 ## The nearest thing in reach that E would do something with, or null.
@@ -297,7 +303,20 @@ func _drop_loot(cell: Vector2i, own: String) -> void:
 func _clear() -> void:
 	info.cleared = true
 	_set_doors(true)
+	if info.kind == FloorPlan.Kind.BOSS:
+		_reward()
 	cleared.emit()
+
+
+## The best ingredients there are, around a way out.
+func _reward() -> void:
+	tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
+	_art.show_way_out()
+	var ids := Data.ingredients.keys()
+	var amount := int(Data.balance.boss.drops)
+	for i in amount:
+		var item := Data.make_item(ids[_rng.randi() % ids.size()], 3)
+		_add_pickup(item, to_local(centre_of(_free_tile_near(Vector2i(i * 3 - amount * 3 / 2 + 1, 2)))))
 
 
 func _add_pickup(item: String, spot: Vector2) -> void:
@@ -319,7 +338,7 @@ func add_weapon(id: String, spot: Vector2) -> void:
 ## Never the way out, where E would be needed twice.
 func _free_tile_near(start: Vector2i) -> Vector2i:
 	var taken: Array[Vector2i] = []
-	if info.kind == FloorPlan.Kind.SAFE:
+	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS]:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
 		if node is WeaponDrop or (node is Pickup and node.count > 0):

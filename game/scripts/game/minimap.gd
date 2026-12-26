@@ -82,7 +82,7 @@ func _draw_room(cell: Vector2i, spot: Vector2) -> void:
 	draw_rect(box, ELITE if room.is_dangerous() else color, false, 2.0 if not room.is_dangerous() else maxf(_cell.y * 0.09, 2.0))
 	if cell == here:
 		draw_rect(box.grow(-_cell.y * 0.2), YOU)
-	if room.kind == FloorPlan.Kind.MINIBOSS:
+	if room.kind in [FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.BOSS]:
 		_draw_skull(spot, _cell.y * 0.2)
 	elif not room.cleared:
 		draw_circle(spot, _cell.y * 0.17, ENEMIES)

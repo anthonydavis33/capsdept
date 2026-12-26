@@ -95,7 +95,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - **All of this art is a stand-in.** The final look isn't settled. Get the gameplay and combat feeling great before spending effort on art or animation.
 
 **A run**
-- The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the boss door is at the top, locked for now.
+- The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the big door to the Critic is at the top, open from the first run.
 - Cook in the kitchen, and take the meal with you. The only cooking in the dungeon is the stockpot in safe rooms.
 - The dungeon is new each run: 18 rooms that branch out from the kitchen, always to its left.
 - Walking back into the kitchen ends the run and keeps everything, like a safe room does.
@@ -109,6 +109,14 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Each has its own enemies, its own pantry for extra drops, one safe room and one miniboss at its farthest dead end.
 - Garden: Tomato, Carrot, Pea Pod, Chili and Honey, with Pepper, Chili and Honey. Shore: Crab, Clam, Popcorn, Lemon and Pufferfish, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat, Egg, Kettle and Dough, with Garlic, Mushroom, Egg and Vinegar.
 - Each has three or four looks for its tiles, its own things to hide behind and its own wall decorations, picked per room. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
+
+**The Critic**, the first boss (numbers are first guesses)
+
+- Can be tried at any time. Going in uses up the meal, like a run. There is no way out until he's beaten. Losing costs only the meal, and says how much health he had left. Winning gives six Prime ingredients and is saved right away. He can be fought again.
+- He sits behind his table and never moves. Every attack is shown first: a fork with room between its prongs, a knife through where you stand, rings of wine, and a slam if you sit on his lap, never twice in a row.
+- He sends back a dish of your meal: it does nothing until you smash its plate, except that its health stays. With all plates gone he's lost for words for 2.5 seconds and takes 50% more damage.
+- At each quarter of his health nothing hurts him until the plates are gone, so the best meals can't skip the fight. From half health he sends back two at once. Without a meal there is nothing to send back, and he is never protected.
+- He has 6000 health. Never missing and never dodging, that is about 2 to 4 minutes without a meal, 35 to 70 seconds with a Choice one, and about 20 with a full Prime one.
 
 **Minibosses** (numbers are first guesses)
 - Each always drops its own ingredient, found nowhere else, plus the extras of an elite. They can't be shoved, scared or made tipsy, and honey barely holds them. At half health they get furious. They get 10% more health per room of depth, half of what others get.
@@ -178,12 +186,13 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Not built yet
 
-- The boss and the recipe book.
+- The recipe book.
+- The Mycelium under the kitchen, which wakes when the Critic is first beaten, and its Spores. Only the win is remembered so far.
 - Lemon and Vinegar in Drink should remove bad effects, but nothing puts any on the player yet. For now they only give the potion.
 
 ## Open questions
 
-1. What opens the boss door? Suggested: a signature ingredient from each miniboss.
+1. (Answered: nothing opens the boss door, it is always open.)
 2. Should chefs also differ in health or speed?
 3. Should the Mushroom ingredient be renamed, now that the chefs are mushrooms?
 4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.

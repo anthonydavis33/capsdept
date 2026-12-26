@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="enemy"]
+[ext_resource type="Script" path="res://scripts/game/critic.gd" id="script"]
+[ext_resource type="Texture2D" path="res://art/characters/critic.png" id="tex"]
+[ext_resource type="Texture2D" path="res://art/characters/critic_table.png" id="table"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(176, 56)
+
+[node name="Enemy" instance=ExtResource("enemy")]
+script = ExtResource("script")
+
+[node name="Collision" parent="." index="1"]
+shape = SubResource("body")
+
+[node name="Shadow" parent="." index="2"]
+visible = false
+
+[node name="Sprite" parent="." index="3"]
+texture = ExtResource("tex")
+offset = Vector2(0, -30)
+hframes = 1
+frame = 0
+
+[node name="Table" type="Sprite2D" parent="." index="4"]
+position = Vector2(0, 8)
+scale = Vector2(2, 2)
+texture = ExtResource("table")

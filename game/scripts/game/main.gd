@@ -14,6 +14,7 @@ const Feel := preload("res://scripts/game/feel.gd")
 const CookingStation := preload("res://scripts/game/cooking_station.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
 const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
+const BossDoor := preload("res://scripts/game/boss_door.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const BossBar := preload("res://scripts/game/boss_bar.gd")
 const Minimap := preload("res://scripts/game/minimap.gd")
@@ -108,6 +109,8 @@ func _add_room(cell: Vector2i) -> Room:
 			node.opened.connect(_show_station.bind(true))
 		elif node is Stockpot:
 			node.opened.connect(_show_stockpot)
+		elif node is BossDoor:
+			node.opened.connect(_face_boss)
 	return new_room
 
 
@@ -120,7 +123,10 @@ func _arrive(cell: Vector2i) -> void:
 	var is_new := not room.info.visited
 	var new_biome := is_new and room.info.biome != "" and not plan.biome_cells(room.info.biome).any(func(other: Vector2i) -> bool: return plan.rooms[other].visited)
 	room.enter(player)
-	if run.in_dungeon and is_new:
+	if room.info.kind == FloorPlan.Kind.BOSS:
+		var boss: Dictionary = Data.balance.enemies[Data.balance.boss.kind]
+		say("%s, %s! Smash the plates of the dishes he sends back." % [boss.name, boss.title])
+	elif run.in_dungeon and is_new:
 		_open_new_room(came_from, new_biome)
 	if room.info.kind == FloorPlan.Kind.KITCHEN:
 		player.vitals.heal(player.vitals.max_health)
@@ -163,6 +169,17 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 func _on_door_used(side: Vector2i) -> void:
 	if room.info.kind == FloorPlan.Kind.KITCHEN and side == FloorPlan.ENTRANCE:
 		_start_run()
+	_walk(side)
+
+
+## Through the big door. Like a run, it uses up the meal.
+func _face_boss() -> void:
+	_start_run()
+	plan.add_boss()
+	_walk(FloorPlan.BOSS_CELL)
+
+
+func _walk(side: Vector2i) -> void:
 	_between_rooms = true
 	_clear_shots()
 	room.leave()
@@ -188,11 +205,21 @@ func _clear_shots() -> void:
 
 func _on_room_cleared() -> void:
 	Feel.room_cleared()
+	if room.info.kind == FloorPlan.Kind.BOSS:
+		_on_boss_beaten()
 	player.vitals.heal(run.stat("room_heal"))
 	for info_of_room: FloorPlan.RoomInfo in plan.rooms.values():
 		if info_of_room.stew != null:
 			info_of_room.stew.simmer()
 	_show_map()
+
+
+## Saved right away, so quitting can't undo it.
+func _on_boss_beaten() -> void:
+	run.critic_wins += 1
+	_clear_shots()
+	SaveFile.store(run, save_path, false)
+	say("\"I have... no notes.\" You beat the Critic!" + (" Deep under the kitchen, something wakes up." if run.critic_wins == 1 else ""))
 
 
 func _extract(how: String, at_door: bool = false) -> void:
@@ -210,6 +237,12 @@ func _on_player_died() -> void:
 	if not run.in_dungeon:
 		go_to_kitchen("Knocked out in practice. Nothing lost.")
 		return
+	if room.info.kind == FloorPlan.Kind.BOSS and not room.info.cleared:
+		var share := _boss_health_left()
+		run.die(_rng)
+		SaveFile.store(run, save_path, true)
+		go_to_kitchen("\"Zero stars.\" The Critic had %d%% of his health left. You only lost the meal." % share)
+		return
 	var found := run.bag_size()
 	var lost := run.secondary
 	var kept := run.die(_rng)
@@ -218,6 +251,10 @@ func _on_player_died() -> void:
 	if lost not in run.unlocked:
 		text += " You lost the %s." % Data.weapons[lost].name
 	go_to_kitchen(text)
+
+
+func _boss_health_left() -> int:
+	return ceili(100.0 * boss_bar.boss.vitals.health / boss_bar.boss.vitals.max_health) if is_instance_valid(boss_bar.boss) else 0
 
 
 ## A finished run saves for itself, once the bag is dealt with.
@@ -268,7 +305,7 @@ func _input(event: InputEvent) -> void:
 
 func _interact() -> void:
 	if room.is_at_way_out():
-		_extract("You got out")
+		_extract("You beat the Critic and left" if room.info.kind == FloorPlan.Kind.BOSS else "You got out")
 		return
 	var usable := room.usable_nearby()
 	if usable != null:

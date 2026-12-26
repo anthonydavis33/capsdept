@@ -187,6 +187,24 @@
 			"turn_speed": 10, "notice_range": 4000, "attack_range": 170, "too_close": 0, "attack_interval": 1.2,
 			"windup": 0.45, "hop_speed": 850, "hop_seconds": 0.25, "hop_radius": 38
 		},
+		"critic": {
+			"name": "The Critic", "title": "Terror of Kitchens",
+			"color": "#8a3040",
+			"stats": {"max_health": 6000, "attack_damage": 20, "move_speed": 0},
+			"guards_at": [0.75, 0.5, 0.25],
+			"notice_range": 4000, "attack_interval": 1.0, "angry_interval": 0.6, "reach": 3200,
+			"fork_windup": 0.9, "fork_gap": 0.55, "prong_gap": 260, "prong_radius": 65,
+			"cuts": 2, "cut_windup": 0.75, "cut_gap": 0.5, "cut_radius": 110,
+			"waves": 3, "wave_gap": 0.45, "drops": 18, "spit_speed": 420, "spit_damage": 0.6,
+			"slam_radius": 420, "slam_windup": 0.8,
+			"dizzy_seconds": 2.5, "dizzy_damage_taken": 1.5
+		},
+		"plate": {
+			"name": "Plate", "always_same": true,
+			"color": "#f2efe6",
+			"stats": {"max_health": 60, "attack_damage": 0, "move_speed": 0},
+			"notice_range": 4000, "attack_interval": 1
+		},
 		"pea": {
 			"name": "Pea", "always_same": true,
 			"color": "#96d44c",
@@ -265,6 +283,7 @@
 		"wake_seconds": 0.6, "miniboss_wakes": 1.2, "miniboss_health_per_room": 0.1
 	},
 	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},
+	"boss": {"kind": "critic", "x": 0, "y": -4.2, "drops": 6},
 	"practice_respawn_seconds": 3,
 	"effects": {
 		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},

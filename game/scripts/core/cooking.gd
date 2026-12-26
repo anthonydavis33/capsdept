@@ -7,7 +7,7 @@ const Recipe := preload("res://scripts/core/recipe.gd")
 
 signal changed
 signal eaten
-signal improved  # something from a stockpot joined the meal
+signal improved  # the meal does more or less than before, from a stockpot or a dish that was sent back
 
 var stock: Dictionary[String, int] = {}
 var slotted: Dictionary[String, String] = {}  # slot -> item
@@ -19,6 +19,7 @@ var new_reactions: Array[String] = []  # first seen in the current meal
 var known_mixes: Dictionary[String, bool] = {}  # see Data.all_mixes
 var new_mixes: Array[String] = []
 var _active := {}  # Recipe.totals of the meal
+var sent_back: Array[String] = []  # dishes that do nothing for now
 
 
 func add(item: String, amount: int = 1) -> bool:
@@ -77,6 +78,7 @@ func eat() -> bool:
 		return false
 	meal = slotted
 	slotted = {}
+	sent_back.clear()
 	extras.clear()
 	_discover()
 	eaten.emit()
@@ -123,6 +125,7 @@ func _learn_mixes() -> Array[String]:
 func clear_meal() -> void:
 	meal = {}
 	extras.clear()
+	sent_back.clear()
 	_active = {}
 	new_reactions.clear()
 	new_mixes.clear()
@@ -136,6 +139,7 @@ func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_
 	slotted.clear()
 	meal.clear()
 	extras.clear()
+	sent_back.clear()
 	known.clear()
 	known_reactions.clear()
 	new_reactions.clear()
@@ -161,9 +165,38 @@ func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_
 	changed.emit()
 
 
+## That dish does nothing until it's served again. Its health stays, or getting the dish back would
+## heal you.
+func send_back(dish: String) -> void:
+	if _active.has(dish) and dish not in sent_back:
+		sent_back.append(dish)
+		improved.emit()
+
+
+func serve_again(dish: String) -> void:
+	if dish in sent_back:
+		sent_back.erase(dish)
+		improved.emit()
+
+
+## Dishes in the meal that do something now.
+func served_dishes() -> Array[String]:
+	var ids: Array[String] = []
+	for dish: String in _active:
+		if _works(dish):
+			ids.append(dish)
+	return ids
+
+
+func _works(dish: String) -> bool:
+	return _active.has(dish) and dish not in sent_back
+
+
 func bonus(stat: String) -> float:
 	var sum := 0.0
 	for dish: String in _active:
+		if stat != "max_health" and dish in sent_back:
+			continue
 		sum += _active[dish].stats.get(stat, 0.0)
 	return sum
 
@@ -171,30 +204,30 @@ func bonus(stat: String) -> float:
 ## Effects the meal gives one dish's action.
 func effects(dish: String) -> Array[String]:
 	var granted: Array[String] = []
-	if _active.has(dish):
+	if _works(dish):
 		granted.assign(_active[dish].grants)
 	return granted
 
 
 ## How far a form or flavor in one dish goes, or 0 without it.
 func twist(dish: String, id: String) -> float:
-	return Data.twist_value(id, _active[dish].forms.get(id, _active[dish].flavors.get(id, 0))) if _active.has(dish) else 0.0
+	return Data.twist_value(id, _active[dish].forms.get(id, _active[dish].flavors.get(id, 0))) if _works(dish) else 0.0
 
 
 func flavors(dish: String) -> Array[String]:
 	var ids: Array[String] = []
-	if _active.has(dish):
+	if _works(dish):
 		ids.assign(_active[dish].flavors.keys())
 	return ids
 
 
 func has_mix(dish: String, mix: String) -> bool:
-	return _active.has(dish) and mix in _active[dish].mixes
+	return _works(dish) and mix in _active[dish].mixes
 
 
 ## How long that dish's effects last, where 1 is normal.
 func lasting(dish: String) -> float:
-	return _active[dish].lasting if _active.has(dish) else 1.0
+	return _active[dish].lasting if _works(dish) else 1.0
 
 
 ## One line per dish of the eaten meal.
@@ -225,6 +258,9 @@ func news() -> Array[String]:
 func meal_names() -> Array[String]:
 	var lines: Array[String] = []
 	for dish: String in _active:
+		if dish in sent_back:
+			lines.append("%s: SENT BACK" % Data.dish_name(dish))
+			continue
 		var names: Array[String] = []
 		for slot in meal:
 			var ingredient: String = Data.ingredient_of(meal[slot]).name

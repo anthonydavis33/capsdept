@@ -80,6 +80,17 @@ func _door_cells() -> Array:
 	return _doors.map(func(side: Vector2i) -> Vector2i: return side * HALF)
 
 
+## Above a carpet, if there is one.
+func show_way_out() -> void:
+	var picture := AtlasTexture.new()
+	picture.atlas = OLD_TILES
+	picture.region = Rect2(WAY_OUT.x * SIZE, 0, SIZE, SIZE)
+	var hatch := Sprite2D.new()
+	hatch.texture = picture
+	hatch.z_index = 2
+	add_child(hatch)
+
+
 func set_doors(open: bool) -> void:
 	_open = open
 	queue_redraw()

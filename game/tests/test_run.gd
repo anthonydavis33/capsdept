@@ -22,7 +22,7 @@ func _run() -> void:
 
 ## Every layout must leave the middle and the doors free, with no floor cut off.
 func _test_layouts() -> void:
-	for layout: String in Data.balance.floor.layouts + ["kitchen", "practice", "safe"]:
+	for layout: String in Data.balance.floor.layouts + ["kitchen", "practice", "safe", "dining"]:
 		var tiles: TileMapLayer = Room.scene_for(layout).instantiate().get_node("Tiles")
 		var room: Room = tiles.get_parent()
 		room.tiles = tiles
@@ -87,9 +87,7 @@ func _test_kitchen() -> void:
 	check(not main.big_map.visible, "and closes it")
 	main.player.position = at(0, -5.5)
 	await frames(2)
-	check("big door" in main.prompt.text, "the boss door is there")
-	await tap(KEY_E)
-	check("Locked" in main.message.text, "and locked")
+	check("Critic" in main.prompt.text, "the boss door is there")
 	await walk(Vector2i.RIGHT)
 	check(main.room.info.kind == FloorPlan.Kind.PRACTICE, "practice is on the right")
 	await walk(Vector2i.LEFT)
