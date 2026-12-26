@@ -6,12 +6,15 @@ const Data := preload("res://scripts/core/data.gd")
 const WHOLE := ["potion_charges", "room_block"]
 
 
-## {dish: {"stats", "grants", "lasting", "reactions"}} for each dish with something in it.
+## {dish: {"stats", "grants", "forms", "flavors", "mixes", "lasting", "reactions"}} for each dish with something in it.
 ## Only the listed reactions are considered, so a preview can leave out undiscovered ones.
-static func totals(contents: Dictionary[String, String], reactions: Array) -> Dictionary:
+## Extras are items in the Main Dish without a slot, from a stockpot.
+static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = []) -> Dictionary:
 	var sums := {}
 	for dish: Dictionary in Data.dishes:
 		var items: Array[String] = []
+		if dish.id == "main_dish":
+			items.append_array(extras)
 		for slot in Data.slots:
 			if contents.has(slot) and Data.dish_of(slot) == dish.id:
 				items.append(contents[slot])
@@ -23,6 +26,8 @@ static func totals(contents: Dictionary[String, String], reactions: Array) -> Di
 static func _dish(dish: String, items: Array[String], reactions: Array) -> Dictionary:
 	var stats := {}
 	var grants: Array[String] = []
+	var forms := {}  # id -> level, added up
+	var flavors := {}
 	var amplify := 0.0
 	var lasting := 1.0
 	var fired: Array[String] = []
@@ -30,6 +35,10 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 		var effect := Data.effect_in(item, dish)
 		_add_stats(stats, effect.stats)
 		_add_grants(grants, effect.grants)
+		if effect.form != "":
+			forms[effect.form] = forms.get(effect.form, 0) + Data.quality_of(item)
+		if effect.flavor != "":
+			flavors[effect.flavor] = flavors.get(effect.flavor, 0) + Data.quality_of(item)
 		amplify += effect.amplify
 	for id: String in Data.reactions:
 		if id in reactions and reacts(id, dish, items):
@@ -49,7 +58,21 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 		_add_grants(grants, Data.reactions[id].get("grants", []))
 	if dish == "drink":
 		_add_stats(stats, {"potion_charges": 1})
-	return {"stats": stats, "grants": grants, "lasting": lasting, "reactions": fired}
+	return {"stats": stats, "grants": grants, "forms": forms, "flavors": flavors, "mixes": mixes(forms, flavors),
+			"lasting": lasting, "reactions": fired}
+
+
+## Every form with every flavor in the same dish, and the special ones.
+static func mixes(forms: Dictionary, flavors: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	for form: String in forms:
+		for flavor: String in flavors:
+			found.append(form + "/" + flavor)
+	for id: String in Data.twists.specials:
+		var special: Dictionary = Data.twists.specials[id]
+		if forms.has_all(special.forms) and flavors.has_all(special.flavors):
+			found.append(id)
+	return found
 
 
 ## A reaction needs all its tags, nothing that blocks it, and at least two items that take part.
@@ -70,8 +93,18 @@ static func reacts(id: String, dish: String, items: Array[String]) -> bool:
 			and not reaction.get("blocked_by", []).any(has_tag))
 
 
-static func describe(dish: String, sum: Dictionary) -> String:
-	var parts := _parts(dish, sum.stats, sum.grants)
+## With a list of known mixes, the others are ???.
+static func describe(dish: String, sum: Dictionary, known_mixes: Dictionary) -> String:
+	var parts := _parts(dish, sum.stats, sum.grants, sum.forms, sum.flavors)
+	for form: String in sum.forms:
+		var does: Array[String] = []
+		for flavor: String in sum.flavors:
+			does.append(Data.twist_text(flavor, sum.flavors[flavor]) if known_mixes.has(form + "/" + flavor) else "???")
+		if not does.is_empty():
+			parts.append("%s %s" % [Data.twists.forms[form].moment, " and ".join(does)])
+	for mix: String in sum.mixes:
+		if known_mixes.has(mix) and Data.twists.specials.has(mix):
+			parts.append("%s!" % Data.twists.specials[mix].name)
 	for id: String in sum.reactions:
 		parts.append("%s!" % Data.reactions[id].name)
 	return "no effect yet" if parts.is_empty() else ", ".join(parts)
@@ -79,7 +112,8 @@ static func describe(dish: String, sum: Dictionary) -> String:
 
 static func describe_item(item: String, dish: String) -> String:
 	var effect := Data.effect_in(item, dish)
-	var parts := _parts(dish, effect.stats, effect.grants)
+	var level := Data.quality_of(item)
+	var parts := _parts(dish, effect.stats, effect.grants, {effect.form: level} if effect.form != "" else {}, {effect.flavor: level} if effect.flavor != "" else {})
 	if effect.amplify != 0.0:
 		parts.append("%+d%% to dish" % effect.amplify)
 	if parts.is_empty():
@@ -87,13 +121,19 @@ static func describe_item(item: String, dish: String) -> String:
 	return ", ".join(parts)
 
 
-static func _parts(dish: String, stats: Dictionary, grants: Array) -> Array[String]:
+static func _parts(dish: String, stats: Dictionary, grants: Array, forms: Dictionary, flavors: Dictionary) -> Array[String]:
 	var parts: Array[String] = []
-	if not grants.is_empty():
-		var verbs := grants.map(func(grant: String) -> String: return Data.balance.effects[grant].verb)
+	var verbs := grants.map(func(grant: String) -> String: return Data.balance.effects[grant].verb)
+	for id: String in forms:
+		verbs.append(Data.twist_text(id, forms[id]))
+	if not verbs.is_empty():
 		for entry: Dictionary in Data.dishes:
 			if entry.id == dish:
 				parts.append(entry.grant_text % ", ".join(verbs))
+	# Attacks need a form for their flavors to do anything, but dashing and walking always count.
+	if dish in ["dessert", "side"] and not flavors.is_empty():
+		var does := flavors.keys().map(func(id: String) -> String: return Data.twist_text(id, flavors[id]))
+		parts.append("%s %s" % [Data.twists.dash_moment if dish == "dessert" else Data.twists.step_moment, " and ".join(does)])
 	for stat: String in stats:
 		var text: String = Data.balance.stat_text[stat]
 		parts.append(text % (stats[stat] if ".2f" in text else roundi(stats[stat])))

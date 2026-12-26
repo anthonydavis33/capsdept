@@ -6,7 +6,7 @@
 
 1. In the hub kitchen, put ingredients into dishes and eat the meal.
 2. Go through dungeon rooms, fighting enemies that drop ingredients.
-3. Cleared rooms keep sending reinforcements.
+3. Opening a new room fills some cleared ones again, so the way back stays dangerous.
 4. Extract and keep everything, or die and lose half.
 5. Try new combinations, and eventually fight the boss.
 
@@ -19,7 +19,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Each dish changes one action, and the same ingredient does different things in different dishes.
 - Slotting takes one from stock, unslotting returns it, and eating uses up everything slotted.
 - A new meal replaces the last one. A meal lasts for the run.
-- Table, Choice and Prime stack separately. Choice gets no name prefix. Quality scales numbers, never granted effects.
+- Table, Choice and Prime stack separately. Choice gets no name prefix. Quality scales numbers, forms and flavors, never granted effects.
 - No magic damage: every enemy attack must be able to miss and be dodged.
 - Aim and movement are separate.
 
@@ -53,6 +53,18 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Heal: the attacker gets back 10% of the hit's damage.
 - Frost and Lightning wait for an ingredient that uses them.
 
+**Forms and flavors** (all in `twists.json`, all first guesses)
+- They change how you fight, not how much damage you do. They are the main reason to pick an ingredient, and its numbers are a small extra.
+- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 6 forms and 12 flavors are 72 attack pairs.
+- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), and Mushroom leaves puffballs that pop when an enemy steps on them (each pop).
+- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself.
+- A form alone works plainly. In an attack, a flavor without a form only has its simple effect, such as burning.
+- In Dessert the moment is each dash, and in Side it is every few steps, so flavors always work there. Pepper in Dessert fires your primary instead. Egg in Dessert leaves a ghost that copies your attacks at half power, and flavors happen again when it fades.
+- Special mixes do something extra: Sticky Shell (Clam, Honey), Popcorn (Corn, Butter), Crab Melt (Crab, Cheese), Deviled Egg (Egg, Chili), Stink Garden (Mushroom, Garlic) and Chowder (Clam, Corn, Lemon).
+- What a flavor does never sets off another moment, and what a form leaves behind never leaves more behind, so nothing goes on forever. There are limits on how many patches, small shots and repeats exist at once.
+- They work with every weapon. Quality makes them go further, and the same one twice in a dish adds up, to a limit.
+- Lemon alone now poisons and Vinegar alone weakens, so they match their flavors.
+
 **Reactions**
 - Need all their tags in one dish, nothing that blocks them, and at least two slotted items that take part. Two Garlics count, one doesn't.
 - Curdled needs Dairy plus either Acid or Citrus.
@@ -62,6 +74,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 **Discovery**
 - The station shows "???" until you've eaten that ingredient in that dish. Any quality counts.
 - The station's Known combos tab lists every way you know to set off a reaction you've found, using only ingredients you've eaten in that dish. One click puts it in, best quality first.
+- Mixes work the same way. If a form and a flavor would meet in a dish for the first time, the station says "with Clam: ???". Special mixes aren't hinted at.
 - A reaction is only announced and shown once you've triggered it.
 
 **Ingredients from enemies** (their numbers are first guesses)
@@ -76,26 +89,41 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Movement is free, not tile by tile, and the mouse still aims.
 - The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
 - Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies and furniture were made with PixelLab; tiles, weapons and ingredients are drawn by script and could still be replaced. Nothing is animated yet.
+- Safe rooms use the tavern tiles, so they feel like a bit of home.
 - **All of this art is a stand-in.** The final look isn't settled. Get the gameplay and combat feeling great before spending effort on art or animation.
 
 **A run**
-- Cook in the kitchen, and take the meal into the dungeon through the top door. There's no cooking in the dungeon.
-- A floor is 10 rooms that branch out like in Isaac. You can walk back through cleared rooms.
+- The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the boss door is at the top, locked for now.
+- Cook in the kitchen, and take the meal with you. The only cooking in the dungeon is the stockpot in safe rooms.
+- The dungeon is new each run: 14 rooms that branch out from the kitchen, always to its left.
+- Walking back into the kitchen ends the run and keeps everything, like a safe room does.
 - Doors lock until every enemy in the room is dead.
 - What you find goes in a run bag. Extracting keeps all of it. Dying keeps a random half, counted item by item and rounded up. Kitchen stock is always safe.
 - The meal ends with the run, either way.
 - Practice costs nothing, and its enemies drop nothing.
+
+**Rooms fill again** (amounts are first guesses)
+- Each time you open a new room, one room you already cleared fills with enemies again, or two once you're 4 or more rooms deep. It's never the room you just left or a safe room.
+- Its doors lock like in any fight. Those enemies drop their own ingredient 40% of the time and nothing else, so clearing rooms again doesn't pay.
+
+**The map**
+- The small map stays centred on you, and Tab opens a big one. The game doesn't pause.
+- It shows rooms you've been in, doors you haven't taken, and all safe rooms from the start, but not the way to them.
+- A red dot means enemies, red all over is an elite room, and a white dot is a stockpot with something in it.
 
 **Elite rooms**
 - Two per floor. One more enemy than usual, and every enemy has 50% more health and hits 40% harder.
 - Each enemy drops one more ingredient, with the quality odds of a room 3 deeper.
 - Their doors are red with a skull, and they show red on the map, so going in is always a choice.
 
-**Extraction**
-- A floor has two ways out. They are dead ends, at least 5 rooms' walk from each other and 2 from the start, and work once the room is cleared.
-- The nearer one is right behind an elite room. The farther one is a longer walk, but no elite is on the way.
-- The other elite room is an optional detour.
-- Numbers: `exits`, `elites` and what starts with them in `balance.json`. Code: `_place_exits` and `_place_elites` in `game/scripts/core/floor_plan.gd`.
+**Safe rooms**
+- Three per dungeon, without enemies. Leave there with everything, or go deeper.
+- They are dead ends, at least 4 rooms' walk from each other and 3 from the kitchen.
+- The nearest one is right behind an elite room. The others are a longer walk, but no elite is on the way. The other elite room is an optional detour.
+- Each has a stockpot for up to three ingredients from your bag. Eaten right away they only heal. Once you've cleared a room, eating them also adds them to your Main Dish for the rest of the run, where they bring their forms and flavors and mix with what's there.
+- They start at Table quality, and get better the more rooms you clear, up to Prime. Better ingredients have a head start. Refilled rooms count too.
+- What you leave in a pot is lost if the run ends.
+- Numbers: `safe_rooms`, `elites`, `refills` and `stew` in `balance.json`. Code: `_place_safe_rooms`, `_place_elites` and `refill` in `floor_plan.gd`, and `stew.gd`.
 
 **Hits**
 - Every weapon has a weight from 0 to 1. Heavier hits freeze the game for a moment, shake the screen more and sound deeper. Knives do none of that, on purpose.
@@ -106,7 +134,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Strengths: `game/data/feel.json`, plus `weight` and `push` in `weapons.json`. F5 in practice turns the effects and sounds off to compare. Pushes and the 0.5 seconds stay on, because they're rules.
 - Sounds are stand-ins made by script.
 
-**Going deeper** (depth = rooms from the start)
+**Going deeper** (depth = rooms from the kitchen)
 - Enemies get 20% more health per room, and groups get bigger, up to 5.
 - Every enemy drops 1 or 2 ingredients, and elites one more. The first is always its own: the one it is named after, except Peas from the Pea Pod, Corn from Popcorn and Cheese from the Rat. The rest come from the pantry.
 - The pantry is the first ten ingredients, which you start with. Tomato, Onion, Crab, Peas, Corn, Clam, Carrot and Cheese only come from their enemy, so you go looking for it.
@@ -133,14 +161,20 @@ There are no fixed recipes. Discovering combinations is the fun.
 **Saving**
 - Stock, discoveries, the current meal, the chef and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
 
+## Decided, but not built yet
+
+- Biomes with their own drops, each with a miniboss that drops an ingredient named after it with a form or flavor found nowhere else.
+
 ## Not built yet
 
-- Reinforcements, the boss and the recipe book.
+- The boss and the recipe book.
 - Lemon and Vinegar in Drink should remove bad effects, but nothing puts any on the player yet. For now they only give the potion.
 
 ## Open questions
 
-1. Is the boss door in the hub or at the end of the dungeon?
+1. What opens the boss door? Suggested: a signature ingredient from each miniboss.
 2. Should chefs also differ in health or speed?
 3. Should the Mushroom ingredient be renamed, now that the chefs are mushrooms?
 4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
+5. Are biomes branches to choose from, or layers? Suggested: branches, starting with Garden, Shore and Cellar.
+6. Do the stockpot and the refill amounts feel right? Both were suggestions, built without a firm yes.

@@ -43,6 +43,16 @@ func collect(item: String, count: int) -> void:
 		cooking.add(item, count)
 
 
+## Takes this one out of the bag.
+func take(item: String) -> bool:
+	if bag.get(item, 0) < 1:
+		return false
+	bag[item] -= 1
+	if bag[item] == 0:
+		bag.erase(item)
+	return true
+
+
 ## Takes one random ingredient out of the bag. Returns "" if there is none.
 func lose_one(rng: RandomNumberGenerator) -> String:
 	if bag.is_empty():
@@ -51,9 +61,7 @@ func lose_one(rng: RandomNumberGenerator) -> String:
 	for item in bag:
 		at -= bag[item]
 		if at < 0:
-			bag[item] -= 1
-			if bag[item] == 0:
-				bag.erase(item)
+			take(item)
 			return item
 	return ""
 
@@ -140,6 +148,10 @@ func _finish(keep: int, rng: RandomNumberGenerator) -> int:
 ## A player stat with the current meal applied.
 func stat(stat_name: String) -> float:
 	return Data.balance.player.stats[stat_name] + cooking.bonus(stat_name)
+
+
+func twist(dish: String, id: String) -> float:
+	return cooking.twist(dish, id)
 
 
 func refill_potions() -> void:

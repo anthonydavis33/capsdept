@@ -10,7 +10,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	await start_game(SAVE)
 	Feel.on = shots != ""
-	main._start_plan(FloorPlan.kitchen(), Vector2i.ZERO)
+	main._start_plan(FloorPlan.kitchen(), FloorPlan.PRACTICE_CELL)
 	await frames(3)
 	await _test_roll_hits()
 	await _test_roll_misses()
@@ -50,7 +50,7 @@ func until(enemy: Enemy, state: Enemy.State) -> void:
 
 
 func ready_player(spot: Vector2) -> void:
-	main.player.position = spot
+	main.player.global_position = spot
 	main.player.vitals.heal(1000.0)
 	await frames(35)
 
@@ -81,7 +81,7 @@ func _test_roll_misses() -> void:
 	key(KEY_S, false)
 	await until(tomato, Enemy.State.DIZZY)
 	check(player.vitals.health == 100.0, "stepping out of the lane dodges it")
-	check(tomato.position.x > at(12.5, 0).x and tomato.position.x < at(13.5, 0).x, "it only stops at the wall, even at an open door (%.2f)" % (tomato.position.x / TILE))
+	check(tomato.global_position.x > at(12.5, 0).x and tomato.global_position.x < at(13.5, 0).x, "it only stops at the wall, even at an open door (%.2f)" % (tomato.global_position.x / TILE))
 	await shot("tomato_dizzy")
 	tomato.take_hit(Hit.new(10.0))
 	check(lost(tomato) == 15.0, "dizzy, it takes half as much again (%s)" % lost(tomato))
@@ -96,7 +96,7 @@ func _test_dash_through_roll() -> void:
 	await ready_player(at(0, 0))
 	var tomato := await new_enemy(at(-5, 0))
 	await until(tomato, Enemy.State.ROLL)
-	while tomato.position.x < player.position.x - 1.6 * TILE:
+	while tomato.global_position.x < player.global_position.x - 1.6 * TILE:
 		await frames(1)
 	key(KEY_A, true)
 	await tap(KEY_SPACE)
@@ -108,17 +108,17 @@ func _test_dash_through_roll() -> void:
 func _test_crowd_at_wall() -> void:
 	var player := main.player
 	await clear_enemy()
-	player.position = at(-13, 0)
+	player.global_position = at(-13, 0)
 	var crowd: Array[Enemy] = []
 	for spot: Vector2 in [Vector2(-12.6, 0), Vector2(-12.8, 0.3), Vector2(-12.8, -0.3), Vector2(-12.6, 0)]:
 		crowd.append(still_enemy(at(spot.x, spot.y)))
 	await frames(60)
-	check(player.position.x > at(-13.2, 0).x, "a crowd can't shove you into a wall (%.2f)" % (player.position.x / TILE))
-	check(crowd[0].position.distance_to(crowd[3].position) > 0.5 * TILE, "and enemies spread out")
+	check(player.global_position.x > at(-13.2, 0).x, "a crowd can't shove you into a wall (%.2f)" % (player.global_position.x / TILE))
+	check(crowd[0].global_position.distance_to(crowd[3].global_position) > 0.5 * TILE, "and enemies spread out")
 	key(KEY_D, true)
 	await frames(30)
 	key(KEY_D, false)
-	check(player.position.x > at(-12, 0).x, "you can walk out of it")
+	check(player.global_position.x > at(-12, 0).x, "you can walk out of it")
 
 
 func _test_crate_in_the_way() -> void:
@@ -131,18 +131,18 @@ func _test_crate_in_the_way() -> void:
 	check(tomato.state == Enemy.State.CHASE and tomato.velocity != Vector2.ZERO, "doesn't roll at a crate")
 	await until(tomato, Enemy.State.WINDUP)
 	check(tomato._is_way_clear(), "walks around it instead")
-	player.position = at(5, -1)
+	player.global_position = at(5, -1)
 	# Lure it into a crate.
 	await clear_enemy()
 	await ready_player(at(-5, 2))
 	tomato = await new_enemy(at(-4, -1))
 	tomato.asleep = 1000.0
-	tomato.facing = tomato.position.direction_to(at(-3, 2))
+	tomato.facing = tomato.global_position.direction_to(at(-3, 2))
 	tomato._direction = tomato.facing
 	tomato.asleep = 0.0
 	tomato._roll()
 	await until(tomato, Enemy.State.DIZZY)
-	check(tomato.position.y < at(0, 1.5).y, "a crate stops a roll too")
+	check(tomato.global_position.y < at(0, 1.5).y, "a crate stops a roll too")
 
 
 func _test_ring() -> void:
@@ -208,9 +208,9 @@ func _test_crab_guard() -> void:
 	check(lost(crab) == 0.0 and crab.vitals.active_effects().is_empty(), "the claw stops hits from the front, effects too")
 	await frames(4)
 	await shot("crab_blocked")
-	crab.take_hit(hit_from(crab.position + Vector2(20, 60)))
+	crab.take_hit(hit_from(crab.global_position + Vector2(20, 60)))
 	check(lost(crab) == 0.0, "and a bit to the side")
-	crab.take_hit(hit_from(crab.position + Vector2(0, 60).rotated(0.6)))
+	crab.take_hit(hit_from(crab.global_position + Vector2(0, 60).rotated(0.6)))
 	check(lost(crab) == 10.0, "but not from behind (%s)" % lost(crab))
 	crab.take_hit(Hit.new(10.0))
 	check(lost(crab) == 20.0, "nor from above")
@@ -235,11 +235,11 @@ func _test_crab_snap() -> void:
 	check(player.vitals.health == 100.0, "getting ready doesn't hurt")
 	await until(crab, Enemy.State.OPEN)
 	check(player.vitals.health == 78.0, "standing still gets snapped for 22 (%s)" % player.vitals.health)
-	crab.take_hit(hit_from(player.position))
+	crab.take_hit(hit_from(player.global_position))
 	check(lost(crab) == 10.0, "then the front is open")
 	await shot("crab_open")
 	await until(crab, Enemy.State.CHASE)
-	crab.take_hit(hit_from(crab.position + crab.facing * 40.0))
+	crab.take_hit(hit_from(crab.global_position + crab.facing * 40.0))
 	check(lost(crab) <= 22.0 and crab.vitals.health > 0.0, "and closed again")
 	# Dash through it during the wind-up.
 	await ready_player(at(0, 0))
@@ -251,7 +251,7 @@ func _test_crab_snap() -> void:
 	await tap(KEY_SPACE)
 	key(KEY_A, false)
 	await frames(15)
-	check(player.position.x < crab.position.x, "a dash gets behind it")
+	check(player.global_position.x < crab.global_position.x, "a dash gets behind it")
 	await until(crab, Enemy.State.OPEN)
 	check(player.vitals.health == 100.0, "and the snap misses")
 
@@ -308,10 +308,10 @@ func _test_pea_pod() -> void:
 	check(main.room.enemies.size() == 6 and pod._out == 5, "one weak hit is enough for a pea")
 	# Walking up to it makes it back off.
 	main.player.vitals.heal(1000.0)
-	main.player.position = pod.position - Vector2(3 * TILE, 0)
-	var before := pod.position.distance_to(main.player.position)
+	main.player.global_position = pod.global_position - Vector2(3 * TILE, 0)
+	var before := pod.global_position.distance_to(main.player.global_position)
 	await frames(30)
-	check(pod.position.distance_to(main.player.position) > before + 0.5 * TILE, "the pod keeps away")
+	check(pod.global_position.distance_to(main.player.global_position) > before + 0.5 * TILE, "the pod keeps away")
 	pod.take_hit(Hit.new(1000.0))
 	await frames(2)
 	check(main.room.enemies.is_empty(), "its peas go with it")
@@ -343,7 +343,7 @@ func _test_garlic() -> void:
 	var garlic := await new_enemy(at(4, 3), "garlic")
 	garlic.asleep = 1000.0
 	var near := still_enemy(at(5.5, 3))
-	var other := main.room.spawn_enemy("garlic", at(4, 4.5), 1.0)
+	var other := add_enemy("garlic", at(4, 4.5))
 	other.asleep = 1000.0
 	near.take_hit(Hit.new(10.0, ["fire"]))
 	await frames(40)
@@ -353,10 +353,10 @@ func _test_garlic() -> void:
 	await shot("garlic")
 	other.take_hit(Hit.new(10.0))
 	check(lost(other) == 10.0, "garlics don't protect each other")
-	near.position = at(9, 3)
+	near.global_position = at(9, 3)
 	near.take_hit(Hit.new(10.0))
 	check(lost(near) >= 10.0, "outside it, hits count")
-	near.position = at(5.5, 3)
+	near.global_position = at(5.5, 3)
 	await frames(2)
 	var health := near.vitals.health
 	garlic.take_hit(Hit.new(1000.0))
@@ -372,9 +372,9 @@ func _test_garlic_moves() -> void:
 	var friend := still_enemy(at(8, 3))
 	await frames(150)
 	check(garlic.covers(friend), "follows its friends")
-	main.player.position = garlic.position - Vector2(2 * TILE, 0)
+	main.player.global_position = garlic.global_position - Vector2(2 * TILE, 0)
 	await frames(40)
-	check(garlic.position.distance_to(main.player.position) > 3.0 * TILE, "and shies away from you")
+	check(garlic.global_position.distance_to(main.player.global_position) > 3.0 * TILE, "and shies away from you")
 
 
 func _test_popcorn_pops() -> void:
@@ -404,7 +404,7 @@ func _test_popcorn_as_bomb() -> void:
 	var popcorn := await new_enemy(at(0, 3), "popcorn")
 	popcorn.asleep = 1000.0
 	var near := still_enemy(at(3, 3))
-	var second := main.room.spawn_enemy("popcorn", at(4.3, 3), 1.0)
+	var second := add_enemy("popcorn", at(4.3, 3))
 	second.asleep = 1000.0
 	var hit := Hit.new(1000.0)
 	hit.push = Vector2(2.0 * TILE, 0)
@@ -412,11 +412,11 @@ func _test_popcorn_as_bomb() -> void:
 	popcorn.take_hit(hit)
 	await frames(15)
 	check(main.room.enemies.size() == 3 and lost(near) == 0.0, "killing it lights a fuse")
-	check(popcorn.position.x > at(1.5, 0).x, "and it can be knocked into others")
+	check(popcorn.global_position.x > at(1.5, 0).x, "and it can be knocked into others")
 	await frames(18)
 	await shot("popcorn_pop")
 	check(lost(near) == 60.0, "where the pop hurts them (%s)" % lost(near))
-	near.position = at(4.3, 4)
+	near.global_position = at(4.3, 4)
 	second.take_hit(Hit.new(1000.0))
 	second.take_hit(Hit.new(1000.0))
 	await frames(33)
@@ -455,13 +455,13 @@ func _test_clam() -> void:
 	var clam := await new_enemy(at(-6, 3), "clam")
 	clam._cooldown = 1.0
 	await frames(3)
-	var from := clam.position
+	var from := clam.global_position
 	var hit := Hit.new(10.0, ["fire"])
 	hit.push = Vector2(100, 0)
 	clam.take_hit(hit)
 	await frames(10)
 	check(lost(clam) == 0.0 and clam.vitals.active_effects().is_empty(), "nothing gets through while it's shut")
-	check(clam.position == from, "and it can't be pushed")
+	check(clam.global_position == from, "and it can't be pushed")
 	await until(clam, Enemy.State.WINDUP)
 	await frames(20)
 	await shot("clam_open")
@@ -492,7 +492,7 @@ func _test_pearl_bounces() -> void:
 		await frames(1)
 		if not is_instance_valid(pearl) or pearl.is_queued_for_deletion():
 			break
-		check(absf(pearl.position.x - main.room.position.x) < 13.5 * TILE, "stays in the room")
+		check(absf(pearl.global_position.x - main.room.position.x) < 13.5 * TILE, "stays in the room")
 		if pearl._direction != ways.back():
 			ways.append(pearl._direction)
 	check(ways == ([Vector2.RIGHT, Vector2.LEFT, Vector2.RIGHT] as Array[Vector2]), "bounces off two walls (%s)" % [ways])
@@ -534,7 +534,7 @@ func _test_carrot() -> void:
 	key(KEY_D, false)
 	await until(carrot, Enemy.State.OPEN)
 	check(player.vitals.health == 100.0, "walking away dodges it")
-	check(carrot.position.distance_to(cracks) < 0.4 * TILE, "it comes up where the cracks were (%.2f)" % (carrot.position.distance_to(cracks) / TILE))
+	check(carrot.global_position.distance_to(cracks) < 0.4 * TILE, "it comes up where the cracks were (%.2f)" % (carrot.global_position.distance_to(cracks) / TILE))
 	# Out of reach for good, it still has to come up.
 	carrot = await new_enemy(at(-7, 3), "carrot")
 	carrot._cooldown = 1000.0
@@ -558,14 +558,14 @@ func _test_chili() -> void:
 	check(player.vitals.health == 100.0, "which hurts nobody who stays out of it")
 	await shot("chili_ring")
 	var oldest: Node2D = flames[0]
-	player.position = oldest.position
+	player.global_position = oldest.global_position
 	await frames(3)
 	check(player.vitals.health == 92.0, "standing in it costs 8 (%s)" % player.vitals.health)
 	await ready_player(at(0, 1))
-	player.position = chili.position
+	player.global_position = chili.global_position
 	await frames(2)
 	check(player.vitals.health == 100.0, "fresh flames and the chili itself don't hurt (%s)" % player.vitals.health)
-	player.position = at(0, 1)
+	player.global_position = at(0, 1)
 	await until(chili, Enemy.State.OPEN)
 	check(chili.velocity == Vector2.ZERO, "has to stop for breath")
 	chili.take_hit(Hit.new(1000.0))
@@ -586,7 +586,7 @@ func _test_rat() -> void:
 	check("Prime Egg" in main.message.text, "and you're told (%s)" % main.message.text)
 	await frames(30)
 	await shot("rat_running")
-	check(rat.position.distance_to(player.position) > 3.0 * TILE, "then runs")
+	check(rat.global_position.distance_to(player.global_position) > 3.0 * TILE, "then runs")
 	var lucky := [false]
 	rat.left.connect(func() -> void: lucky[0] = true)
 	for i in 600:

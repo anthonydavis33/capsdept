@@ -36,6 +36,15 @@ func setup(cooking: Cooking, combo: Dictionary) -> void:
 	var note := Label.new()
 	note.add_theme_font_size_override("font_size", 13)
 	texts.add_child(note)
+	if combo.has("mix"):
+		var does := Label.new()
+		does.text = Data.mix_text(combo.mix)
+		does.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		does.add_theme_font_size_override("font_size", 12)
+		does.modulate = Color(1, 1, 1, 0.75)
+		texts.size_flags_horizontal = SIZE_EXPAND_FILL
+		texts.add_child(does)
+		custom_minimum_size.y = 84
 	var missing := cooking.missing_for(combo)
 	note.text = "in " + Data.dish_name(combo.dish)
 	note.modulate = Color(0.6, 1.0, 0.6)

@@ -150,10 +150,12 @@
 	"starting_chef": "button",
 	"starting_secondaries": ["big_ladle", "rolling_pin"],
 	"floor": {
-		"rooms": 10,
-		"exits": 2,
-		"exits_apart": 5,
-		"exit_min_depth": 2,
+		"rooms": 14,
+		"safe_rooms": 3,
+		"safe_rooms_apart": 4,
+		"safe_room_min_depth": 3,
+		"refills": 1, "refills_deep": 2, "refills_deep_from": 4,
+		"refilled_drop_percent": 40,
 		"elites": 2,
 		"elite_min_depth": 2,
 		"elite_health": 1.5,
@@ -167,6 +169,7 @@
 		"most_kinds": 3,
 		"wake_seconds": 0.6
 	},
+	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},
 	"practice_respawn_seconds": 3,
 	"effects": {
 		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},

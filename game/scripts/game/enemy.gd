@@ -32,6 +32,12 @@ var _damage: float
 var _size := 1.0
 var _health_factor := 1.0
 var _fleeing := Vector2.ZERO
+var _stuck_left := 0.0  # seconds. It can still attack.
+var _scared_left := 0.0
+var _scared_of := Vector2.ZERO
+var _slide_left := 0.0
+var _slide_velocity := Vector2.ZERO
+var _slide_crash: Callable  # (enemy), when it slides into a wall
 
 
 ## Call before adding the enemy to the tree.
@@ -81,6 +87,28 @@ func wither() -> void:
 	vitals.kill()
 
 
+func stick(seconds: float) -> void:
+	_stuck_left = maxf(_stuck_left, seconds)
+
+
+func is_stuck() -> bool:
+	return _stuck_left > 0.0
+
+
+## Runs from a spot instead of attacking. An attack that has already started goes on.
+func scare(spot: Vector2, seconds: float) -> void:
+	if _speed() > 0.0:
+		_scared_of = spot
+		_scared_left = maxf(_scared_left, seconds)
+
+
+## Slides on until it hits a wall or the time is up.
+func slide(slip: Vector2, seconds: float, crash: Callable) -> void:
+	_slide_velocity = slip
+	_slide_left = seconds
+	_slide_crash = crash
+
+
 func _is_gone() -> bool:
 	return vitals.is_dead()
 
@@ -122,15 +150,38 @@ func _physics_process(delta: float) -> void:
 		_state_left = maxf(_state_left - delta, 0.0)
 		if state == State.CHASE:
 			_cooldown = maxf(_cooldown - delta, 0.0)
-		if state != State.IDLE:
+		if _scared_left > 0.0 and state in [State.IDLE, State.CHASE]:
+			state = State.CHASE
+			velocity = _way_from(_scared_of) * _speed()
+			_turn_towards(velocity, _stats.turn_speed if _stats.has("turn_speed") else 8.0, delta)
+		elif state != State.IDLE:
 			_act(to_target, delta)
 		elif to_target.length() <= Data.pixels(_stats.notice_range) or vitals.health < vitals.max_health:
 			state = State.CHASE
 	if _push_left > 0.0 and state != State.ROLL:
 		velocity = _push_velocity + (Vector2.ZERO if _staggered else velocity)
+	_stuck_left = maxf(_stuck_left - delta, 0.0)
+	_scared_left = maxf(_scared_left - delta, 0.0)
+	_slide_left = maxf(_slide_left - delta, 0.0)
+	if collision_layer & ENEMY_LAYER:  # nothing on the floor holds it underground
+		if _stuck_left > 0.0:
+			velocity = Vector2.ZERO
+		elif _slide_left > 0.0:
+			velocity = _slide_velocity
 	_make_room()
 	move_and_slide()
+	if _slide_left > 0.0:
+		_check_slide()
 	marker.visible = state == State.WINDUP
+
+
+func _check_slide() -> void:
+	for i in get_slide_collision_count():
+		var bump := get_slide_collision(i)
+		if bump.get_collider() is not CharacterBody2D and bump.get_normal().dot(_slide_velocity.normalized()) < -0.5:
+			_slide_left = 0.0
+			_slide_crash.call(self)
+			return
 
 
 ## Enemies that ended up in each other drift apart.

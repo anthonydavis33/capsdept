@@ -11,6 +11,7 @@ const Player := preload("res://scripts/game/player.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
+const Stockpot := preload("res://scripts/game/stockpot.gd")
 const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const ENEMY_SCENES := {
@@ -73,7 +74,7 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 func _ready() -> void:
 	_dress_walls()
 	_set_doors(info.cleared)
-	if info.kind == FloorPlan.Kind.EXIT and info.cleared:
+	if info.kind == FloorPlan.Kind.SAFE:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_keep_enemies_in()
@@ -81,6 +82,8 @@ func _ready() -> void:
 	for node in get_children():
 		if node is Usable:
 			node.setup(run)
+		if node is Stockpot:
+			node.stew = info.stew
 	for drop in info.drops:
 		if drop.has("weapon"):
 			add_weapon(drop.weapon, drop.position)
@@ -151,7 +154,7 @@ func set_enemies(on: bool) -> void:
 
 
 func is_at_way_out() -> bool:
-	return info.kind == FloorPlan.Kind.EXIT and info.cleared and _active and cell_at(player.global_position) == Vector2i.ZERO
+	return info.kind == FloorPlan.Kind.SAFE and _active and cell_at(player.global_position) == Vector2i.ZERO
 
 
 ## The nearest thing in reach that E would do something with, or null.
@@ -250,8 +253,11 @@ func _on_enemy_died(enemy: Enemy) -> void:
 
 
 func _drop_loot(cell: Vector2i, own: String) -> void:
-	for item in Loot.roll(_rng, info.depth, own, info.elite):
+	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if info.refilled else Loot.roll(_rng, info.depth, own, info.elite)
+	for item in items:
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
+	if info.refilled:
+		return
 	var weapon := Loot.roll_weapon(_rng, info.elite, run.secondary, run.unlocked)
 	if weapon != "":
 		add_weapon(weapon, to_local(centre_of(_free_tile_near(cell))))
@@ -260,8 +266,6 @@ func _drop_loot(cell: Vector2i, own: String) -> void:
 func _clear() -> void:
 	info.cleared = true
 	_set_doors(true)
-	if info.kind == FloorPlan.Kind.EXIT:
-		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	cleared.emit()
 
 
@@ -284,7 +288,7 @@ func add_weapon(id: String, spot: Vector2) -> void:
 ## Never the way out, where E would be needed twice.
 func _free_tile_near(start: Vector2i) -> Vector2i:
 	var taken: Array[Vector2i] = []
-	if info.kind == FloorPlan.Kind.EXIT:
+	if info.kind == FloorPlan.Kind.SAFE:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
 		if node is WeaponDrop or (node is Pickup and node.count > 0):

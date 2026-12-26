@@ -16,12 +16,19 @@ func _init(amount: float = 0.0, what: Array[String] = [], effect_length: float =
 	lasting = effect_length
 
 
-## A copy that does more damage, for a victim that is open to it. Others may be hit by the same one.
-func stronger(times: float) -> RefCounted:
-	var copy: RefCounted = get_script().new(damage * times, effects, lasting)
+## A copy with more or less damage. Others may still be hit by the same one.
+func times(amount: float) -> RefCounted:
+	var copy: RefCounted = get_script().new(damage * amount, effects, lasting)
 	copy.from = from
 	copy.push = push
 	copy.weight = weight
+	copy.crit = crit
+	return copy
+
+
+## For a victim that is open to it. Shown like a crit.
+func stronger(amount: float) -> RefCounted:
+	var copy := times(amount)
 	copy.crit = true
 	return copy
 

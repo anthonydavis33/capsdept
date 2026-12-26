@@ -1,5 +1,6 @@
 extends Node2D
-## Flies out through enemies, turns round at a wall or at full reach, and comes back to its thrower.
+## Flies out through enemies, turns round at a wall or at full reach, and comes back to whoever
+## threw it: the player or a ghost.
 ## Hits everyone once each way.
 
 const Data := preload("res://scripts/core/data.gd")
@@ -9,8 +10,8 @@ const STEP := 6.0  # pixels between checks, so it can't skip past anything
 const CATCH_DISTANCE := 16.0
 const SPIN := 18.0
 
-var _thrower: Fighter
-var _make_hit: Callable  # (victim) -> Hit
+var _thrower: Node2D
+var _on_hit: Callable  # (victim, where the lid is)
 var _direction: Vector2
 var _speed: float
 var _distance_left: float
@@ -20,10 +21,10 @@ var _query := PhysicsShapeQueryParameters2D.new()
 
 
 ## Call before adding the lid to the tree.
-func setup(thrower: Fighter, direction: Vector2, make_hit: Callable, speed: float, reach: float) -> void:
+func setup(thrower: Node2D, direction: Vector2, speed: float, reach: float, on_hit: Callable) -> void:
 	_thrower = thrower
 	_direction = direction
-	_make_hit = make_hit
+	_on_hit = on_hit
 	_speed = Data.pixels(speed)
 	_distance_left = Data.pixels(reach)
 
@@ -36,7 +37,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(_thrower) or _thrower.vitals.is_dead():
+	if not is_instance_valid(_thrower) or (_thrower is Fighter and _thrower.vitals.is_dead()):
 		queue_free()
 		return
 	$Sprite.rotation += SPIN * delta
@@ -59,9 +60,7 @@ func _physics_process(delta: float) -> void:
 		for victim in _touching(Fighter.ENEMY_LAYER):
 			if victim not in _touched:
 				_touched.append(victim)
-				var hit: Fighter.Hit = _make_hit.call(victim)
-				hit.from = global_position
-				_thrower.deal(hit, victim)
+				_on_hit.call(victim, global_position)
 
 
 func _touching(layer: int) -> Array[Node2D]:

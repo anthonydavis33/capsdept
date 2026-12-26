@@ -152,9 +152,14 @@ func clear_enemy() -> void:
 	await frames(2)
 
 
+## Like at(), spots are in the world, not in the room.
+func add_enemy(kind: String, spot: Vector2) -> Enemy:
+	return main.room.spawn_enemy(kind, main.room.to_local(spot), 1.0)
+
+
 func new_enemy(spot: Vector2, kind: String = "tomato") -> Enemy:
 	await clear_enemy()
-	var enemy := main.room.spawn_enemy(kind, spot, 1.0)
+	var enemy := add_enemy(kind, spot)
 	await frames(1)
 	return enemy
 
@@ -164,7 +169,7 @@ func lost(enemy: Enemy) -> float:
 
 
 func still_enemy(spot: Vector2) -> Enemy:
-	var enemy := main.room.spawn_enemy("tomato", spot, 1.0)
+	var enemy := add_enemy("tomato", spot)
 	enemy.asleep = 1000.0
 	return enemy
 

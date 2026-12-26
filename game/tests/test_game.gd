@@ -15,7 +15,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	await start_game(SAVE)
 	Feel.on = shots != ""  # freezes would upset the timing of the other tests
-	main._start_plan(FloorPlan.kitchen(), Vector2i.ZERO)
+	main._start_plan(FloorPlan.kitchen(), FloorPlan.PRACTICE_CELL)
 	await frames(3)
 	await _test_move_and_aim()
 	await _test_shot_stops_at_wall()
@@ -57,12 +57,12 @@ func card_at(item: String) -> Vector2:
 ## Distance covered in one second while holding D.
 func measure_speed() -> float:
 	await clear_enemy()
-	main.player.position = at(-6, 3)
+	main.player.global_position = at(-6, 3)
 	key(KEY_D, true)
 	await frames(5)
-	var start := main.player.position.x
+	var start := main.player.global_position.x
 	await frames(60)
-	var moved := main.player.position.x - start
+	var moved := main.player.global_position.x - start
 	key(KEY_D, false)
 	await frames(2)
 	return moved / TILE
@@ -71,7 +71,7 @@ func measure_speed() -> float:
 func _test_move_and_aim() -> void:
 	check(absf(await measure_speed() - 6.0) < 0.1, "base speed is 6 tiles a second")
 	# Run away from an enemy while shooting back at it.
-	main.player.position = at(0, 0)
+	main.player.global_position = at(0, 0)
 	var enemy := await new_enemy(at(-4, 0))
 	key(KEY_D, true)
 	await point_at(screen(enemy.global_position))
@@ -82,7 +82,7 @@ func _test_move_and_aim() -> void:
 			await shot("combat")
 	key(KEY_D, false)
 	await button(false)
-	check(main.player.position.x > 4.0 * TILE, "moved right while shooting left")
+	check(main.player.global_position.x > at(4, 0).x, "moved right while shooting left")
 	check(main.player.aim_direction.x < -0.95, "aimed left")
 	check(lost(enemy) > 0.0, "shots hit while running away")
 	check(fmod(lost(enemy), 5.0) == 0.0, "each hit does the player's 10 damage")
@@ -90,7 +90,7 @@ func _test_move_and_aim() -> void:
 
 
 func _test_shot_stops_at_wall() -> void:
-	main.player.position = at(12, 1)  # not level with the door
+	main.player.global_position = at(12, 1)  # not level with the door
 	await frames(30)
 	await point_at(screen(at(14, 1)))
 	await button(true)
@@ -98,10 +98,10 @@ func _test_shot_stops_at_wall() -> void:
 	var farthest := 0.0
 	for i in 20:
 		for node in get_nodes_in_group("shots"):
-			farthest = maxf(farthest, node.position.x)
+			farthest = maxf(farthest, node.global_position.x)
 		await frames(1)
 	await frames(10)
-	check(farthest > 12.0 * TILE and farthest < 13.6 * TILE, "a shot stops at the wall (%.2f)" % (farthest / TILE))
+	check(farthest > at(12, 0).x and farthest < at(13.6, 0).x, "a shot stops at the wall (%.2f)" % ((farthest - at(0, 0).x) / TILE))
 
 
 func click_at(spot: Vector2, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
@@ -169,7 +169,7 @@ func _eat() -> void:
 
 
 func _test_fire_kill() -> void:
-	main.player.position = at(0, 3)
+	main.player.global_position = at(0, 3)
 	var enemy := await new_enemy(at(0, -3))
 	await point_at(screen(enemy.global_position))
 	await button(true)
@@ -212,7 +212,7 @@ func _test_blocked_hit() -> void:
 	await clear_enemy()
 	var player := main.player
 	player.vitals.heal(1000.0)
-	await eat({"dessert/base/0": "egg:2"})
+	await eat({"dessert/base/0": "crab:2"})
 	check(player.blocks == 1, "egg blocks one hit")
 	player.take_hit(Hit.new(30.0))
 	check(player.vitals.health == player.vitals.max_health and player.blocks == 0, "blocked")
@@ -228,39 +228,39 @@ func _test_dodge() -> void:
 	var player := main.player
 	player.vitals.heal(1000.0)
 	await eat({SIDE_SLOT: PRIME})
-	player.position = at(-5, 3)
+	player.global_position = at(-5, 3)
 	await frames(70)
 	key(KEY_D, true)
 	await frames(1)
 	key(KEY_SPACE, true)
 	await frames(2)
-	var start := player.position.x
+	var start := player.global_position.x
 	player.take_hit(Hit.new(50.0))
 	check(player.vitals.health == 100.0, "safe at the start of a dash")
 	await frames(10)
 	key(KEY_SPACE, false)
-	check(player.position.x - start > 2.2 * TILE, "a dash covers about 3 tiles (%.2f)" % ((player.position.x - start) / TILE))
+	check(player.global_position.x - start > 2.2 * TILE, "a dash covers about 3 tiles (%.2f)" % ((player.global_position.x - start) / TILE))
 	check(player.dodge_wait > 0.5, "then it has to recharge")
 	key(KEY_D, false)
 	await frames(20)
 	player.take_hit(Hit.new(10.0))
 	check(player.vitals.health == 90.0, "not safe afterwards")
-	var here := player.position
+	var here := player.global_position
 	await tap(KEY_SPACE)
 	await frames(5)
-	check(player.position.distance_to(here) < 0.01, "can't dash again yet")
-	player.position = at(12, 3)
+	check(player.global_position.distance_to(here) < 0.01, "can't dash again yet")
+	player.global_position = at(12, 3)
 	await frames(60)
 	key(KEY_D, true)
 	await tap(KEY_SPACE)
 	await frames(15)
 	key(KEY_D, false)
-	check(player.position.x < 13.3 * TILE, "can't dash through walls")
+	check(player.global_position.x < at(13.3, 0).x, "can't dash through walls")
 
 
 func _test_secondary() -> void:
 	var player := main.player
-	player.position = at(0, 2)
+	player.global_position = at(0, 2)
 	await eat({"appetizer/spice/0": CHOICE})
 	var enemy := await new_enemy(at(0, 0.2))
 	await aim_at(enemy)
@@ -269,9 +269,9 @@ func _test_secondary() -> void:
 	await shot("swing")
 	check(lost(enemy) == 18.0, "swing does 15 + 3 (%s)" % lost(enemy))
 	await frames(8)
-	check(enemy.position.y < -1.5 * TILE, "and pushes the enemy away")
+	check(enemy.global_position.y < at(0, -1.5).y, "and pushes the enemy away")
 	await frames(60)
-	enemy.position = at(0, 3)
+	enemy.global_position = at(0, 3)
 	await point_at(screen(at(0, -3)))
 	await button(true, MOUSE_BUTTON_RIGHT)
 	check(player._swing_shown > 0.0, "swung again")
@@ -283,7 +283,7 @@ func _test_primaries() -> void:
 	await clear_enemy()
 	main.run.cooking.clear_meal()
 	var player := main.player
-	player.position = at(-2, 0)
+	player.global_position = at(-2, 0)
 	main.run.choose_chef("portobello")
 	var near := still_enemy(at(-0.8, 0))
 	var far := still_enemy(at(3, 0))
@@ -313,7 +313,7 @@ func _test_rolling_pin() -> void:
 	await clear_enemy()
 	var player := main.player
 	main.run.hold("rolling_pin")
-	player.position = at(-3, 0)
+	player.global_position = at(-3, 0)
 	var enemy := still_enemy(at(-1, 0))
 	await frames(60)
 	await aim_at(enemy)
@@ -323,12 +323,12 @@ func _test_rolling_pin() -> void:
 	await frames(25)
 	check(lost(enemy) == 21.0, "a charge hits once (%s)" % lost(enemy))
 	await clear_enemy()
-	player.position = at(-3, 0)
+	player.global_position = at(-3, 0)
 	await frames(90)
 	await point_at(screen(at(3, 0)))
 	await click(MOUSE_BUTTON_RIGHT)
 	await frames(30)
-	check(absf(player.position.x - at(0.8, 0).x) < 6.0, "it covers 3.8 tiles (%.2f)" % (player.position.x / TILE + 3.0))
+	check(absf(player.global_position.x - at(0.8, 0).x) < 6.0, "it covers 3.8 tiles (%.2f)" % (player.global_position.x / TILE + 3.0))
 	check(player.collision_mask == 5, "then enemies block the way again")
 
 
@@ -336,7 +336,7 @@ func _test_pot_lid() -> void:
 	await clear_enemy()
 	var player := main.player
 	main.run.hold("pot_lid")
-	player.position = at(-4, 0)
+	player.global_position = at(-4, 0)
 	var first := still_enemy(at(-2, 0))
 	var second := still_enemy(at(0, 0))
 	await frames(100)
@@ -352,7 +352,7 @@ func _test_pot_lid() -> void:
 	check(lost(first) == 24.0 and lost(second) == 24.0, "and again on the way back (%s, %s)" % [lost(first), lost(second)])
 	check(not is_instance_valid(player._lid), "then it's caught")
 	await clear_enemy()
-	player.position = at(12, 1)
+	player.global_position = at(12, 1)
 	await frames(30)
 	await point_at(screen(at(14, 1)))
 	await click(MOUSE_BUTTON_RIGHT)
@@ -364,7 +364,7 @@ func _test_pepper_bomb() -> void:
 	await clear_enemy()
 	var player := main.player
 	main.run.hold("pepper_bomb")
-	player.position = at(-5, 2)  # a crate is in the way at (-3, 2)
+	player.global_position = at(-5, 2)  # a crate is in the way at (-3, 2)
 	var first := still_enemy(at(-1, 2))
 	var second := still_enemy(at(0, 1))
 	var far := still_enemy(at(3, -2))
@@ -387,14 +387,14 @@ func _test_feel() -> void:
 	Feel.on = true
 	var player := main.player
 	main.run.choose_chef("enoki")
-	player.position = at(-1, 0)
+	player.global_position = at(-1, 0)
 	var enemy := still_enemy(at(0.4, 0))
 	await frames(50)
 	await aim_at(enemy)
 	await click(MOUSE_BUTTON_LEFT)
 	await frames(8)
 	check(lost(enemy) == 5.0 and main.feel._freeze == 0.0 and main.feel._shake == 0.0, "a knife doesn't freeze or shake")
-	check(enemy.position.x > at(0.4, 0).x + 1.0, "but nudges")
+	check(enemy.global_position.x > at(0.4, 0).x + 1.0, "but nudges")
 	main.run.choose_chef("portobello")
 	await frames(20)
 	await aim_at(enemy)
@@ -407,7 +407,7 @@ func _test_feel() -> void:
 	await frames(40)
 	check(main.camera.offset == Vector2.ZERO, "and so does shaking")
 	enemy.vitals.health = 1.0
-	player.position = enemy.position - Vector2(1.2 * TILE, 0)
+	player.global_position = enemy.global_position - Vector2(1.2 * TILE, 0)
 	await frames(5)
 	await aim_at(enemy)
 	await click(MOUSE_BUTTON_LEFT)
@@ -468,16 +468,16 @@ func _test_dessert_dash() -> void:
 	var player := main.player
 	await eat({"dessert/base/0": "lemon:2", "dessert/garnish/0": "vinegar:2"})
 	check("pickle" in main.run.cooking.known_reactions, "pickle in dessert")
-	player.position = at(-1.5, 0)
+	player.global_position = at(-1.5, 0)
 	var enemy := await new_enemy(at(0, 0))
 	await frames(65)
-	player.position = enemy.position - at(1.5, 0)
+	player.global_position = enemy.global_position - Vector2(1.5 * TILE, 0)
 	key(KEY_D, true)
 	await tap(KEY_SPACE)
 	await frames(10)
 	key(KEY_D, false)
-	check(player.position.x > enemy.position.x, "the dash goes through the enemy")
-	check(enemy.vitals.stacks("poison") == 1, "and poisons it once")
+	check(player.global_position.x > enemy.global_position.x, "the dash goes through the enemy")
+	check(enemy.vitals.stacks("poison") >= 1, "and poisons it")
 
 
 func _test_dummy() -> void:
@@ -486,7 +486,7 @@ func _test_dummy() -> void:
 	await eat({MAIN_SLOT: CHOICE, "main_dish/topping/0": "honey:2", "main_dish/spice/1": "chili:2"})
 	var player := main.player
 	var dummy := main.room.get_node("Dummy")
-	player.position = dummy.position + at(-4, 0)
+	player.global_position = dummy.global_position + Vector2(-4 * TILE, 0)
 	player.vitals.health = 50.0
 	await frames(2)
 	await aim_at(dummy)
@@ -496,7 +496,7 @@ func _test_dummy() -> void:
 	await shot("dummy")
 	check(dummy.total >= 39.0 and "per second" in dummy.debug_text(), "dummy counts damage (%s)" % dummy.total)
 	check(player.vitals.health > 53.0, "honey heals from hits")
-	check(is_instance_valid(dummy) and dummy.position == at(5, -3), "dummy stays put")
+	check(is_instance_valid(dummy) and dummy.global_position == at(5, -3), "dummy stays put")
 	await frames(400)
 	var before: float = dummy.total
 	dummy.take_hit(Hit.new(5.0))

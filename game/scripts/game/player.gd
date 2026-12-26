@@ -1,24 +1,18 @@
 extends "res://scripts/game/fighter.gd"
 ## WASD moves, the mouse aims, and neither affects the other.
-## Each action reads its numbers from the run, and its effects from its own dish. What an attack
-## does comes from its weapon in weapons.json: one function here per "kind".
+## Each action reads its numbers from the run, and its effects from its own dish. attacks.gd does
+## what the weapons do. Charges are here, because they move the player.
 
 const RunState := preload("res://scripts/core/run_state.gd")
-const Shot := preload("res://scripts/game/shot.gd")
-const Lid := preload("res://scripts/game/lid.gd")
-const Bomb := preload("res://scripts/game/bomb.gd")
-const SHOT_SCENE := preload("res://scenes/shot.tscn")
-const LID_SCENE := preload("res://scenes/lid.tscn")
-const BOMB_SCENE := preload("res://scenes/bomb.tscn")
+const Attacks := preload("res://scripts/game/attacks.gd")
+const Ghost := preload("res://scripts/game/ghost.gd")
 const PRIMARY := "main_dish"
 const SECONDARY := "appetizer"
 const BLINK_SECONDS := 0.06
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
-const FLOOR_HALF := Vector2(13.4, 7.4)  # tiles from the middle of the room that a bomb can reach
-const CHEST := Vector2(0, -12)  # where shots seem to come from. Positions are at the feet.
-const SWING_SHOWN := 0.12
-const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
+const CHEST := Attacks.CHEST
+const SWING_SHOWN := Attacks.SWING_SHOWN
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
 const BUFFER_SECONDS := 0.2
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
@@ -37,13 +31,16 @@ var _secondary_shown := 0.0  # it's in hand for a moment after using it
 var _charge_left := 0.0
 var _charge_velocity := Vector2.ZERO
 var _charge_touched: Array[Node2D] = []
-var _lid: Lid  # can't throw another until this one is back
+var _lid: Node2D  # can't throw another until this one is back
 var _dash_left := 0.0
 var _dash_velocity := Vector2.ZERO
 var _dash_touched: Array[Node2D] = []
+var _dash_shots := 0  # still to fire during this dash
 var _safe_left := 0.0
 var _hurt_safe := 0.0  # after getting hurt, so a group can't hit you all at once
 var _stats: Dictionary = Data.balance.player
+
+var attacks := Attacks.new()
 
 @onready var held: Sprite2D = $Weapon
 
@@ -55,10 +52,11 @@ func setup(state: RunState) -> void:
 
 func _ready() -> void:
 	_start(run.stat("max_health"))
-	marker.color = SWING_COLOR
-	marker.visible = false
+	attacks.setup(self, run)
+	add_child(attacks)
 	run.cooking.eaten.connect(_on_eaten)
 	_on_eaten()
+	run.cooking.improved.connect(_apply_meal)
 	run.loadout_changed.connect(_on_loadout_changed)
 	_on_loadout_changed()
 
@@ -68,9 +66,13 @@ func _on_loadout_changed() -> void:
 	sprite.texture = Data.chef_art(run.chef)
 
 
-func _on_eaten() -> void:
+func _apply_meal() -> void:
 	vitals.set_max_health(run.stat("max_health"))
 	vitals.armor = run.stat("armor")
+
+
+func _on_eaten() -> void:
+	_apply_meal()
 	vitals.shield = 0.0
 	start_room()
 
@@ -112,9 +114,12 @@ func _physics_process(delta: float) -> void:
 	# Dashes and charges go through enemies.
 	var through := _dash_left > 0.0 or _charge_left > 0.0 or not _enemies_inside().is_empty()
 	collision_mask = WORLD_LAYER if through else WORLD_LAYER | ENEMY_LAYER
+	var before := global_position
 	move_and_slide()
+	attacks.flavors.walked(global_position - before)
 	if _dash_left > 0.0:
 		_touch_enemies()
+		_fire_while_dashing()
 		_dash_left -= delta
 		if _dash_left <= 0.0001:
 			_dash_left = 0.0
@@ -139,7 +144,6 @@ func _physics_process(delta: float) -> void:
 		_pressed[action] -= delta
 		if _pressed[action] <= 0.0:
 			_pressed.erase(action)
-	marker.visible = _swing_shown > 0.0
 	_show_weapon()
 	if _safe_left > 0.0:
 		sprite.modulate = SAFE_COLOR
@@ -178,57 +182,15 @@ func _show_weapon() -> void:
 
 func _use(dish: String) -> void:
 	var weapon := run.weapon(dish)
-	Feel.sound(weapon.sound)
-	match weapon.kind:
-		"shot":
-			_shoot(dish, weapon)
-		"swing":
-			_swing(dish, weapon)
-		"charge":
-			_charge(weapon)
-		"boomerang":
-			_throw_lid(dish, weapon)
-		"bomb":
-			_throw_bomb(dish, weapon)
-
-
-func _attack_hit(dish: String) -> Hit:
-	var hit := Hit.new(run.weapon_damage(dish), run.attack_effects(dish), run.cooking.lasting(dish))
-	hit.weight = run.weapon(dish).weight
-	if randf() * 100.0 < run.stat("crit_chance"):
-		hit.damage *= _stats.crit_multiplier
-		hit.crit = true
-	return hit
-
-
-func _pushing_hit(dish: String, weapon: Dictionary, direction: Vector2) -> Hit:
-	var hit := _attack_hit(dish)
-	hit.push = direction * Data.pixels(weapon.push)
-	return hit
-
-
-func _shoot(dish: String, weapon: Dictionary) -> void:
-	var shot: Shot = SHOT_SCENE.instantiate()
-	shot.setup(self, aim_direction, _pushing_hit(dish, weapon, aim_direction), weapon.speed, weapon.range, ENEMY_LAYER)
-	if weapon.has("art"):
-		shot.texture = Data.weapon_art(weapon.art)
-	shot.position = position
-	get_parent().add_child(shot)
-
-
-func _swing(dish: String, weapon: Dictionary) -> void:
-	_swing_shown = SWING_SHOWN
-	var centre := global_position + aim_direction * Data.pixels(weapon.forward)
-	marker.radius = Data.pixels(weapon.radius)
-	marker.global_position = centre
-	for enemy in _fighters_in(centre, Data.pixels(weapon.radius), ENEMY_LAYER):
-		_push_hit(dish, weapon, enemy, aim_direction)
-
-
-func _push_hit(dish: String, weapon: Dictionary, enemy: Node2D, direction: Vector2, from: Vector2 = global_position) -> void:
-	var hit := _pushing_hit(dish, weapon, direction)
-	hit.from = from
-	deal(hit, enemy)
+	if weapon.kind == "swing":
+		_swing_shown = SWING_SHOWN
+	elif weapon.kind == "charge":
+		_charge(weapon)
+	var lid: Node2D = attacks.use(dish, self, aim_direction, _mouse())
+	if lid != null:
+		_lid = lid
+	for ghost: Node2D in get_tree().get_nodes_in_group(Ghost.GHOSTS):
+		ghost.copy(dish, _mouse())
 
 
 ## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.
@@ -239,33 +201,10 @@ func _charge(weapon: Dictionary) -> void:
 
 
 func _charge_into_enemies() -> void:
-	var weapon := run.weapon(SECONDARY)
-	for enemy in _fighters_in(global_position, Data.pixels(weapon.radius), ENEMY_LAYER):
+	for enemy in _fighters_in(global_position, attacks.charge_radius(SECONDARY), ENEMY_LAYER):
 		if enemy not in _charge_touched:
 			_charge_touched.append(enemy)
-			_push_hit(SECONDARY, weapon, enemy, _charge_velocity.normalized())
-
-
-func _throw_lid(dish: String, weapon: Dictionary) -> void:
-	_lid = LID_SCENE.instantiate()
-	# Away from you both ways, so it never drags anyone closer.
-	var make_hit := func(victim: Node2D) -> Hit: return _pushing_hit(dish, weapon, global_position.direction_to(victim.global_position))
-	_lid.setup(self, aim_direction, make_hit, weapon.speed, weapon.range)
-	_lid.position = position
-	get_parent().add_child(_lid)
-
-
-func _throw_bomb(dish: String, weapon: Dictionary) -> void:
-	var bomb: Bomb = BOMB_SCENE.instantiate()
-	var target := global_position + (_mouse() - global_position).limit_length(Data.pixels(weapon.range))
-	var edge := FLOOR_HALF * Data.TILE_PIXELS
-	bomb.position = target.clamp(room_centre - edge, room_centre + edge)
-	var radius := Data.pixels(weapon.radius)
-	bomb.setup(position + CHEST, weapon.seconds, radius, func(centre: Vector2) -> void:
-		Feel.sound("explode")
-		for enemy in _fighters_seen_from(centre, centre, radius, ENEMY_LAYER):
-			_push_hit(dish, weapon, enemy, centre.direction_to(enemy.global_position), Vector2.INF))  # from above
-	get_parent().add_child(bomb)
+			attacks.charge_into(SECONDARY, enemy, global_position, _charge_velocity.normalized())
 
 
 ## A dash that nothing can hit at first and that goes through enemies.
@@ -279,6 +218,30 @@ func _dodge(direction: Vector2) -> void:
 	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
 	Feel.sound("dash")
+	_dash_shots = int(run.twist("dessert", "dash_shot"))
+	var ghost_seconds := run.twist("dessert", "ghost")
+	if ghost_seconds > 0.0:
+		_leave_ghost(ghost_seconds)
+	attacks.flavors.dashed(direction)
+
+
+## The oldest one goes if there are too many.
+func _leave_ghost(seconds: float) -> void:
+	var ghosts := get_tree().get_nodes_in_group(Ghost.GHOSTS)
+	if ghosts.size() >= int(Data.twists.forms.ghost.most):
+		ghosts[0].queue_free()
+	var ghost := Ghost.new()
+	ghost.setup(attacks, self, seconds)
+	get_parent().add_child(ghost)
+
+
+## Spread evenly over the dash.
+func _fire_while_dashing() -> void:
+	var total := int(run.twist("dessert", "dash_shot"))
+	var done: float = 1.0 - _dash_left / _stats.dodge_seconds
+	if _dash_shots > 0 and done >= float(total - _dash_shots) / total:
+		_dash_shots -= 1
+		_use(PRIMARY)
 
 
 ## Dessert effects land on enemies the dash passes through.

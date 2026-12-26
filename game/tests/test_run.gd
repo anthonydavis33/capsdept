@@ -13,6 +13,7 @@ func _run() -> void:
 	await start_game(SAVE)
 	await _test_kitchen()
 	await _test_whole_floor()
+	await _test_walk_home()
 	await _test_death()
 	await _test_quit_during_run()
 	DirAccess.remove_absolute(SAVE)
@@ -21,7 +22,7 @@ func _run() -> void:
 
 ## Every layout must leave the middle and the doors free, with no floor cut off.
 func _test_layouts() -> void:
-	for layout: String in Data.balance.floor.layouts + ["kitchen", "practice"]:
+	for layout: String in Data.balance.floor.layouts + ["kitchen", "practice", "safe"]:
 		var tiles: TileMapLayer = Room.scene_for(layout).instantiate().get_node("Tiles")
 		var room: Room = tiles.get_parent()
 		room.tiles = tiles
@@ -77,16 +78,28 @@ func _test_kitchen() -> void:
 	await shot("kitchen")
 	await _test_chefs()
 	await _test_stands()
-	await walk(Vector2i.LEFT)
-	check(main.room.info.kind == FloorPlan.Kind.PRACTICE, "practice is on the left")
+	check(main.minimap.plan == main.plan and main.plan.dungeon_cells().filter(main.minimap.is_seen).size() == 4, "the map shows the safe rooms and the first door")
+	await tap(KEY_TAB)
+	check(main.big_map.visible, "Tab opens the big map")
+	await shot("map_kitchen")
+	await tap(KEY_TAB)
+	check(not main.big_map.visible, "and closes it")
+	main.player.position = at(0, -5.5)
+	await frames(2)
+	check("big door" in main.prompt.text, "the boss door is there")
+	await tap(KEY_E)
+	check("Locked" in main.message.text, "and locked")
 	await walk(Vector2i.RIGHT)
+	check(main.room.info.kind == FloorPlan.Kind.PRACTICE, "practice is on the right")
+	await walk(Vector2i.LEFT)
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN, "and back")
 	var size: int = main.run.cooking.stock.size()
 	await tap(KEY_F3)
 	check(main.run.cooking.stock.size() == size, "F3 does nothing outside practice")
 	await eat({"side/spice/0": "pepper:3", "appetizer/protein/0": "mushroom:2", "drink/liquid/0": "lemon:2"})
-	await walk(Vector2i.UP)
-	check(main.run.in_dungeon and main.room.info.kind == FloorPlan.Kind.START, "the top door starts a run")
+	var plan := main.plan
+	await walk(Vector2i.LEFT)
+	check(main.run.in_dungeon and main.here == FloorPlan.ENTRANCE and main.plan == plan, "the left door starts a run")
 	check(main.run.stat("move_speed") == 720.0 and main.run.potions == 1, "with the meal")
 	await _test_weapon_drop()
 	check(places("cooking_station.gd").is_empty(), "no cooking in the dungeon")
@@ -139,71 +152,160 @@ func _test_stands() -> void:
 
 
 func _test_weapon_drop() -> void:
+	await defeat_all()
 	main.room.add_weapon("pot_lid", Vector2(96, 0))
 	main.player.position = at(3, 0)
 	await frames(2)
 	await shot("weapon_drop")
 	await tap(KEY_E)
 	check(main.run.secondary == "pot_lid", "E takes the weapon")
-	await walk(main.room.info.doors[0])
+	var side := main.room.info.doors[1]  # the first one leads home
+	await walk(side)
 	await defeat_all()
-	main.room.info.visited = false  # so the full tour still goes there
-	await walk(-main.here)
-	check(places("weapon_drop.gd").map(func(drop: Node) -> String: return drop.weapon) == ["big_ladle"], "the old one is still on the floor later")
+	await walk(-side)
+	check(main.room.enemies.is_empty(), "the room you just left stays empty")
+	check("big_ladle" in places("weapon_drop.gd").map(func(drop: Node) -> String: return drop.weapon), "the old one is still on the floor later")
 	main.player.position = at(3, 0)
 	await frames(2)
 	await tap(KEY_E)
 	check(main.run.secondary == "big_ladle", "and can be taken back")
 	await tap(KEY_E)
 	check(main.run.secondary == "pot_lid" and "pot_lid" not in main.run.unlocked, "not owned until you get out")
+	main.plan.rooms[main.here + side].visited = false  # so the full tour still goes there
 
 
-## Visits every room, fights, collects, and leaves by the farthest way out.
+## Visits every room, fights, collects, tries a stockpot, and leaves through a safe room.
 func _test_whole_floor() -> void:
 	var stock_before: Dictionary = main.run.cooking.stock.duplicate()
-	var counts := {}
 	var fought := [0]
-	var kinds := {}
-	await _explore(Vector2i.ZERO, fought, counts, kinds)
-	check(fought[0] == 8, "fought in the other eight rooms (%d)" % fought[0])
-	check(main.plan.rooms.values().all(func(room: FloorPlan.RoomInfo) -> bool: return room.visited and room.cleared), "whole floor cleared")
+	await _explore(main.here, fought)
+	check(fought[0] == 9, "fought in the other nine rooms (%d)" % fought[0])
+	check(main.plan.rooms.keys().all(func(cell: Vector2i) -> bool: return main.plan.rooms[cell].visited or cell == FloorPlan.PRACTICE_CELL), "saw everything")
+	check(refills_met > 0, "and met enemies on the way back (%d times)" % refills_met)
+	await tap(KEY_TAB)
 	await shot("floor_done")
-	var way := main.plan.rooms.keys().filter(func(cell: Vector2i) -> bool: return main.plan.rooms[cell].kind == FloorPlan.Kind.EXIT)
-	await _walk_to(way[0])
+	await tap(KEY_TAB)
+	var safe := main.plan.rooms.keys().filter(func(cell: Vector2i) -> bool: return main.plan.rooms[cell].kind == FloorPlan.Kind.SAFE)
+	await _walk_to(safe[0])
 	await tap(KEY_E)
 	check(main.run.in_dungeon, "E only works on the way out")
 	main.player.position = main.room.position
 	await frames(2)
-	check(main.prompt.visible, "prompt shows")
+	check("leave with" in main.prompt.text, "prompt shows")
 	await shot("way_out")
 	var bag: Dictionary = main.run.bag.duplicate()
 	var size: int = main.run.bag_size()
 	check(size >= 9, "found plenty (%d)" % size)
+	var plan := main.plan
 	await tap(KEY_E)
-	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and not main.run.in_dungeon, "back in the kitchen")
+	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and not main.run.in_dungeon and main.plan != plan, "back in the kitchen, with a new dungeon")
 	for item: String in bag:
 		check(main.run.cooking.count(item) == stock_before.get(item, 0) + bag[item], "kept every " + item)
-	check(main.run.cooking.meal.is_empty() and main.run.stat("move_speed") == 600.0, "the meal is over")
+	check(main.run.cooking.meal.is_empty() and main.run.cooking.extras.is_empty() and main.run.stat("move_speed") == 600.0, "the meal is over")
 	check(str(size) in main.message.text, "says how much")
 	check("pot_lid" in main.run.unlocked and "Pot Lid" in main.message.text and main.run.secondary == "pot_lid", "the weapon is unlocked")
 	await shot("unlocked")
 
 
-func _explore(cell: Vector2i, fought: Array, counts: Dictionary, kinds: Dictionary) -> void:
+var refills_met := 0
+var tried_pot := false
+
+
+func _explore(cell: Vector2i, fought: Array) -> void:
 	var info := main.plan.rooms[cell]
 	check(main.here == cell and main.room.info == info, "in the right room")
 	if not info.cleared:
 		fought[0] += 1
 		await _check_fight(info)
+	elif info.kind == FloorPlan.Kind.SAFE:
+		check(main.room.enemies.is_empty(), "no enemies in a safe room")
+		if not tried_pot and main.run.bag_size() >= 3:
+			tried_pot = true
+			await _test_stockpot()
 	for side in info.doors:
-		check((side in main.room.elite_doors) == main.plan.rooms[cell + side].elite, "elite doors are marked")
-		if main.plan.rooms[cell + side].elite and not main.plan.rooms[cell + side].visited:
+		var next := cell + side
+		check((side in main.room.elite_doors) == main.plan.rooms[next].elite, "elite doors are marked")
+		if main.plan.rooms[next].elite and not main.plan.rooms[next].visited:
 			await shot("elite_door")
-		if not main.plan.rooms[cell + side].visited:
+		if not main.plan.rooms[next].visited:
 			await walk(side)
-			await _explore(cell + side, fought, counts, kinds)
+			await _explore(next, fought)
+			await _clear_way()
 			await walk(-side)
-			check(main.room.enemies.is_empty(), "cleared rooms stay empty")
+			await _clear_way()
+
+
+## Beats enemies that came back, if there are any.
+func _clear_way() -> void:
+	var info := main.room.info
+	if info.cleared:
+		check(main.room.enemies.is_empty(), "cleared rooms are empty")
+		return
+	refills_met += 1
+	check(info.refilled and not main.room.enemies.is_empty() and main.minimap.has_enemies(main.here), "the map warned about it")
+	var before := pickups().size()
+	var enemies := main.room.enemies.size()
+	var weapons := places("weapon_drop.gd").size()
+	await defeat_all()
+	check(pickups().size() - before <= enemies and places("weapon_drop.gd").size() == weapons, "they drop less")
+	await _collect()
+
+
+func _test_stockpot() -> void:
+	var pot: Node2D = places("stockpot.gd")[0]
+	main.player.position = main.room.position + pot.position + Vector2(0, 40)
+	await frames(2)
+	await shot("safe_room")
+	await tap(KEY_E)
+	var menu := main.stockpot_menu
+	check(menu.visible and paused, "E opens the stockpot")
+	var before: int = main.run.bag_size()
+	for i in 2:
+		await click_on(menu.bag_list.get_child(0))
+	check(main.run.bag_size() == before - 2 and menu.stew.parts.size() == 2, "a click puts it in")
+	await click_on(menu.pot_list.get_child(0))
+	check(main.run.bag_size() == before - 1 and menu.stew.parts.size() == 1, "and takes it out")
+	main.player.vitals.health = 20.0
+	await click_on(menu.eat_button)
+	check(not menu.visible and not paused and main.player.vitals.health >= 32.0 and main.run.cooking.extras.is_empty(), "eating it raw only heals (%s)" % main.player.vitals.health)
+	await tap(KEY_E)
+	await click_on(menu.bag_list.get_child(0))
+	var item: String = menu.stew.parts[0].item
+	await tap(KEY_ESCAPE)
+	check(not menu.visible and not paused, "Esc leaves it simmering")
+	main._on_room_cleared()
+	await tap(KEY_E)
+	await shot("stockpot")
+	await click_on(menu.eat_button)
+	check(main.run.cooking.extras.size() == 1 and main.run.cooking.extras[0].get_slice(":", 0) == item.get_slice(":", 0) and "Added to your Main Dish" in main.message.text, "simmered, it joins the meal (%s)" % main.message.text)
+	await shot("stew_eaten")
+	await tap(KEY_E)
+	await click_on(menu.bag_list.get_child(0))  # for the map
+	await tap(KEY_ESCAPE)
+
+
+func click_on(control: Control) -> void:
+	await point_at(control.get_global_rect().get_center())
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(3)
+
+
+## Out through the kitchen door you came in by.
+func _test_walk_home() -> void:
+	await eat({"side/spice/0": "pepper:3"})
+	await walk(Vector2i.LEFT)
+	await defeat_all()
+	main.run.collect("salt:3", 2)
+	var salt: int = main.run.cooking.count("salt:3")
+	await walk(Vector2i.RIGHT)
+	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and not main.run.in_dungeon and main.run.cooking.count("salt:3") == salt + 2, "walking home keeps everything")
+	check("made it home" in main.message.text and main.run.cooking.meal.is_empty(), "and ends the run")
+	check(main.player.position.x < main.room.position.x - 11 * TILE, "you stand at the door")
+	await walk(Vector2i.LEFT)
+	check(main.run.in_dungeon and not main.room.enemies.is_empty(), "and can go straight back in")
+	main.run.in_dungeon = false
+	main.go_to_kitchen("")
+	await frames(3)
 
 
 func _check_fight(info: FloorPlan.RoomInfo) -> void:
@@ -232,8 +334,6 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 	for pickup in pickups():
 		spots[room.cell_at(pickup.global_position)] = true
 	check(spots.size() == pickups().size(), "every drop has its own tile")
-	if info.depth == 1:
-		return  # Left on the floor, to see that they're still there later.
 	await _collect()
 
 
@@ -262,13 +362,12 @@ func _walk_to(goal: Vector2i) -> void:
 		at_cell = from[at_cell]
 	for step in steps:
 		await walk(step)
-		if main.plan.rooms[main.here].depth == 1 and not pickups().is_empty():
-			await _collect()
+		await _clear_way()
 
 
 func _test_death() -> void:
 	await eat({"side/spice/0": "pepper:3"})
-	await walk(Vector2i.UP)
+	await walk(Vector2i.LEFT)
 	var stock: Dictionary = main.run.cooking.stock.duplicate()
 	main.run.hold("pepper_bomb")
 	main.run.collect("salt:3", 5)
@@ -290,13 +389,13 @@ func _test_quit_during_run() -> void:
 	await start_game(SAVE)
 	check(main.run.cooking.stock == stock and not main.run.cooking.meal.is_empty(), "quitting in the kitchen loses nothing")
 	check(main.run.chef == "enoki" and main.run.secondary == "pot_lid", "nor the chef and weapon")
-	await walk(Vector2i.LEFT)
+	await walk(Vector2i.RIGHT)
 	await tap(KEY_F4)
 	check(main.run.secondary == "pepper_bomb", "trying one in practice")
-	await walk(Vector2i.RIGHT)
+	await walk(Vector2i.LEFT)
 	check(main.run.secondary == "pot_lid" and main.run.unlocked.size() == 3, "ends in the kitchen")
 	check("caramelized" not in main.run.cooking.known_reactions and main.run.cooking.known.has("pepper/main_dish"), "discoveries are kept")
-	await walk(Vector2i.UP)
+	await walk(Vector2i.LEFT)
 	main.run.hold("pepper_bomb")
 	main.run.collect("salt:3", 5)
 	main.free()

@@ -15,6 +15,7 @@ static var balance: Dictionary = _read("balance")
 static var chefs: Dictionary = _read("chefs")
 static var weapons: Dictionary = _read("weapons")
 static var feel: Dictionary = _read("feel")
+static var twists: Dictionary = _read("twists")
 static var slots: Array[String] = _all_slots()
 
 
@@ -101,14 +102,66 @@ static func fits(item: String, slot: String) -> bool:
 	return is_item(item) and slot in slots and type_of(slot) in ingredient_of(item).fits
 
 
-## What an item does in a dish: {"stats": {name: amount}, "grants": [effect], "amplify": percent}.
-## A list in the data is one number per quality. Quality never changes grants.
+## A form ("ricochet") or a flavor ("sticky") from twists.json.
+static func twist(id: String) -> Dictionary:
+	return twists.forms[id] if twists.forms.has(id) else twists.flavors[id]
+
+
+## How far a form or flavor goes at a level, such as how many ricochets. 0 without it.
+static func twist_value(id: String, level: int) -> float:
+	return minf(twist(id).from + twist(id).per_level * level, twist(id).limit) if level > 0 else 0.0
+
+
+static func twist_text(id: String, level: int) -> String:
+	return twist(id).text % twist_value(id, level)
+
+
+## A mix is a form with a flavor ("ricochet/sticky"), or a special one ("popcorn").
+static func all_mixes() -> Array[String]:
+	var all: Array[String] = []
+	all.assign(twists.specials.keys())
+	for form: String in twists.forms:
+		for id: String in ingredients:
+			var flavor := flavor_of(id, "dessert" if form == "ghost" else "main_dish")
+			if flavor != "":
+				all.append(form + "/" + flavor)
+	return all
+
+
+## The ingredients that make it.
+static func mix_ingredients(mix: String) -> Array[String]:
+	var ids: Array[String] = []
+	var parts: Array = Array(mix.split("/")) if "/" in mix else twists.specials[mix].forms + twists.specials[mix].flavors
+	for part: String in parts:
+		ids.append(twist(part).ingredient)
+	return ids
+
+
+static func mix_text(mix: String) -> String:
+	if "/" not in mix:
+		return "%s: %s" % [twists.specials[mix].name, twists.specials[mix].text]
+	var flavor := mix.get_slice("/", 1)
+	return "%s %s" % [twists.forms[mix.get_slice("/", 0)].moment, twist_text(flavor, 1)]
+
+
+## What an ingredient does at the moment of a dish's form, or "". Drinks have no moment.
+static func flavor_of(id: String, dish: String) -> String:
+	if dish == "drink":
+		return ""
+	return ingredients[id].effects.get(dish, {}).get("flavor", ingredients[id].get("flavor", ""))
+
+
+## What an item does in a dish: {"stats": {name: amount}, "grants": [effect], "form": id, "flavor": id,
+## "amplify": percent}.
+## A list in the data is one number per quality. Quality never changes grants, and is
+## the level of its form and flavor.
 static func effect_in(item: String, dish: String) -> Dictionary:
 	var entry: Dictionary = ingredient_of(item).effects.get(dish, {})
 	var stats := {}
 	for stat: String in entry.get("stats", {}):
 		stats[stat] = _at_quality(entry.stats[stat], item)
-	return {"stats": stats, "grants": entry.get("grants", []), "amplify": _at_quality(entry.get("amplify", 0), item)}
+	return {"stats": stats, "grants": entry.get("grants", []), "form": entry.get("form", ""),
+			"flavor": flavor_of(item.get_slice(":", 0), dish), "amplify": _at_quality(entry.get("amplify", 0), item)}
 
 
 static func _at_quality(value: Variant, item: String) -> float:

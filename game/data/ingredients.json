@@ -2,11 +2,11 @@
 	"pepper": {
 		"name": "Pepper", "color": "#8a8f98",
 		"food_tags": ["spice"],
-		"fits": ["spice", "garnish", "flavor"],
+		"flavor": "sneeze", "fits": ["spice", "garnish", "flavor"],
 		"effects": {
 			"main_dish": {"grants": ["fire"]},
 			"appetizer": {"stats": {"secondary_damage": [2, 3, 5]}},
-			"dessert": {"stats": {"dodge_distance": [45, 60, 90]}},
+			"dessert": {"flavor": "dash_shot", "stats": {"dodge_distance": [45, 60, 90]}},
 			"side": {"stats": {"move_speed": [60, 90, 120]}},
 			"drink": {"grants": ["fire"]}
 		}
@@ -14,22 +14,22 @@
 	"chili": {
 		"name": "Chili", "color": "#e03c31",
 		"food_tags": ["spice", "heat"],
-		"fits": ["spice", "garnish", "flavor"],
+		"flavor": "fire_patch", "fits": ["spice", "garnish", "flavor"],
 		"effects": {
 			"main_dish": {"grants": ["fire"], "stats": {"attack_damage": [2, 3, 5]}},
 			"appetizer": {"grants": ["fire"]},
 			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
-			"side": {"stats": {"move_speed": [80, 120, 160]}},
+			"side": {"stats": {"move_speed": [40, 60, 80]}},
 			"drink": {"grants": ["fire", "poison"]}
 		}
 	},
 	"lemon": {
 		"name": "Lemon", "color": "#f5e042",
 		"food_tags": ["citrus", "acid"],
-		"fits": ["topping", "base", "garnish", "liquid"],
+		"flavor": "poison_trail", "fits": ["topping", "base", "garnish", "liquid"],
 		"effects": {
-			"main_dish": {"grants": ["acid"]},
-			"appetizer": {"grants": ["acid"]},
+			"main_dish": {"grants": ["poison"]},
+			"appetizer": {"grants": ["poison"]},
 			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
 			"side": {"stats": {"move_speed": -60}}
 		}
@@ -37,7 +37,7 @@
 	"garlic": {
 		"name": "Garlic", "color": "#e8e0f0",
 		"food_tags": ["allium", "herb"],
-		"fits": ["extra", "spice", "garnish", "flavor"],
+		"flavor": "stink", "fits": ["extra", "spice", "garnish", "flavor"],
 		"effects": {
 			"main_dish": {"stats": {"attack_damage": [5, 8, 12], "crit_chance": [3, 5, 8]}},
 			"appetizer": {"stats": {"secondary_damage": [3, 5, 8]}},
@@ -51,8 +51,8 @@
 		"food_tags": ["fungi", "umami"],
 		"fits": ["protein", "topping", "base", "flavor"],
 		"effects": {
-			"main_dish": {"stats": {"max_health": [10, 15, 20]}},
-			"appetizer": {"stats": {"room_heal": [5, 8, 12]}},
+			"main_dish": {"form": "puffballs", "stats": {"max_health": [10, 15, 20]}},
+			"appetizer": {"form": "puffballs", "stats": {"room_heal": [5, 8, 12]}},
 			"dessert": {"stats": {"max_health": [15, 20, 30]}},
 			"side": {"stats": {"max_health": [7, 10, 15], "move_speed": -30}},
 			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
@@ -61,7 +61,7 @@
 	"butter": {
 		"name": "Butter", "color": "#ffd76a",
 		"food_tags": ["fat", "dairy"],
-		"fits": ["extra", "topping", "base", "texture", "enhancement"],
+		"flavor": "butter", "fits": ["extra", "topping", "base", "texture", "enhancement"],
 		"effects": {
 			"main_dish": {"stats": {"attack_damage": [7, 10, 15]}},
 			"appetizer": {"stats": {"secondary_damage": [4, 6, 9]}},
@@ -73,7 +73,7 @@
 	"honey": {
 		"name": "Honey", "color": "#f0a020",
 		"food_tags": ["sweet"],
-		"fits": ["topping", "base", "sweetener", "enhancement"],
+		"flavor": "sticky", "fits": ["topping", "base", "sweetener", "enhancement"],
 		"effects": {
 			"main_dish": {"grants": ["heal"]},
 			"appetizer": {"grants": ["heal"]},
@@ -87,9 +87,9 @@
 		"food_tags": ["protein", "dairy"],
 		"fits": ["protein", "base", "texture", "enhancement"],
 		"effects": {
-			"main_dish": {"stats": {"max_health": [7, 10, 15], "attack_damage": [2, 3, 5]}},
-			"appetizer": {"stats": {"max_health": [5, 8, 12]}},
-			"dessert": {"stats": {"room_block": 1}},
+			"main_dish": {"form": "eggs", "stats": {"max_health": [7, 10, 15], "attack_damage": [2, 3, 5]}},
+			"appetizer": {"form": "eggs", "stats": {"max_health": [5, 8, 12]}},
+			"dessert": {"form": "ghost"},
 			"side": {"stats": {"max_health": [7, 10, 15]}},
 			"drink": {"stats": {"potion_heal": [10, 15, 20], "potion_shield": [10, 15, 20]}}
 		}
@@ -97,7 +97,7 @@
 	"salt": {
 		"name": "Salt", "color": "#cfe8f5",
 		"food_tags": ["mineral"],
-		"fits": ["spice", "garnish", "enhancement"],
+		"flavor": "echo", "fits": ["spice", "garnish", "enhancement"],
 		"effects": {
 			"main_dish": {"amplify": [10, 15, 20]},
 			"appetizer": {"amplify": [10, 15, 20]},
@@ -109,10 +109,10 @@
 	"vinegar": {
 		"name": "Vinegar", "color": "#9a3b5c",
 		"food_tags": ["acid", "fermented"],
-		"fits": ["topping", "base", "garnish", "liquid"],
+		"flavor": "acid_puddle", "fits": ["topping", "base", "garnish", "liquid"],
 		"effects": {
-			"main_dish": {"grants": ["acid", "poison"]},
-			"appetizer": {"grants": ["poison"]},
+			"main_dish": {"grants": ["acid"]},
+			"appetizer": {"grants": ["acid"]},
 			"dessert": {"stats": {"dodge_cooldown": [-0.05, -0.1, -0.15]}},
 			"side": {"stats": {"move_speed": [40, 60, 80], "armor": [3, 5, 8]}}
 		}
@@ -120,7 +120,7 @@
 	"tomato": {
 		"name": "Tomato", "color": "#e0402f", "found_only": true,
 		"food_tags": ["fruit", "acid"],
-		"fits": ["topping", "base", "garnish", "flavor"],
+		"flavor": "roll", "fits": ["topping", "base", "garnish", "flavor"],
 		"effects": {
 			"main_dish": {"stats": {"attack_damage": [4, 6, 9]}},
 			"appetizer": {"grants": ["acid"]},
@@ -132,7 +132,7 @@
 	"onion": {
 		"name": "Onion", "color": "#c65b94", "found_only": true,
 		"food_tags": ["allium"],
-		"fits": ["extra", "topping", "base", "garnish", "flavor"],
+		"flavor": "ring", "fits": ["extra", "topping", "base", "garnish", "flavor"],
 		"effects": {
 			"main_dish": {"grants": ["poison"]},
 			"appetizer": {"stats": {"secondary_damage": [4, 6, 9]}},
@@ -146,8 +146,8 @@
 		"food_tags": ["protein"],
 		"fits": ["protein", "base", "flavor"],
 		"effects": {
-			"main_dish": {"stats": {"armor": [4, 6, 10], "attack_damage": [2, 3, 5]}},
-			"appetizer": {"stats": {"secondary_damage": [5, 8, 12]}},
+			"main_dish": {"form": "claws", "stats": {"armor": [4, 6, 10], "attack_damage": [2, 3, 5]}},
+			"appetizer": {"form": "claws", "stats": {"secondary_damage": [5, 8, 12]}},
 			"dessert": {"stats": {"room_block": 1}},
 			"side": {"stats": {"armor": [5, 8, 12], "move_speed": -30}},
 			"drink": {"stats": {"potion_shield": [20, 30, 45]}}
@@ -158,8 +158,8 @@
 		"food_tags": ["protein", "starch"],
 		"fits": ["carb", "base", "flavor"],
 		"effects": {
-			"main_dish": {"stats": {"attack_damage": [3, 5, 8]}},
-			"appetizer": {"stats": {"room_heal": [4, 6, 10]}},
+			"main_dish": {"form": "spread", "stats": {"attack_damage": [1, 2, 3]}},
+			"appetizer": {"form": "spread", "stats": {"room_heal": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_heal": [1, 2, 3]}},
 			"side": {"stats": {"move_speed": [60, 90, 120]}},
 			"drink": {"stats": {"potion_charges": 1}}
@@ -170,8 +170,8 @@
 		"food_tags": ["starch", "sweet"],
 		"fits": ["carb", "base", "sweetener", "enhancement"],
 		"effects": {
-			"main_dish": {"stats": {"crit_chance": [5, 8, 12]}},
-			"appetizer": {"stats": {"secondary_damage": [4, 6, 9]}},
+			"main_dish": {"form": "burst", "stats": {"crit_chance": [5, 8, 12]}},
+			"appetizer": {"form": "burst", "stats": {"secondary_damage": [4, 6, 9]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
 			"side": {"stats": {"max_health": [7, 10, 15]}},
 			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
@@ -182,8 +182,8 @@
 		"food_tags": ["protein", "mineral"],
 		"fits": ["protein", "base", "liquid"],
 		"effects": {
-			"main_dish": {"stats": {"attack_damage": [6, 9, 13]}},
-			"appetizer": {"stats": {"armor": [4, 6, 10]}},
+			"main_dish": {"form": "ricochet", "stats": {"attack_damage": [2, 3, 5]}},
+			"appetizer": {"form": "ricochet", "stats": {"armor": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
 			"side": {"stats": {"armor": [4, 6, 10]}},
 			"drink": {"stats": {"potion_shield": [15, 20, 30]}}
@@ -192,7 +192,7 @@
 	"carrot": {
 		"name": "Carrot", "color": "#f08228", "found_only": true,
 		"food_tags": ["herb", "sweet"],
-		"fits": ["extra", "topping", "base", "garnish", "flavor"],
+		"flavor": "dig", "fits": ["extra", "topping", "base", "garnish", "flavor"],
 		"effects": {
 			"main_dish": {"stats": {"crit_chance": [4, 6, 10]}},
 			"appetizer": {"stats": {"crit_chance": [4, 6, 10]}},
@@ -204,7 +204,7 @@
 	"cheese": {
 		"name": "Cheese", "color": "#f4c040", "found_only": true,
 		"food_tags": ["dairy", "fat", "umami"],
-		"fits": ["extra", "topping", "base", "texture", "enhancement"],
+		"flavor": "strings", "fits": ["extra", "topping", "base", "texture", "enhancement"],
 		"effects": {
 			"main_dish": {"stats": {"max_health": [8, 12, 18]}},
 			"appetizer": {"grants": ["heal"]},

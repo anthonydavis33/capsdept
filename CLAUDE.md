@@ -4,14 +4,14 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-A complete run works: kitchen, practice room, branching floor of 10 rooms, eleven enemy types, three chefs, four swappable secondary weapons, extraction or death, and saving. Ways out are spaced by walking distance, and the nearer one is behind an elite room. The current focus is making combat feel great. All art is a stand-in, so don't propose art or animation work until the owner brings it up. Don't build reinforcements or the boss until asked. docs/design.md lists what is decided and what is left out.
+A complete run works: kitchen, practice room, a dungeon of 14 rooms that grows out of the kitchen's left door, eleven enemy types, three chefs, four swappable secondary weapons, forms and flavors from food that change how attacks behave, safe rooms with a stockpot, extraction or death, and saving. Opening a new room fills some cleared ones again, and the map (Tab) shows it. The boss door in the kitchen is locked. Biomes and minibosses come next. The current focus is making combat feel great. All art is a stand-in, so don't propose art or animation work until the owner brings it up. Don't build the boss until asked. docs/design.md lists what is decided and what is left out.
 
 ## Layout
 
 - `game/`: the Godot project.
   - `data/`: dishes, ingredients, reactions, chefs, weapons and balance numbers. Distances and speeds are in hundredths of a tile (`Data.pixels` converts). A stat list like `[60, 90, 120]` is Table, Choice, Prime.
-  - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal, discoveries), `recipe.gd` (what a set of items does, reactions included), `run_state.gd` (what outlives a room, plus player stats, potions, chef and weapons), `vitals.gd` (health, shield, effects over time), `hit.gd`, `loot.gd`, `enemy_group.gd` (which enemies a room gets), `floor_plan.gd` (rooms, doors, exits), `save_file.gd`.
-  - `scripts/game/`: `main.gd` owns the run and moves the player between rooms. `room.gd` runs one room: doors, enemies, drops. `fighter.gd` is shared by `player.gd`, `enemy.gd` and `dummy.gd`. `enemy.gd` is what all enemies share, and each kind has its own script and scene (`tomato`, `onion`, `crab`, `pea_pod` with `pea`, `garlic`, `popcorn`, `egg`, `clam`, `carrot`, `chili` with `flame`, `rat`). `lunger.gd` is for those that attack with a short jump. `usable.gd` is anything E works on: waiting chefs, weapon stands, weapon drops and the hearth. `cooking_station.gd` is the hearth that opens the cooking screen, which is `station*.gd` and `combo_card.gd`.
+  - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal, discoveries), `recipe.gd` (what a set of items does, reactions included), `run_state.gd` (what outlives a room, plus player stats, potions, chef and weapons), `vitals.gd` (health, shield, effects over time), `hit.gd`, `loot.gd`, `enemy_group.gd` (which enemies a room gets), `floor_plan.gd` (rooms, doors, safe rooms, which rooms refill), `stew.gd` (what is in a stockpot), `save_file.gd`.
+  - `scripts/game/`: `main.gd` owns the run and moves the player between rooms. `room.gd` runs one room: doors, enemies, drops. `attacks.gd` does what weapons and forms do, for the player and for a `ghost.gd`, and `flavors.gd` what flavors do at a form's moment. `fighter.gd` is shared by `player.gd`, `enemy.gd` and `dummy.gd`. `enemy.gd` is what all enemies share, and each kind has its own script and scene (`tomato`, `onion`, `crab`, `pea_pod` with `pea`, `garlic`, `popcorn`, `egg`, `clam`, `carrot`, `chili` with `flame`, `rat`). `lunger.gd` is for those that attack with a short jump. `usable.gd` is anything E works on: waiting chefs, weapon stands, weapon drops, the hearth, stockpots and the boss door. `cooking_station.gd` is the hearth that opens the cooking screen, which is `station*.gd` and `combo_card.gd`. `stockpot.gd` opens `stockpot_menu.gd`. `minimap.gd` draws both the small and the big map.
   - `art/`: pixel art, 32 pixels per tile. `art/ingredients/<id>.png`, `art/weapons/<id>.png` and `art/characters/<chef>.png` are found by id. A character is a strip of 8 frames of 48 x 48, one per direction, clockwise from right. Its position is at the feet, and shots are drawn at chest height. `art/tiles/kitchen.tres` and `dungeon.tres` are tile sets with the same tile in the same place. Paint walls with the plain wall tile; `room.gd` adds wall fronts and torches. Tiles with a collision shape block movement, shots and paths.
   - `audio/`: stand-in sounds, found by name.
   - `scenes/rooms/`: layouts painted on a `Tiles` layer, 29 x 17 tiles including walls, with (0, 0) in the middle. Paint in the Godot editor. Leave the middle and the tile inside each door free; doors are added in code. A new layout must be listed in `balance.json` `floor.layouts`.
@@ -22,7 +22,8 @@ A complete run works: kitchen, practice room, branching floor of 10 rooms, eleve
 - Cooking rules go in `scripts/core`. The UI only calls `Cooking` and redraws on `changed`.
 - Anything that must survive a room change goes in `run_state.gd`, never in a room or the player. What a room must remember goes in its `RoomInfo`.
 - Player numbers come from `run.stat(...)`, so meals always count. Hits go through `Fighter.deal`, and effects come from `run.attack_effects(dish)`.
-- A weapon is an entry in `weapons.json`. Its `kind` picks the function in `player.gd` that does it, and its `damage` multiplies the player's. A new secondary also needs a stand in `kitchen.tscn`, and a new chef a place there. The tests check both.
+- A weapon is an entry in `weapons.json`. Its `kind` picks the function in `attacks.gd` that does it (`player.gd` for a charge), and its `damage` multiplies the player's. A new secondary also needs a stand in `kitchen.tscn`, and a new chef a place there. The tests check both.
+- Forms, flavors and special mixes are in `twists.json`. An ingredient has a `form` per dish and one `flavor` for all of them. A new one must work with every weapon kind, from a ghost, and with all the others: a form calls `flavors.moment(...)`, and a flavor hurts through `_hurt`, never through `strike`, or it could go on forever. Weapon hits go through `strike`.
 - Freezes, shaking, numbers, bursts and sounds go through the static functions in `feel.gd`, and never change who gets hurt. Tests that count frames turn `Feel.on` off.
 - Every enemy needs its own mechanic to learn, not a variation on another one. A new one needs a script, a scene, an entry in `balance.json` and one in `ENEMY_SCENES` in `room.gd`. Rooms pick from those with a `weight`. Ideas are in docs/enemy-ideas.md.
 - A hit that can be blocked needs `hit.from`, where it came from. Without it, no guard stops it.
@@ -31,6 +32,8 @@ A complete run works: kitchen, practice room, branching floor of 10 rooms, eleve
 - A new stat needs a base in `balance.json` `player.stats` and a text in `stat_text`. The rules test checks this, and that every reaction can be cooked.
 - Never show an undiscovered effect or reaction in the UI.
 - Something that moves fast must check for hits along its path (see `shot.gd`), not wait for an Area2D signal, which comes late.
+- Rooms aren't at the world origin, so never mix `position` (in the room) with `global_position`. In tests, `at()` and `add_enemy` use the world.
+- Something added to a meal during a run goes in `Cooking.extras`, never in a slot.
 - Tests must use their own save path, never `user://save.json`, which is the owner's progress.
 - Scripts reference each other with `preload` constants, not `class_name`.
 - In `.tscn` files, `script` must come before the exported values it declares, or they are silently dropped.
@@ -44,8 +47,9 @@ godot --path .                                                                # 
 godot --headless --path . --script res://tests/test_rules.gd                  # must print RULES OK
 godot --headless --fixed-fps 60 --path . --script res://tests/test_game.gd    # plays the real scene; must print GAME OK
 godot --headless --fixed-fps 60 --path . --script res://tests/test_enemies.gd # what each enemy does; must print ENEMIES OK
+godot --headless --fixed-fps 60 --path . --script res://tests/test_twists.gd  # every form and flavor with every weapon; must print TWISTS OK. Faster in three at once: -- --part=forms, flavors, pairs
 godot --headless --fixed-fps 60 --path . --script res://tests/test_run.gd     # plays whole runs on a random floor; must print RUN OK
 godot --fixed-fps 60 --path . --script res://tests/test_game.gd -- --shots=C:/some/folder    # screenshots
 ```
 
-Run all four tests after any change. They are independent, so run them at the same time. Ask before pushing.
+Run all five tests after any change. They are independent, so run them at the same time. Ask before pushing.

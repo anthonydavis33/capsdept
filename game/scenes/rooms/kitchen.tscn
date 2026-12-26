@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/waiting_chef.tscn" id="chef"]
 [ext_resource type="PackedScene" path="res://scenes/weapon_stand.tscn" id="stand"]
 [ext_resource type="PackedScene" path="res://scenes/cooking_station.tscn" id="cook"]
+[ext_resource type="PackedScene" path="res://scenes/boss_door.tscn" id="boss"]
 [ext_resource type="Texture2D" path="res://art/characters/table.png" id="table"]
 [ext_resource type="Texture2D" path="res://art/characters/shelf.png" id="shelf"]
 
@@ -54,8 +55,11 @@ z_index = -1
 position = Vector2(-368, -235)
 texture = ExtResource("shelf")
 
+[node name="BossDoor" parent="." instance=ExtResource("boss")]
+position = Vector2(0, -240)
+
 [node name="CookingStation" parent="." instance=ExtResource("cook")]
-position = Vector2(128, -233)
+position = Vector2(144, -233)
 
 [node name="Table1" type="Sprite2D" parent="."]
 position = Vector2(80, 144)

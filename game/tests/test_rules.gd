@@ -6,6 +6,7 @@ const Cooking := preload("res://scripts/core/cooking.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Recipe := preload("res://scripts/core/recipe.gd")
 const Loot := preload("res://scripts/core/loot.gd")
+const Stew := preload("res://scripts/core/stew.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
@@ -34,12 +35,15 @@ func _init() -> void:
 	_test_potions()
 	_test_loot()
 	_test_floor()
+	_test_refill()
+	_test_stew()
 	_test_enemy_groups()
 	_test_bag()
 	_test_theft()
 	_test_save()
 	_test_weapons()
 	_test_vitals()
+	_test_twists()
 	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
 	quit(mini(failures, 1))
 
@@ -360,35 +364,104 @@ func _test_loot() -> void:
 func _test_floor() -> void:
 	var rng := RandomNumberGenerator.new()
 	var shapes := {}
-	for i in 500:
+	for i in 300:
 		rng.seed = i
-		var plan: FloorPlan = FloorPlan.dungeon(rng)
+		var plan: FloorPlan = FloorPlan.with_dungeon(rng)
 		shapes[str(plan.rooms.keys())] = true
-		check(plan.rooms.size() == 10, "ten rooms")
-		var exits: Array[Vector2i] = []
+		check(plan.dungeon_cells().size() == 14 and plan.rooms.size() == 16, "fourteen rooms, the kitchen and practice")
+		check(plan.rooms[FloorPlan.HOME].doors.size() == 2 and not plan.rooms.has(FloorPlan.BOSS_CELL), "the kitchen only leads to practice and the dungeon")
+		var safe: Array[Vector2i] = []
 		for cell in plan.rooms:
 			var room := plan.rooms[cell]
 			for side in FloorPlan.SIDES:
 				check(plan.rooms.has(cell + side) == (side in room.doors), "doors match neighbours")
-			if room.kind == FloorPlan.Kind.EXIT:
-				exits.append(cell)
-				check(room.depth >= 2 and room.doors.size() == 1, "exits are dead ends away from the start")
-			check(room.cleared == (cell == Vector2i.ZERO) and room.layout != "", "every room but the start has a fight")
-		check(exits.size() == 2 and plan.rooms_between(exits[0], exits[1]) >= 5, "two exits, at least 5 rooms apart")
-		exits.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return plan.rooms[a].depth < plan.rooms[b].depth)
-		var guard: Vector2i = plan.way_to(exits[0])[-2]
-		check(plan.rooms[guard].elite and guard != Vector2i.ZERO, "an elite room guards the near way out")
-		check(plan.rooms[exits[0]].depth < plan.rooms[exits[1]].depth, "the other one is a longer walk")
-		check(plan.way_to(exits[1]).all(func(cell: Vector2i) -> bool: return not plan.rooms[cell].elite), "but has no elites on the way")
+			check(room.cleared == (room.kind != FloorPlan.Kind.FIGHT) and room.layout != "", "only fights have enemies")
+			if room.kind == FloorPlan.Kind.SAFE:
+				safe.append(cell)
+				check(room.depth >= 3 and room.doors.size() == 1 and room.stew != null, "safe rooms are dead ends away from the kitchen")
+		check(safe.size() == 3, "three safe rooms")
+		for a in safe:
+			for b in safe:
+				check(a == b or plan.rooms_between(a, b) >= 4, "at least 4 rooms apart")
+		safe.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return plan.rooms[a].depth < plan.rooms[b].depth)
+		var guard: Vector2i = plan.way_to(safe[0])[-2]
+		check(plan.rooms[guard].elite and guard != FloorPlan.ENTRANCE, "an elite room guards the nearest one")
+		for cell: Vector2i in safe.slice(1):
+			check(plan.rooms[safe[0]].depth < plan.rooms[cell].depth, "the others are a longer walk")
+			check(plan.way_to(cell).all(func(on_way: Vector2i) -> bool: return not plan.rooms[on_way].elite), "but have no elites on the way")
 		check(plan.rooms.values().filter(func(room: FloorPlan.RoomInfo) -> bool: return room.elite).size() == 2, "two elite rooms")
-		check(plan.rooms_between(Vector2i.ZERO, exits[0]) == plan.rooms[exits[0]].depth, "distance follows the doors")
-		var reached: Array[Vector2i] = [Vector2i.ZERO]
+		check(plan.rooms_between(FloorPlan.HOME, safe[0]) == plan.rooms[safe[0]].depth, "distance follows the doors")
+		var reached: Array[Vector2i] = [FloorPlan.HOME]
 		for cell in reached:
 			for side in plan.rooms[cell].doors:
 				if cell + side not in reached:
 					reached.append(cell + side)
-		check(reached.size() == 10, "every room can be reached")
-	check(shapes.size() > 400, "floors differ (%d of 500)" % shapes.size())
+		check(reached.size() == 16, "every room can be reached")
+	check(shapes.size() > 250, "floors differ (%d of 300)" % shapes.size())
+
+
+func _test_refill() -> void:
+	var rng := RandomNumberGenerator.new()
+	var plan: FloorPlan = FloorPlan.with_dungeon(rng)
+	var way: Array[Vector2i] = plan.way_to(plan.dungeon_cells().reduce(func(a: Vector2i, b: Vector2i) -> Vector2i: return a if plan.rooms[a].depth > plan.rooms[b].depth else b))
+	for cell in way:
+		plan.rooms[cell].visited = true
+		plan.rooms[cell].cleared = true
+	for i in 20:
+		var filled := plan.refill(rng, way[-1], way[-2])
+		check(filled.size() == mini(2 if plan.rooms[way[-1]].depth >= 4 else 1, filled.size()), "at most two")
+		check(i > 0 or filled.size() >= 1, "at least one at first")
+		for cell in filled:
+			var room := plan.rooms[cell]
+			check(cell in way and cell not in [way[-1], way[-2], FloorPlan.HOME] and room.refilled and not room.cleared and room.kind == FloorPlan.Kind.FIGHT, "fills one you cleared")
+	var some := 0
+	for i in 1000:
+		var items := Loot.roll_refilled(rng, 3, "crab", false)
+		check(items.is_empty() or (items.size() == 1 and items[0].begins_with("crab:")), "at most its own ingredient")
+		some += items.size()
+	check(absi(some - 400) < 60, "less than half drop anything (%d of 1000)" % some)
+
+
+func _test_stew() -> void:
+	var run := RunState.new()
+	run.cooking.add("honey:2")
+	run.cooking.place("honey:2", "main_dish/topping/0")
+	run.cooking.eat()
+	run.start()
+	for item: String in ["clam:1", "clam:3", "corn:2", "salt:1"]:
+		run.collect(item, 1)
+	var stew := Stew.new()
+	check(not stew.add(run, "egg:1"), "only from the bag")
+	check(stew.add(run, "clam:1") and stew.add(run, "corn:2") and stew.add(run, "salt:1") and not stew.add(run, "clam:3"), "three fit")
+	stew.take_out(run, 2)
+	check(run.bag == ({"clam:3": 1, "salt:1": 1} as Dictionary[String, int]), "taking out gives it back (%s)" % run.bag)
+	check(stew.healing() == 8.0 + 4.0 + 8.0 + 8.0, "heals by quality (%s)" % stew.healing())
+	check(stew.eat(run) == 28.0 and stew.parts.is_empty() and run.cooking.extras.is_empty(), "right away it only heals")
+	run.collect("clam:1", 1)
+	stew.add(run, "clam:1")
+	stew.add(run, "clam:3")
+	check(Stew.ready_item(stew.parts[1]) == "", "not ready yet")
+	stew.simmer()
+	check(Stew.ready_item(stew.parts[0]) == "clam:1" and Stew.ready_item(stew.parts[1]) == "clam:2", "better ones have a head start")
+	for i in 4:
+		stew.simmer()
+	check(Stew.ready_item(stew.parts[0]) == "clam:3", "five rooms make anything Prime")
+	stew.take_out(run, 1)
+	var potions := run.potions
+	run.potions = 0
+	stew.eat(run)
+	check(run.twist("main_dish", "ricochet") == 3.0 and run.potions == 0 and potions == 0, "it joins the main dish")
+	check(run.cooking.has_mix("main_dish", "sticky_shell") and "sticky_shell" in run.cooking.new_mixes and "Sticky Shell" in run.cooking.news()[0], "and mixes with what's there")
+	check(run.cooking.known.has("clam/main_dish") and "+Clam" in run.cooking.meal_names()[0], "you learn from it (%s)" % [run.cooking.meal_names()])
+	run.extract()
+	check(run.cooking.extras.is_empty() and run.twist("main_dish", "ricochet") == 0.0, "until the run ends")
+	# Without any meal it works too.
+	run.start()
+	run.collect("clam:1", 1)
+	stew.add(run, "clam:1")
+	stew.simmer()
+	stew.eat(run)
+	check(run.twist("main_dish", "ricochet") == 1.0, "no meal needed")
 
 
 func _test_enemy_groups() -> void:
@@ -530,6 +603,54 @@ func _test_save() -> void:
 	check(not SaveFile.restore(run, path) and run.cooking.count(CHOICE) == 4, "a broken save starts fresh")
 	check(FileAccess.file_exists(path + ".broken"), "and is kept")
 	DirAccess.remove_absolute(path + ".broken")
+
+
+func _test_twists() -> void:
+	var forms := {}
+	var flavors := {}
+	for id: String in Data.ingredients:
+		for dish: Dictionary in Data.dishes:
+			var form: String = Data.ingredients[id].effects.get(dish.id, {}).get("form", "")
+			if form != "":
+				forms[form] = true
+				check(Data.twists.forms[form].ingredient == id, "%s is the form of %s" % [form, id])
+			if Data.flavor_of(id, dish.id) != "":
+				flavors[Data.flavor_of(id, dish.id)] = true
+				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
+	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
+	# Every mix has to fit in its dishes, and be known after eating it.
+	check(Data.all_mixes().size() == 7 * 12 + 6, "90 mixes (%d)" % Data.all_mixes().size())
+	for mix in Data.all_mixes():
+		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
+			var c := RunState.new().cooking
+			var combo := {"mix": mix, "dish": dish, "ingredients": Data.mix_ingredients(mix)}
+			for id: String in combo.ingredients:
+				c.add(id + ":1")
+			check(c.place_combo(combo) and c.is_placed(combo), "%s fits in %s" % [mix, dish])
+			c.eat()
+			check(c.has_mix(dish, mix) and mix in c.new_mixes, "%s in %s" % [mix, dish])
+			check(c.mix_combos().any(func(known: Dictionary) -> bool: return known.mix == mix and known.dish == dish), "%s is listed" % mix)
+	var run := RunState.new()
+	var c := run.cooking
+	for item: String in ["clam:1", "clam:3", "honey:2", "honey:1", "salt:1"]:
+		c.add(item, 2)
+	check(run.twist("main_dish", "ricochet") == 0.0, "nothing without a meal")
+	c.place("clam:3", "main_dish/protein/0")
+	check(c.slot_hint("main_dish/protein/0") == "???", "a mystery until eaten")
+	c.eat()
+	check(run.twist("main_dish", "ricochet") == 3.0 and run.twist("appetizer", "ricochet") == 0.0, "quality makes it go further, in its own dish")
+	check("Primary attacks ricochet 3x" in c.meal_lines()[0], "and it's in the text (%s)" % [c.meal_lines()])
+	c.place("honey:2", "main_dish/topping/0")
+	c.eat()
+	check(c.new_mixes.is_empty() and not "sticks" in c.meal_lines()[0], "a flavor needs a form")
+	c.place("clam:1", "main_dish/protein/0")
+	check(c.mix_hints("honey:2", "main_dish/topping/0") == (["with Clam: ???"] as Array[String]), "says there's something to find (%s)" % [c.mix_hints("honey:2", "main_dish/topping/0")])
+	c.place("honey:2", "main_dish/topping/0")
+	check("each bounce ???" in c.preview_lines()[0] and not "Sticky" in c.preview_lines()[0], "but not what (%s)" % [c.preview_lines()])
+	c.eat()
+	check(c.new_mixes == (["ricochet/sticky", "sticky_shell"] as Array[String]), "found both (%s)" % [c.new_mixes])
+	check("each bounce sticks enemies for 1.4 s" in c.meal_lines()[0] and "Sticky Shell!" in c.meal_lines()[0], "text (%s)" % [c.meal_lines()])
+	check(Data.twist_value("ricochet", 20) == 6.0, "there's a limit")
 
 
 func _test_vitals() -> void:

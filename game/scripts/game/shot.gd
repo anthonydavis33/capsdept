@@ -12,12 +12,18 @@ const STEP := 6.0  # pixels between checks, so fast shots can't skip into or pas
 var texture: Texture2D  # optional, drawn pointing right
 var radius := RADIUS
 var bounces := 0  # off walls and crates
+var on_hit: Callable  # (victim), instead of the shooter dealing the hit
+var turn: Callable  # (spot, direction) -> the direction after a bounce, optional
+var ignore: Array[RID] = []
+var tint := Color.WHITE
+var pierces := false  # goes on through fighters, hitting each once
 var _shooter: Fighter
 var _hit: Hit
 var _direction: Vector2
 var _speed: float
 var _targets: int
 var _distance_left: float
+var _reach: float
 var _query := PhysicsShapeQueryParameters2D.new()
 
 
@@ -27,13 +33,15 @@ func setup(shooter: Fighter, direction: Vector2, hit: Hit, speed: float, reach: 
 	_hit = hit
 	_direction = direction
 	_speed = Data.pixels(speed)
-	_distance_left = Data.pixels(reach)
+	_reach = Data.pixels(reach)
+	_distance_left = _reach
 	_targets = targets
 
 
 func _ready() -> void:
 	add_to_group("shots")
-	$Sprite.modulate = Fighter.effect_color(_hit.effects, Color.WHITE)
+	$Sprite.modulate = Fighter.effect_color(_hit.effects, tint)
+	_query.exclude = ignore
 	if texture != null:
 		$Sprite.texture = texture
 		$Sprite.rotation = _direction.angle()
@@ -60,11 +68,15 @@ func _physics_process(delta: float) -> void:
 				continue
 			_hit.from = global_position - _direction * RADIUS
 			if victim is Fighter:
-				# The shooter may be dead by now, but its shot still counts.
-				if is_instance_valid(_shooter):
+				if on_hit.is_valid():
+					on_hit.call(victim)
+				elif is_instance_valid(_shooter):
 					_shooter.deal(_hit, victim)
-				else:
+				else:  # the shooter may be dead by now, but its shot still counts
 					victim.take_hit(_hit)
+				if pierces:
+					_query.exclude = _query.exclude + [victim.get_rid()]
+					continue
 			queue_free()
 			return
 	if _distance_left <= 0.0:
@@ -79,3 +91,7 @@ func _bounce(step: float) -> void:
 	normal = Vector2(signf(normal.x), 0) if absf(normal.x) > absf(normal.y) else Vector2(0, signf(normal.y))
 	position -= _direction * step  # out of the wall again
 	_direction = _direction.bounce(normal) if _direction.dot(normal) < 0.0 else -_direction
+	if turn.is_valid():
+		_direction = turn.call(global_position, _direction)
+		_distance_left = _reach
+	$Sprite.rotation = _direction.angle() if texture != null else 0.0

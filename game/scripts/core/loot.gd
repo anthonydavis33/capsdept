@@ -19,6 +19,13 @@ static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: boo
 	return items
 
 
+## Enemies that came back only drop something now and then, so clearing rooms again is no way to get rich.
+static func roll_refilled(rng: RandomNumberGenerator, depth: int, own: String, elite: bool) -> Array[String]:
+	if rng.randf() * 100.0 >= Data.balance.floor.refilled_drop_percent:
+		return []
+	return roll(rng, depth, own, elite).slice(0, 1)
+
+
 ## A secondary other than the one in hand, or "" most of the time. Favours ones you don't own yet.
 static func roll_weapon(rng: RandomNumberGenerator, elite: bool, held: String, unlocked: Array[String]) -> String:
 	var drops: Dictionary = Data.balance.drops

@@ -7,13 +7,17 @@ const Recipe := preload("res://scripts/core/recipe.gd")
 
 signal changed
 signal eaten
+signal improved  # something from a stockpot joined the meal
 
 var stock: Dictionary[String, int] = {}
 var slotted: Dictionary[String, String] = {}  # slot -> item
 var meal: Dictionary[String, String] = {}  # slot -> item, what is active now
+var extras: Array[String] = []  # in the Main Dish without a slot, until the run ends
 var known: Dictionary[String, bool] = {}  # "pepper/main_dish", once eaten there
 var known_reactions: Dictionary[String, bool] = {}
 var new_reactions: Array[String] = []  # first seen in the current meal
+var known_mixes: Dictionary[String, bool] = {}  # see Data.all_mixes
+var new_mixes: Array[String] = []
 var _active := {}  # Recipe.totals of the meal
 
 
@@ -73,37 +77,70 @@ func eat() -> bool:
 		return false
 	meal = slotted
 	slotted = {}
-	_active = Recipe.totals(meal, Data.reactions.keys())
-	for slot in meal:
-		known[_known_key(meal[slot], slot)] = true
-	new_reactions.clear()
-	for dish: String in _active:
-		for reaction: String in _active[dish].reactions:
-			if not known_reactions.has(reaction):
-				known_reactions[reaction] = true
-				new_reactions.append(reaction)
+	extras.clear()
+	_discover()
 	eaten.emit()
 	changed.emit()
 	return true
 
 
+## Joins the meal for the rest of the run, on top of what is in the slots.
+func add_extras(items: Array[String]) -> void:
+	extras.append_array(items)
+	_discover()
+	improved.emit()
+	changed.emit()
+
+
+## Works out what the meal does, and remembers everything in it that is new.
+func _discover() -> void:
+	_active = Recipe.totals(meal, Data.reactions.keys(), extras)
+	for slot in meal:
+		known[_known_key(meal[slot], slot)] = true
+	for item in extras:
+		known[_known_key(item, "main_dish")] = true
+	new_reactions.clear()
+	new_mixes = _learn_mixes()
+	for dish: String in _active:
+		for reaction: String in _active[dish].reactions:
+			if not known_reactions.has(reaction):
+				known_reactions[reaction] = true
+				new_reactions.append(reaction)
+
+
+## Every mix in the meal that wasn't known yet.
+func _learn_mixes() -> Array[String]:
+	var learned: Array[String] = []
+	for dish: String in _active:
+		for mix: String in _active[dish].mixes:
+			if not known_mixes.has(mix):
+				known_mixes[mix] = true
+				learned.append(mix)
+	return learned
+
+
 ## When a run ends.
 func clear_meal() -> void:
 	meal = {}
+	extras.clear()
 	_active = {}
 	new_reactions.clear()
+	new_mixes.clear()
 	eaten.emit()
 	changed.emit()
 
 
 ## Replaces everything with what a save holds, leaving out anything that no longer exists.
-func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_reactions_known: Array) -> void:
+func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_reactions_known: Array, new_mixes_known: Array = []) -> void:
 	stock.clear()
 	slotted.clear()
 	meal.clear()
+	extras.clear()
 	known.clear()
 	known_reactions.clear()
 	new_reactions.clear()
+	known_mixes.clear()
+	new_mixes.clear()
 	for item: String in new_stock:
 		if Data.is_item(item) and int(new_stock[item]) > 0:
 			stock[item] = int(new_stock[item])
@@ -115,7 +152,11 @@ func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_
 	for reaction: String in new_reactions_known:
 		if Data.reactions.has(reaction):
 			known_reactions[reaction] = true
+	for mix: String in new_mixes_known:
+		if mix in Data.all_mixes():
+			known_mixes[mix] = true
 	_active = Recipe.totals(meal, Data.reactions.keys())
+	_learn_mixes()
 	eaten.emit()
 	changed.emit()
 
@@ -135,6 +176,22 @@ func effects(dish: String) -> Array[String]:
 	return granted
 
 
+## How far a form or flavor in one dish goes, or 0 without it.
+func twist(dish: String, id: String) -> float:
+	return Data.twist_value(id, _active[dish].forms.get(id, _active[dish].flavors.get(id, 0))) if _active.has(dish) else 0.0
+
+
+func flavors(dish: String) -> Array[String]:
+	var ids: Array[String] = []
+	if _active.has(dish):
+		ids.assign(_active[dish].flavors.keys())
+	return ids
+
+
+func has_mix(dish: String, mix: String) -> bool:
+	return _active.has(dish) and mix in _active[dish].mixes
+
+
 ## How long that dish's effects last, where 1 is normal.
 func lasting(dish: String) -> float:
 	return _active[dish].lasting if _active.has(dish) else 1.0
@@ -144,7 +201,44 @@ func lasting(dish: String) -> float:
 func meal_lines() -> Array[String]:
 	var lines: Array[String] = []
 	for dish: String in _active:
-		lines.append("%s: %s" % [Data.dish_name(dish), Recipe.describe(dish, _active[dish])])
+		lines.append("%s: %s" % [Data.dish_name(dish), Recipe.describe(dish, _active[dish], known_mixes)])
+	return lines
+
+
+## What the last meal or stew taught you, one line for each.
+func news() -> Array[String]:
+	var lines: Array[String] = []
+	for mix in new_mixes:
+		if Data.twists.specials.has(mix):
+			lines.append("New special mix: %s!" % Data.mix_text(mix))
+	for id in new_reactions:
+		lines.append("New reaction: %s! (%s)" % [Data.reactions[id].name, Data.reactions[id].text])
+	var plain := new_mixes.filter(func(mix: String) -> bool: return not Data.twists.specials.has(mix))
+	if plain.size() == 1:
+		lines.append("New mix: %s" % Data.mix_text(plain[0]))
+	elif plain.size() > 1:
+		lines.append("%d new mixes!" % plain.size())
+	return lines
+
+
+## One short line per dish of the eaten meal: what is in it, and the names of what that sets off.
+func meal_names() -> Array[String]:
+	var lines: Array[String] = []
+	for dish: String in _active:
+		var names: Array[String] = []
+		for slot in meal:
+			var ingredient: String = Data.ingredient_of(meal[slot]).name
+			if Data.dish_of(slot) == dish and ingredient not in names:
+				names.append(ingredient)
+		if dish == "main_dish":
+			for item in extras:
+				names.append("+%s" % Data.ingredient_of(item).name)
+		for mix: String in _active[dish].mixes:
+			if Data.twists.specials.has(mix):
+				names.append("%s!" % Data.twists.specials[mix].name)
+		for reaction: String in _active[dish].reactions:
+			names.append("%s!" % Data.reactions[reaction].name)
+		lines.append("%s: %s" % [Data.dish_name(dish), ", ".join(names)])
 	return lines
 
 
@@ -162,7 +256,7 @@ func preview_lines() -> Array[String]:
 	for dish: Dictionary in Data.dishes:
 		var parts: Array[String] = []
 		if sums.has(dish.id):
-			parts.append(Recipe.describe(dish.id, sums[dish.id]))
+			parts.append(Recipe.describe(dish.id, sums[dish.id], known_mixes))
 		if dish.id in hidden:
 			parts.append("???")
 		if not parts.is_empty():
@@ -196,6 +290,43 @@ func new_reactions_with(item: String, slot: String) -> Array[String]:
 	for id: String in known_reactions:
 		if Recipe.reacts(id, Data.dish_of(slot), together) and not Recipe.reacts(id, Data.dish_of(slot), others):
 			found.append(id)
+	return found
+
+
+## Mixes that putting this item in the slot would make: what the known ones do, and ??? for others.
+func mix_hints(item: String, slot: String) -> Array[String]:
+	var hints: Array[String] = []
+	var dish := Data.dish_of(slot)
+	if not known.has(_known_key(item, slot)):
+		return hints
+	var others: Dictionary[String, String] = {}
+	for other in slotted:
+		if other != slot and Data.dish_of(other) == dish and known.has(_known_key(slotted[other], other)):
+			others[other] = slotted[other]
+	var before := Recipe.totals(others, [])
+	var had: Array = before[dish].mixes if before.has(dish) else []
+	others[slot] = item
+	for mix: String in Recipe.totals(others, [])[dish].mixes:
+		if mix in had or (Data.twists.specials.has(mix) and not known_mixes.has(mix)):
+			continue
+		var partner := ""
+		for id in Data.mix_ingredients(mix):
+			if id != item.get_slice(":", 0):
+				partner = Data.ingredients[id].name
+		hints.append(Data.mix_text(mix) if known_mixes.has(mix) else "with %s: ???" % partner)
+	return hints
+
+
+## Every way you know to make a mix: {"mix", "dish", "ingredients": [ids]}, special ones first.
+func mix_combos() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for mix in Data.all_mixes():
+		if not known_mixes.has(mix):
+			continue
+		var ids := Data.mix_ingredients(mix)
+		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
+			if ids.all(func(id: String) -> bool: return known.has(id + "/" + dish)):
+				found.append({"mix": mix, "dish": dish, "ingredients": ids})
 	return found
 
 
@@ -234,7 +365,7 @@ func missing_for(combo: Dictionary) -> Array[String]:
 
 func is_placed(combo: Dictionary) -> bool:
 	var inside := _in_dish(combo.dish)
-	return _contains(inside, combo.ingredients) and Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside))
+	return _contains(inside, combo.ingredients) and (combo.has("mix") or Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside)))
 
 
 ## Puts a combination in its dish, best quality first. What is already there stays, unless it's in
@@ -243,7 +374,7 @@ func place_combo(combo: Dictionary) -> bool:
 	if not missing_for(combo).is_empty():
 		return false
 	var fit := _best_fit(combo.dish, combo.ingredients)
-	var blockers: Array = Data.reactions[combo.reaction].get("blocked_by", [])
+	var blockers: Array = [] if combo.has("mix") else Data.reactions[combo.reaction].get("blocked_by", [])
 	for slot: String in slotted.keys():
 		if Data.dish_of(slot) != combo.dish:
 			continue
@@ -326,7 +457,10 @@ func hint(item: String, slot: String) -> String:
 		return "???"
 	var dish := Data.dish_of(slot)
 	var effect := Data.effect_in(item, dish)
-	if effect.stats.is_empty() and effect.amplify == 0.0 and not effect.grants.is_empty():
+	# A flavor counts as long as its dish has a moment for it.
+	var has_moment := dish in ["dessert", "side"] or slotted.keys().any(func(other: String) -> bool:
+		return Data.dish_of(other) == dish and Data.effect_in(slotted[other], dish).form != "")
+	if not (has_moment and effect.flavor != "") and effect.stats.is_empty() and effect.amplify == 0.0 and not effect.grants.is_empty():
 		var already: Array = []
 		for other in Data.slots:
 			if other == slot:

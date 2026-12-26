@@ -115,8 +115,11 @@ func _build() -> void:
 	summary.size_flags_horizontal = SIZE_EXPAND_FILL
 	_news.modulate = Color(1.0, 0.85, 0.3)
 	for label: Label in [_news, _preview, _current]:
-		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_font_size_override("font_size", 14)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.max_lines_visible = 1 if label == _news else 2
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.mouse_filter = MOUSE_FILTER_PASS
 		summary.add_child(label)
 
 
@@ -197,7 +200,7 @@ func _refresh() -> void:
 		card.queue_free()
 	style_button(slot_tab, TAB_OFF if showing_combos else TAB_ON)
 	style_button(combo_tab, TAB_ON if showing_combos else TAB_OFF)
-	combo_tab.text = "Known combos (%d)" % _cooking.known_reactions.size()
+	combo_tab.text = "Known combos (%d)" % (_cooking.known_reactions.size() + _cooking.known_mixes.size())
 	if showing_combos:
 		_list_combos()
 	else:
@@ -205,29 +208,44 @@ func _refresh() -> void:
 	eat_button.disabled = _cooking.slotted.is_empty()
 	_preview.text = "This meal: " + _joined(_cooking.preview_lines(), "empty")
 	_current.text = "Eaten: " + _joined(_cooking.meal_lines(), "nothing yet")
-	var news: Array[String] = []
-	for id in _cooking.new_reactions:
-		news.append("New reaction: %s! (%s)" % [Data.reactions[id].name, Data.reactions[id].text])
-	_news.text = "   ".join(news) + ("   Find it under Known combos." if not news.is_empty() else "")
+	var news := _cooking.news()
+	_news.text = "   ".join(news) + ("   See Known combos." if not news.is_empty() else "")
+	_news.tooltip_text = "\n".join(news)
+	_preview.tooltip_text = "This meal:\n" + "\n".join(_cooking.preview_lines())
+	_current.tooltip_text = "Eaten:\n" + "\n".join(_cooking.meal_lines())
 
 
 func _list_combos() -> void:
 	_put_back.visible = false
-	_choice_title.text = "%d of %d reactions found" % [_cooking.known_reactions.size(), Data.reactions.size()]
-	_choice_note.text = "Click one to put it in its dish." if not _cooking.known_reactions.is_empty() else "Eat meals that mix different ingredients in one dish. Reactions you set off are kept here."
+	_choice_title.text = "%d of %d reactions, %d of %d mixes" % [_cooking.known_reactions.size(), Data.reactions.size(), _cooking.known_mixes.size(), Data.all_mixes().size()]
+	_choice_note.text = "Click one to put it in its dish." if not _cooking.known_reactions.is_empty() or not _cooking.known_mixes.is_empty() else "Eat meals that mix different ingredients in one dish. What you find is kept here."
 	var last := ""
+	for combo in _cooking.mix_combos():
+		var group: String = combo.mix.get_slice("/", 0) if "/" in combo.mix else "special"
+		if group != last:
+			last = group
+			choice_list.add_child(_combo_heading("Special mixes" if group == "special" else "%s: attacks %s" % [Data.ingredients[Data.twists.forms[group].ingredient].name, Data.twist_text(group, 1)] if group != "ghost" else "Egg in Dessert: dashes " + Data.twist_text(group, 1)))
+		_add_combo(combo)
 	for combo in _cooking.combos():
 		if combo.reaction != last:
 			last = combo.reaction
-			var heading := _label("%s: %s" % [Data.reactions[last].name, Data.reactions[last].text], 14)
-			heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			heading.modulate = Color(1.0, 0.85, 0.3)
-			choice_list.add_child(heading)
-		var card := ComboCard.new()
-		card.setup(_cooking, combo)
-		style_button(card, Color(0.2, 0.24, 0.32))
-		card.pressed.connect(_cooking.place_combo.bind(combo), CONNECT_DEFERRED)
-		choice_list.add_child(card)
+			choice_list.add_child(_combo_heading("%s: %s" % [Data.reactions[last].name, Data.reactions[last].text]))
+		_add_combo(combo)
+
+
+func _combo_heading(text: String) -> Label:
+	var heading := _label(text, 14)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.modulate = Color(1.0, 0.85, 0.3)
+	return heading
+
+
+func _add_combo(combo: Dictionary) -> void:
+	var card := ComboCard.new()
+	card.setup(_cooking, combo)
+	style_button(card, Color(0.2, 0.24, 0.32))
+	card.pressed.connect(_cooking.place_combo.bind(combo), CONNECT_DEFERRED)
+	choice_list.add_child(card)
 
 
 func _list_choices() -> void:

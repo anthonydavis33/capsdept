@@ -10,6 +10,7 @@ const FILLED := Color(0.24, 0.36, 0.27)
 const NOTHING := Color(0.11, 0.115, 0.135)
 const BORDER := Color(1.0, 0.85, 0.3)
 const OPEN := Color(0.2, 0.42, 0.62)
+const HINT_LINES := 3  # more would stretch the row. Hovering shows all of it.
 
 signal chosen
 
@@ -50,6 +51,8 @@ func setup(cooking: Cooking, which: String) -> void:
 		box.add_child(label)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.add_theme_constant_override("line_spacing", -3)
+	_hint.max_lines_visible = HINT_LINES
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_type.text = Data.type_of(slot).capitalize()
 	_type.modulate.a = 0.6
 	_cooking.changed.connect(refresh)
@@ -58,6 +61,7 @@ func setup(cooking: Cooking, which: String) -> void:
 
 func refresh() -> void:
 	var item: String = _cooking.slotted.get(slot, "")
+	tooltip_text = "" if item.is_empty() else "%s: %s" % [Data.item_name(item), _cooking.slot_hint(slot)]
 	_icon.texture = null if item.is_empty() else Data.icon(item)
 	_name.text = "" if item.is_empty() else Data.item_name(item)
 	if item.is_empty():

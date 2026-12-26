@@ -19,6 +19,7 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"meal": cooking.meal if with_meal else {},
 		"known": cooking.known.keys(),
 		"known_reactions": cooking.known_reactions.keys(),
+		"known_mixes": cooking.known_mixes.keys(),
 		"chef": run.chef,
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
@@ -45,5 +46,5 @@ static func restore(run: RunState, path: String) -> bool:
 		return false
 	var content: Dictionary = json.data
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
-	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []))
+	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []))
 	return true

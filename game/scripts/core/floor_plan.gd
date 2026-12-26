@@ -1,21 +1,29 @@
 extends RefCounted
-## The rooms of one floor and how they connect. No scene code in here.
-## Rooms sit on a grid. Two rooms next to each other always share a door.
+## The kitchen, the practice room and the dungeon that grows out of the kitchen, and how they
+## connect. No scene code in here. Rooms sit on a grid. Two next to each other always share a door.
 
 const Data := preload("res://scripts/core/data.gd")
+const Stew := preload("res://scripts/core/stew.gd")
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
-enum Kind { KITCHEN, PRACTICE, START, FIGHT, EXIT }
+enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE }
+
+const HOME := Vector2i.ZERO  # the kitchen
+const PRACTICE_CELL := Vector2i.RIGHT
+const BOSS_CELL := Vector2i.UP  # kept free
+const ENTRANCE := Vector2i.LEFT  # the first room of the dungeon
 
 
 class RoomInfo:
 	var kind: Kind
 	var layout: String  # a scene in scenes/rooms
-	var depth := 0  # rooms from the start
+	var depth := 0  # rooms from the kitchen
 	var elite := false  # tougher group, better drops
 	var doors: Array[Vector2i] = []
 	var cleared := true
 	var visited := false
+	var refilled := false  # enemies came back, and they drop less
+	var stew: Stew  # safe rooms only
 	var drops: Array[Dictionary] = []  # what was left on the floor: {"item", "position"}
 
 	func _init(what: Kind, scene: String) -> void:
@@ -26,74 +34,101 @@ class RoomInfo:
 var rooms: Dictionary[Vector2i, RoomInfo] = {}
 
 
-## The kitchen, with practice to the left and the dungeon through the top door.
+## The two rooms that never change.
 static func kitchen() -> RefCounted:
 	var plan := new()
-	plan.rooms[Vector2i.ZERO] = RoomInfo.new(Kind.PRACTICE, "practice")
-	plan.rooms[Vector2i.RIGHT] = RoomInfo.new(Kind.KITCHEN, "kitchen")
-	plan.rooms[Vector2i.ZERO].doors.assign([Vector2i.RIGHT])
-	plan.rooms[Vector2i.RIGHT].doors.assign([Vector2i.LEFT, Vector2i.UP])
+	plan.rooms[HOME] = RoomInfo.new(Kind.KITCHEN, "kitchen")
+	plan.rooms[PRACTICE_CELL] = RoomInfo.new(Kind.PRACTICE, "practice")
+	plan.rooms[HOME].doors.assign([PRACTICE_CELL])
+	plan.rooms[PRACTICE_CELL].doors.assign([-PRACTICE_CELL])
 	return plan
 
 
-## Grows a branching floor out from the start, trying again until it has enough rooms and exits.
-static func dungeon(rng: RandomNumberGenerator) -> RefCounted:
+## Those two with a new dungeon, trying again until it has enough rooms and safe rooms.
+static func with_dungeon(rng: RandomNumberGenerator) -> RefCounted:
 	while true:
-		var plan := new()
+		var plan := kitchen()
 		plan._grow(rng)
-		if plan.rooms.size() == int(Data.balance.floor.rooms) and plan._place_exits(rng):
+		if plan.dungeon_cells().size() == int(Data.balance.floor.rooms) and plan._place_safe_rooms(rng):
 			plan._pick_layouts(rng)
 			return plan
 	return null
 
 
+func dungeon_cells() -> Array[Vector2i]:
+	return rooms.keys().filter(func(cell: Vector2i) -> bool: return rooms[cell].kind in [Kind.FIGHT, Kind.SAFE])
+
+
+## Branches out from the entrance, always to the left of the kitchen.
 func _grow(rng: RandomNumberGenerator) -> void:
-	rooms[Vector2i.ZERO] = RoomInfo.new(Kind.START, "open")
-	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	_add_fight(HOME, ENTRANCE)
+	var queue: Array[Vector2i] = [ENTRANCE]
 	while not queue.is_empty():
 		var cell: Vector2i = queue.pop_front()
 		for side in SIDES:
 			var next := cell + side
 			# A new room may only touch the one it grew from, which keeps branches apart.
-			if rooms.size() >= int(Data.balance.floor.rooms) or rooms.has(next) or _neighbours(next) > 1 or rng.randf() < 0.5:
-				continue
-			var room := RoomInfo.new(Kind.FIGHT, "")
-			room.depth = rooms[cell].depth + 1
-			room.cleared = false
-			room.doors.append(-side)
-			rooms[cell].doors.append(side)
-			rooms[next] = room
-			queue.append(next)
+			var fits := next.x < HOME.x and not rooms.has(next) and _neighbours(next) == 1
+			if fits and dungeon_cells().size() < int(Data.balance.floor.rooms) and rng.randf() < 0.5:
+				_add_fight(cell, side)
+				queue.append(next)
+
+
+func _add_fight(from: Vector2i, side: Vector2i) -> void:
+	var room := RoomInfo.new(Kind.FIGHT, "")
+	room.depth = rooms[from].depth + 1
+	room.cleared = false
+	room.doors.append(-side)
+	rooms[from].doors.append(side)
+	rooms[from + side] = room
+
+
+## Opening a new room wakes up some you already cleared, but never the one you just left, so the
+## way back is dangerous. Returns which.
+func refill(rng: RandomNumberGenerator, opened: Vector2i, came_from: Vector2i) -> Array[Vector2i]:
+	var rules: Dictionary = Data.balance.floor
+	var choices: Array[Vector2i] = []
+	for cell in dungeon_cells():
+		if rooms[cell].kind == Kind.FIGHT and rooms[cell].visited and rooms[cell].cleared and cell not in [opened, came_from]:
+			choices.insert(rng.randi_range(0, choices.size()), cell)
+	var picked := choices.slice(0, int(rules.refills_deep if rooms[opened].depth >= rules.refills_deep_from else rules.refills))
+	for cell in picked:
+		rooms[cell].cleared = false
+		rooms[cell].refilled = true
+	return picked
 
 
 func _neighbours(cell: Vector2i) -> int:
-	return SIDES.filter(func(side: Vector2i) -> bool: return rooms.has(cell + side)).size()
+	return SIDES.filter(func(side: Vector2i) -> bool: return rooms.has(cell + side) or cell + side == BOSS_CELL).size()
 
 
-## Picks dead ends at random that are all at least exits_apart rooms from each other,
+## Picks dead ends at random that are all at least safe_rooms_apart rooms from each other,
 ## in a way that also leaves the elite rooms a place.
-func _place_exits(rng: RandomNumberGenerator) -> bool:
+func _place_safe_rooms(rng: RandomNumberGenerator) -> bool:
 	var rules: Dictionary = Data.balance.floor
 	var ends: Array[Vector2i] = []
 	for cell in rooms:
-		if rooms[cell].doors.size() == 1 and rooms[cell].depth >= int(rules.exit_min_depth):
+		if rooms[cell].doors.size() == 1 and rooms[cell].depth >= int(rules.safe_room_min_depth):
 			ends.insert(rng.randi_range(0, ends.size()), cell)
 	for first in ends:
 		var picked: Array[Vector2i] = [first]
 		for cell in ends:
-			if picked.size() < int(rules.exits) and picked.all(func(other: Vector2i) -> bool: return rooms_between(cell, other) >= int(rules.exits_apart)):
+			if picked.size() < int(rules.safe_rooms) and picked.all(func(other: Vector2i) -> bool: return rooms_between(cell, other) >= int(rules.safe_rooms_apart)):
 				picked.append(cell)
-		if picked.size() == int(rules.exits) and _place_elites(picked, rng):
+		if picked.size() == int(rules.safe_rooms) and _place_elites(picked, rng):
 			for cell in picked:
-				rooms[cell].kind = Kind.EXIT
+				rooms[cell].kind = Kind.SAFE
+				rooms[cell].layout = "safe"
+				rooms[cell].cleared = true
+				rooms[cell].stew = Stew.new()
 			return true
 	return false
 
 
-## The nearest way out gets an elite room right in front of it. The others are a longer walk,
+## The nearest safe room gets an elite room right in front of it. The others are a longer walk,
 ## but can be reached without meeting any elites. Further elite rooms are optional detours.
-func _place_elites(exits: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
-	var by_depth := exits.duplicate()
+func _place_elites(ends: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
+	var by_depth := ends.duplicate()
 	by_depth.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return rooms[a].depth < rooms[b].depth)
 	if by_depth.size() > 1 and rooms[by_depth[0]].depth == rooms[by_depth[1]].depth:
 		return false
@@ -117,7 +152,7 @@ func _place_elites(exits: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
 	return true
 
 
-## The rooms from the start to this one, both included.
+## The rooms from the kitchen to this one, both included.
 func way_to(cell: Vector2i) -> Array[Vector2i]:
 	var way: Array[Vector2i] = [cell]
 	while rooms[way[0]].depth > 0:

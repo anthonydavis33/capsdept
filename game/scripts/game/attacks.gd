@@ -1,0 +1,369 @@
+extends Node
+## Does what a weapon does, from any spot: the player's, or a ghost's. One function per weapon
+## "kind" in weapons.json. Also does the forms from the meal, so they work with every weapon and with
+## each other. Every form has a moment, which it hands to flavors.gd. Weapon hits go through strike().
+
+const Data := preload("res://scripts/core/data.gd")
+const Hit := preload("res://scripts/core/hit.gd")
+const RunState := preload("res://scripts/core/run_state.gd")
+const Feel := preload("res://scripts/game/feel.gd")
+const Fighter := preload("res://scripts/game/fighter.gd")
+const Shot := preload("res://scripts/game/shot.gd")
+const Lid := preload("res://scripts/game/lid.gd")
+const Bomb := preload("res://scripts/game/bomb.gd")
+const Claws := preload("res://scripts/game/claws.gd")
+const Leftover := preload("res://scripts/game/leftover.gd")
+const Flavors := preload("res://scripts/game/flavors.gd")
+const SwingMarker := preload("res://scripts/game/swing_marker.gd")
+const SHOT_SCENE := preload("res://scenes/shot.tscn")
+const LID_SCENE := preload("res://scenes/lid.tscn")
+const BOMB_SCENE := preload("res://scenes/bomb.tscn")
+const PRIMARY := "main_dish"
+const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
+const GHOST_SWING_COLOR := Color(0.6, 0.6, 1.0, 0.35)
+const SWING_SHOWN := 0.12
+const FLOOR_HALF := Vector2(13.4, 7.4)  # tiles from the middle of the room that a bomb can reach
+const CHEST := Vector2(0, -12)  # where shots seem to come from. Positions are at the feet.
+const RICOCHET_COLOR := Color(1.0, 0.95, 0.5)
+const HOMING := 0.5  # how far a shot off a wall may turn to an enemy: 1 is not at all, -1 is right round
+## A side hit is the moment of spread. An after hit comes from a form, so it leaves nothing behind,
+## or eggs would lay eggs forever.
+enum From { MAIN, SIDE, AFTER }
+
+var player: Fighter
+var run: RunState
+var flavors := Flavors.new()
+
+
+## Call before adding it to the player.
+func setup(who: Fighter, state: RunState) -> void:
+	player = who
+	run = state
+	flavors.setup(self, who, state)
+	add_child(flavors)
+
+
+## An attack by the player or a ghost, which only has part of the power. Returns the thrown lid, if any.
+func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 1.0) -> Node2D:
+	var weapon := run.weapon(dish)
+	var extra := int(run.twist(dish, "spread"))
+	var from := who.global_position
+	var lid: Node2D = null
+	Feel.sound(weapon.sound, 1.0 if who == player else 1.35)
+	match weapon.kind:
+		"shot":
+			for i in extra + 1:
+				_shoot(dish, weapon, from, aim.rotated(_side_angle(i, "shot_degrees")), power * _side_power(i), _from(i))
+		"swing":
+			_swing(dish, weapon, who, aim, extra, power)
+		"charge":
+			if who != player:  # the player's own charge is a movement
+				_ghost_charge(dish, weapon, who, aim, power)
+		"boomerang":
+			for i in extra + 1:
+				var thrown := _throw_lid(dish, weapon, who, aim.rotated(_side_angle(i, "shot_degrees")), power * _side_power(i), _from(i))
+				lid = thrown if i == 0 else lid
+		"bomb":
+			for i in extra + 1:
+				var beside := Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / extra) * Data.pixels(weapon.radius)
+				_throw_bomb(dish, weapon, from, goal, beside, power * _side_power(i), _from(i))
+	if run.twist(dish, "claws") > 0.0:
+		_claws(dish, weapon, from, aim, goal, power)
+	return lid
+
+
+## The first one goes straight ahead, then one to each side in turn.
+func _side_angle(i: int, key: String) -> float:
+	return deg_to_rad(Data.twists.forms.spread[key]) * ceili(i / 2.0) * (1.0 if i % 2 == 1 else -1.0)
+
+
+func _side_power(i: int) -> float:
+	return 1.0 if i == 0 else Data.twists.forms.spread.damage
+
+
+func _from(i: int) -> From:
+	return From.MAIN if i == 0 else From.SIDE
+
+
+func make_hit(dish: String, direction: Vector2, power: float = 1.0) -> Hit:
+	var weapon := run.weapon(dish)
+	var hit := Hit.new(run.weapon_damage(dish) * power, run.attack_effects(dish), run.cooking.lasting(dish))
+	hit.weight = weapon.weight * power
+	hit.push = direction * Data.pixels(weapon.push)
+	if randf() * 100.0 < run.stat("crit_chance"):
+		hit.damage *= Data.balance.player.crit_multiplier
+		hit.crit = true
+	return hit
+
+
+## Lands a hit and does what the dish's forms do with it. jumps is how many ricochets it has left,
+## and been is who it hit before.
+func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = From.MAIN, been: Array[int] = []) -> void:
+	var spot := victim.global_position
+	mark(dish, victim)
+	player.deal(hit, victim)
+	if from == From.SIDE:
+		flavors.moment(dish, "spread", spot, hit.push.normalized(), [victim], hit.damage)
+	if jumps > 0:
+		_jump(dish, hit, victim, spot, jumps, been + ([victim.get_instance_id()] as Array[int]))
+	if from != From.AFTER:
+		_leave_behind(dish, spot, hit.damage)
+
+
+func ricochets(dish: String) -> int:
+	return int(run.twist(dish, "ricochet"))
+
+
+func _shoot(dish: String, weapon: Dictionary, from: Vector2, direction: Vector2, power: float, how: From) -> void:
+	var shot := _shot(dish, from, direction, make_hit(dish, direction, power), weapon.speed, weapon.range, ricochets(dish), how)
+	if weapon.has("art"):
+		shot.texture = Data.weapon_art(weapon.art)
+	add(shot)
+
+
+## A shot that ricochets off walls, towards an enemy if one is about that way.
+func _shot(dish: String, from: Vector2, direction: Vector2, hit: Hit, speed: float, reach: float, jumps: int, how: From, been: Array[int] = []) -> Shot:
+	var shot: Shot = SHOT_SCENE.instantiate()
+	shot.setup(player, direction, hit, speed, reach, Fighter.ENEMY_LAYER)
+	shot.bounces = jumps
+	shot.on_hit = func(victim: Node2D) -> void: strike(dish, hit, victim, shot.bounces, how, been)
+	shot.turn = func(spot: Vector2, way: Vector2) -> Vector2:
+		var next := nearest(spot, [], Data.pixels(Data.twists.forms.ricochet.reach), way)
+		if next != null:
+			way = spot.direction_to(next.global_position)
+		flavors.moment(dish, "ricochet", spot, way, [], hit.damage)
+		return way
+	shot.position = from
+	return shot
+
+
+## Goes to someone new if it can, or else back and forth.
+func _jump(dish: String, hit: Hit, victim: Node2D, from: Vector2, jumps: int, been: Array[int]) -> void:
+	var rules: Dictionary = Data.twists.forms.ricochet
+	var reach := Data.pixels(rules.reach)
+	var next := nearest(from, been, reach)
+	if next == null:
+		next = nearest(from, [victim.get_instance_id()], reach)
+	var direction := hit.push.normalized() if next == null else from.direction_to(next.global_position)
+	if next != null:
+		var weaker: Hit = hit.times(rules.damage)
+		weaker.push = direction * hit.push.length() * 0.5
+		weaker.weight = minf(hit.weight, 0.3)
+		var shot := _shot(dish, from, direction, weaker, rules.speed, rules.reach, jumps - 1, From.AFTER, been)
+		shot.ignore = [victim.get_rid()]
+		shot.tint = RICOCHET_COLOR
+		add(shot)
+		Feel.sound("block", 1.6)
+	flavors.moment(dish, "ricochet", from, direction, [victim], hit.damage)
+
+
+## The nearest enemy in sight of a spot. With a direction, only those roughly that way.
+func nearest(spot: Vector2, except: Array[int], reach: float, way: Vector2 = Vector2.ZERO) -> Node2D:
+	var found := by_distance(spot, except, reach)
+	for enemy in found:
+		if way == Vector2.ZERO or way.dot(spot.direction_to(enemy.global_position)) >= HOMING:
+			return enemy
+	return null
+
+
+## Everyone alive in sight of a spot, nearest first.
+func by_distance(spot: Vector2, except: Array[int], reach: float) -> Array[Node2D]:
+	var found: Array[Node2D] = []
+	for enemy in player._fighters_seen_from(spot, spot, reach, Fighter.ENEMY_LAYER):
+		if enemy.get_instance_id() not in except and not enemy.vitals.is_dead() and not enemy.is_queued_for_deletion():
+			found.append(enemy)
+	found.sort_custom(func(a: Node2D, b: Node2D) -> bool: return spot.distance_squared_to(a.global_position) < spot.distance_squared_to(b.global_position))
+	return found
+
+
+func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: int, power: float) -> void:
+	var hit_already: Array[Node2D] = []
+	for i in extra + 1:
+		var angle := _side_angle(i, "swing_degrees")
+		if absf(angle) > PI:
+			break  # all the way round
+		var direction := aim.rotated(angle)
+		var centre := who.global_position + direction * Data.pixels(weapon.forward)
+		_show_swing(centre, Data.pixels(weapon.radius), SWING_COLOR if who == player else GHOST_SWING_COLOR)
+		for enemy in player._fighters_seen_from(who.global_position, centre, Data.pixels(weapon.radius), Fighter.ENEMY_LAYER):
+			if enemy not in hit_already:
+				hit_already.append(enemy)
+				var hit := make_hit(dish, direction, power * _side_power(i))
+				hit.from = who.global_position
+				strike(dish, hit, enemy, ricochets(dish), _from(i))
+
+
+func _show_swing(centre: Vector2, radius: float, color: Color) -> void:
+	var marker := SwingMarker.new()
+	marker.radius = radius
+	marker.color = color
+	marker.z_index = -1
+	marker.position = centre
+	marker.add_to_group("shots")  # cleared along with them
+	add(marker)
+	marker.create_tween().tween_callback(marker.queue_free).set_delay(SWING_SHOWN)
+
+
+## One hit of a charge. With spread, every one counts as a side hit, since there is no other.
+func charge_into(dish: String, enemy: Node2D, from: Vector2, aim: Vector2, power: float = 1.0) -> void:
+	var hit := make_hit(dish, aim, power)
+	hit.from = from
+	strike(dish, hit, enemy, ricochets(dish), From.SIDE if run.twist(dish, "spread") > 0.0 else From.MAIN)
+
+
+func charge_radius(dish: String) -> float:
+	return Data.pixels(run.weapon(dish).radius) * (1.0 + Data.twists.forms.spread.wider_charge * run.twist(dish, "spread"))
+
+
+## Hits everyone on the way at once, and the ghost ends up at the other end.
+func _ghost_charge(dish: String, weapon: Dictionary, ghost: Node2D, aim: Vector2, power: float) -> void:
+	var from := ghost.global_position
+	var end := from + aim * Data.pixels(weapon.distance)
+	var wall := player.get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(from, end, Fighter.WORLD_LAYER))
+	if not wall.is_empty():
+		end = from + aim * maxf(from.distance_to(wall.position) - 14.0, 0.0)
+	var hit_already: Array[Node2D] = []
+	var radius := charge_radius(dish)
+	for i in ceili(from.distance_to(end) / radius) + 1:
+		for enemy in player._fighters_seen_from(from, from.move_toward(end, i * radius), radius, Fighter.ENEMY_LAYER):
+			if enemy not in hit_already:
+				hit_already.append(enemy)
+				charge_into(dish, enemy, from, aim, power)
+	ghost.create_tween().tween_property(ghost, "global_position", end, weapon.seconds)
+
+
+func _throw_lid(dish: String, weapon: Dictionary, who: Node2D, direction: Vector2, power: float, how: From) -> Lid:
+	var lid: Lid = LID_SCENE.instantiate()
+	lid.setup(who, direction, weapon.speed, weapon.range, func(victim: Node2D, spot: Vector2) -> void:
+		# Away from the thrower both ways, so it never drags anyone closer.
+		var away := who if is_instance_valid(who) else player
+		var hit := make_hit(dish, away.global_position.direction_to(victim.global_position), power)
+		hit.from = spot
+		strike(dish, hit, victim, ricochets(dish), how))
+	lid.position = who.global_position
+	add(lid)
+	return lid
+
+
+func _throw_bomb(dish: String, weapon: Dictionary, from: Vector2, goal: Vector2, beside: Vector2, power: float, how: From) -> void:
+	var edge := FLOOR_HALF * Data.TILE_PIXELS
+	var middle: Vector2 = player.room_centre
+	var spot := from + (goal - from).limit_length(Data.pixels(weapon.range)) + beside
+	var hit_from_above := func(direction: Vector2) -> Hit: return make_hit(dish, direction, power)
+	explode(dish, spot.clamp(middle - edge, middle + edge), from + CHEST, weapon.seconds, Data.pixels(weapon.radius), hit_from_above, ricochets(dish), how)
+
+
+## Lands somewhere after a while, and hits everyone around it. make takes a direction and returns the
+## hit. after gets the spot and everyone it hit.
+func explode(dish: String, spot: Vector2, thrown_from: Vector2, seconds: float, radius: float, make: Callable, jumps: int, how: From, after: Callable = Callable()) -> Bomb:
+	var bomb: Bomb = BOMB_SCENE.instantiate()
+	bomb.position = spot
+	bomb.setup(thrown_from, seconds, radius, func(centre: Vector2) -> void:
+		Feel.sound("explode")
+		var victims := player._fighters_seen_from(centre, centre, radius, Fighter.ENEMY_LAYER)
+		for enemy in victims:
+			strike(dish, make.call(centre.direction_to(enemy.global_position)), enemy, jumps, how)
+		if after.is_valid():
+			after.call(centre, victims))
+	add(bomb)
+	return bomb
+
+
+## The explosion of a form, which is one of its moments. extra runs after the flavors.
+func form_blast(dish: String, form: String, spot: Vector2, seconds: float, radius: float, damage: float, push: float, extra: Callable = Callable()) -> void:
+	var make := func(direction: Vector2) -> Hit:
+		var hit := Hit.new(damage)
+		hit.push = direction * Data.pixels(push)
+		hit.weight = 0.4
+		return hit
+	var after := func(centre: Vector2, victims: Array) -> void:
+		flavors.moment(dish, form, centre, Vector2.ZERO, victims, damage)
+		if extra.is_valid():
+			extra.call(centre)
+	explode(dish, spot, spot, seconds, Data.pixels(radius), make, 0, From.AFTER, after).get_node("Sprite").visible = false
+
+
+## Whatever finishes an enemy off, it explodes once it has been hit by an attack with that form.
+## The explosion marks others in turn, so a crowd can go off one after the other.
+func mark(dish: String, victim: Node2D) -> void:
+	if run.twist(dish, "burst") > 0.0 and not victim.has_meta("bursts"):
+		victim.set_meta("bursts", true)
+		victim.died.connect(_burst.bind(dish, victim))
+
+
+func _burst(dish: String, victim: Node2D) -> void:
+	var size := run.twist(dish, "burst")
+	if size <= 0.0:
+		return
+	if victim.has_meta("in_chowder"):
+		size += Data.twists.specials.chowder.bigger
+	var rules: Dictionary = Data.twists.forms.burst
+	var damage: float = run.stat("attack_damage") * rules.damage
+	form_blast(dish, "burst", victim.global_position, rules.delay, rules.radius + rules.radius_per_size * size, damage, rules.push,
+			_throw_kernels.bind(dish, damage) if run.cooking.has_mix(dish, "popcorn") else Callable())
+
+
+func _throw_kernels(centre: Vector2, dish: String, damage: float) -> void:
+	var rules: Dictionary = Data.twists.specials.popcorn
+	var turn := randf() * TAU
+	for i in int(rules.kernels):
+		var spot := centre + Vector2.from_angle(turn + TAU * i / rules.kernels) * Data.pixels(rules.distance)
+		var make := func(direction: Vector2) -> Hit:
+			var hit := Hit.new(damage * rules.damage)
+			hit.push = direction * Data.pixels(60)
+			return hit
+		var kernel := explode(dish, spot, centre, rules.seconds, Data.pixels(rules.radius), make, 0, From.AFTER)
+		kernel.get_node("Sprite").texture = Data.icon("corn")
+		kernel.get_node("Sprite").scale = Vector2.ONE * 0.6
+
+
+## Eggs and puffballs, where a weapon hits.
+func _leave_behind(dish: String, spot: Vector2, damage: float) -> void:
+	for form: String in ["eggs", "puffballs"]:
+		var most := int(run.twist(dish, form))
+		var group := form + "/" + dish
+		if most == 0 or get_tree().get_nodes_in_group(group).size() >= most:
+			continue
+		var rules: Dictionary = Data.twists.forms[form]
+		var thing := Leftover.new()
+		var go := func(centre: Vector2) -> void:
+			form_blast(dish, form, centre, 0.01, rules.radius, damage * rules.damage, rules.push)
+		var away := Vector2.from_angle(randf() * TAU) * 14.0
+		thing.setup(spot + away, Data.icon(rules.ingredient), rules.seconds, go, Data.pixels(rules.get("step_radius", 0.0)), rules.get("arms_after", 0.0))
+		thing.add_to_group(group)
+		add(thing)
+
+
+## They meet where you aim, or as far that way as the weapon reaches.
+func _claws(dish: String, weapon: Dictionary, from: Vector2, aim: Vector2, goal: Vector2, power: float) -> void:
+	var rules: Dictionary = Data.twists.forms.claws
+	var shortest := Data.pixels(rules.shortest)
+	var reach := Data.pixels(weapon.get("range", weapon.get("distance", weapon.get("forward", 0.0) + weapon.get("radius", 0.0))))
+	var spot := from + aim * clampf(from.distance_to(goal), shortest, maxf(reach, shortest))
+	var wall := player.get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(from, spot, Fighter.WORLD_LAYER))
+	if not wall.is_empty():
+		spot = wall.position - aim * 6.0
+	var radius: float = Data.pixels(rules.radius + rules.radius_per_size * run.twist(dish, "claws"))
+	var passed: Array[int] = []
+	var on_pass := func(where: Vector2) -> void:
+		for enemy in player._fighters_seen_from(where, where, Data.pixels(rules.pass_radius), Fighter.ENEMY_LAYER):
+			if enemy.get_instance_id() not in passed:
+				passed.append(enemy.get_instance_id())
+				var hit := make_hit(dish, where.direction_to(spot), power * rules.pass_damage)
+				hit.weight = 0.1
+				strike(dish, hit, enemy, 0, From.AFTER)
+	var on_snap := func(where: Vector2) -> void:
+		Feel.sound("block", 0.8)
+		var victims := player._fighters_seen_from(where, where, radius, Fighter.ENEMY_LAYER)
+		for enemy in victims:
+			var hit := make_hit(dish, enemy.global_position.direction_to(where), power * rules.damage)
+			hit.push = (where - enemy.global_position) * 0.5
+			strike(dish, hit, enemy, 0, From.AFTER)
+		flavors.moment(dish, "claws", where, aim, victims, run.weapon_damage(dish) * power * rules.damage)
+	var claws := Claws.new()
+	claws.setup(from, spot, rules.bow, rules.seconds, radius, on_pass, on_snap)
+	add(claws)
+
+
+func add(node: Node2D) -> void:
+	player.get_parent().add_child(node)

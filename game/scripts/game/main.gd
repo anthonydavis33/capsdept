@@ -12,13 +12,16 @@ const Station := preload("res://scripts/game/station.gd")
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const CookingStation := preload("res://scripts/game/cooking_station.gd")
+const Stockpot := preload("res://scripts/game/stockpot.gd")
+const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
+const Stew := preload("res://scripts/core/stew.gd")
 const Minimap := preload("res://scripts/game/minimap.gd")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const CAMERA_OFFSET := Vector2(-124, 40)  # leaves space for the text on the left
 const SLIDE_SECONDS := 0.25
 const BAG_LINES := 7  # kinds of ingredient listed, so the text stays clear of the map
 const MESSAGE_SECONDS := 4.0
-const KEYS := "WASD move   Mouse aim   Left mouse primary   Right mouse secondary   Space dash   Q potion\n"
+const KEYS := "WASD move   Mouse aim   Left mouse primary   Right mouse secondary   Space dash   Q potion   Tab map\n"
 
 @export var save_path := "user://save.json"
 
@@ -30,6 +33,7 @@ var player: Player
 var _rng := RandomNumberGenerator.new()
 var _message_left := 0.0
 var _between_rooms := false
+var _extras_before := 0  # when the stockpot was opened
 
 @onready var world: Node2D = $World
 @onready var camera: Camera2D = $World/Camera
@@ -39,6 +43,8 @@ var _between_rooms := false
 @onready var message: Label = $Hud/Message
 @onready var prompt: Label = $Hud/Prompt
 @onready var minimap: Minimap = $Hud/Minimap
+@onready var big_map: Minimap = $Hud/BigMap
+@onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var feel: Feel = $Feel
 
 
@@ -47,21 +53,25 @@ func _ready() -> void:
 	SaveFile.restore(run, save_path)
 	station.setup(run.cooking)
 	station.closed.connect(_show_station.bind(false))
+	stockpot_menu.setup(run)
+	stockpot_menu.closed.connect(_show_stockpot.bind(null))
+	stockpot_menu.ate.connect(_on_stew_eaten)
 	run.cooking.eaten.connect(_save_in_kitchen)
 	run.loadout_changed.connect(_save_in_kitchen)
-	go_to_kitchen("Cook a meal at the hearth, then take the top door into the dungeon.")
+	go_to_kitchen("Cook a meal at the hearth, then take the left door into the dungeon.")
 
 
-func go_to_kitchen(text: String) -> void:
-	_start_plan(FloorPlan.kitchen(), Vector2i.RIGHT)
+## With a new dungeon behind the left door.
+func go_to_kitchen(text: String, at_door: bool = false) -> void:
+	_start_plan(FloorPlan.with_dungeon(_rng), FloorPlan.HOME)
+	if at_door:
+		player.position = room.position + Vector2(FloorPlan.ENTRANCE * (Room.HALF - Vector2i.ONE)) * Data.TILE_PIXELS
 	say(text)
 
 
-func start_run() -> void:
+func _start_run() -> void:
 	SaveFile.store(run, save_path, false)
 	run.start()
-	_start_plan(FloorPlan.dungeon(_rng), Vector2i.ZERO)
-	say("Clear rooms, then find a way out.")
 
 
 ## A fresh start: new player, full health and potions.
@@ -93,31 +103,55 @@ func _add_room(cell: Vector2i) -> Room:
 	for node in new_room.get_children():
 		if node is CookingStation:
 			node.opened.connect(_show_station.bind(true))
+		elif node is Stockpot:
+			node.opened.connect(_show_stockpot)
 	return new_room
 
 
 func _arrive(cell: Vector2i) -> void:
+	var came_from := here
 	here = cell
+	if run.in_dungeon and room.info.kind == FloorPlan.Kind.KITCHEN:
+		_extract("You made it home", true)
+		return
+	var is_new := not room.info.visited
 	room.enter(player)
-	if room.info.elite and not room.info.cleared:
-		say("Elite room: tougher enemies, better ingredients.")
+	if run.in_dungeon and is_new:
+		_open_new_room(came_from)
 	if room.info.kind == FloorPlan.Kind.KITCHEN:
 		player.vitals.heal(player.vitals.max_health)
 		run.hold(run.home_secondary)  # puts back what was only tried in practice
-	minimap.show_floor(plan if run.in_dungeon else null, here)
+	_show_map()
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
 		keys.text += "E use what you're next to   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off   F6 next enemy"
 	elif not run.in_dungeon:
 		keys.text += "E cook, switch chef or take a weapon   F1 debug text"
 	else:
-		keys.text += "E swap weapon, or leave through a way out   F1 debug text"
+		keys.text += "E swap weapon, or use what you're next to   F1 debug text"
+
+
+func _show_map() -> void:
+	minimap.show_floor(plan, here)
+	big_map.show_floor(plan, here)
+
+
+## Some cleared rooms fill up again. The map shows which.
+func _open_new_room(came_from: Vector2i) -> void:
+	var filled := plan.refill(_rng, here, came_from)
+	if room.info.kind == FloorPlan.Kind.SAFE:
+		say("A safe room. Leave with everything, or use the stockpot and go deeper.")
+	elif room.info.elite:
+		say("Elite room: tougher enemies, better ingredients.")
+	elif not filled.is_empty():
+		say("Something is moving again in %s." % ("a room behind you" if filled.size() == 1 else "rooms behind you"))
+	elif here == FloorPlan.ENTRANCE:
+		say("Find a safe room, or fight your way back home.")
 
 
 func _on_door_used(side: Vector2i) -> void:
-	if room.info.kind == FloorPlan.Kind.KITCHEN and side == Vector2i.UP:
-		start_run()
-		return
+	if room.info.kind == FloorPlan.Kind.KITCHEN and side == FloorPlan.ENTRANCE:
+		_start_run()
 	_between_rooms = true
 	_clear_shots()
 	room.leave()
@@ -144,18 +178,20 @@ func _clear_shots() -> void:
 func _on_room_cleared() -> void:
 	Feel.room_cleared()
 	player.vitals.heal(run.stat("room_heal"))
-	if room.info.kind == FloorPlan.Kind.EXIT:
-		say("A way out! Leave now, or keep going for better ingredients.")
+	for info_of_room: FloorPlan.RoomInfo in plan.rooms.values():
+		if info_of_room.stew != null:
+			info_of_room.stew.simmer()
+	_show_map()
 
 
-func _extract() -> void:
+func _extract(how: String, at_door: bool = false) -> void:
 	var is_new := run.secondary not in run.unlocked
 	var kept := run.extract()
 	SaveFile.store(run, save_path, true)
-	var text := "You got out with %d ingredient%s." % [kept, "" if kept == 1 else "s"]
+	var text := "%s with %d ingredient%s." % [how, kept, "" if kept == 1 else "s"]
 	if is_new:
 		text += " The %s is yours now." % run.weapon("appetizer").name
-	go_to_kitchen(text)
+	go_to_kitchen(text, at_door)
 
 
 func _on_player_died() -> void:
@@ -187,10 +223,16 @@ func say(text: String) -> void:
 ## Uses _input, not _unhandled_input, so no control can swallow a key.
 func _input(event: InputEvent) -> void:
 	var practice := room.info.kind == FloorPlan.Kind.PRACTICE
-	if station.visible:
+	if stockpot_menu.visible:
+		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+			return
+		_show_stockpot(null)
+	elif station.visible:
 		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 			return
 		_show_station(false)
+	elif event.is_action_pressed("map") or (big_map.visible and event.is_action_pressed("ui_cancel")):
+		big_map.visible = not big_map.visible
 	elif event.is_action_pressed("toggle_debug"):
 		DebugLabel.shown = not DebugLabel.shown
 	elif event.is_action_pressed("interact") and not _between_rooms and not player.vitals.is_dead():
@@ -213,7 +255,7 @@ func _input(event: InputEvent) -> void:
 
 func _interact() -> void:
 	if room.is_at_way_out():
-		_extract()
+		_extract("You got out")
 		return
 	var usable := room.usable_nearby()
 	if usable != null:
@@ -266,7 +308,7 @@ func _info_lines() -> Array[String]:
 	lines.append("Dash ready" if player.dodge_wait <= 0.0 else "Dash in %.1f s" % player.dodge_wait)
 	lines.append("Potions %d" % run.potions + ("  (active %.0f s)" % ceilf(run.potion_left) if run.potion_left > 0.0 else ""))
 	lines.append("No meal" if run.cooking.meal.is_empty() else "")
-	lines.append_array(run.cooking.meal_lines())
+	lines.append_array(run.cooking.meal_names())
 	if run.in_dungeon:
 		lines.append("")
 		lines.append("Bag: %d" % run.bag_size())
@@ -301,3 +343,30 @@ func _show_station(open: bool) -> void:
 	station.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open
+
+
+## Null closes it.
+func _show_stockpot(stew: Stew) -> void:
+	if stew != null:
+		_extras_before = run.cooking.extras.size()
+		stockpot_menu.open(stew)
+	else:
+		_show_map()
+	stockpot_menu.visible = stew != null
+	$Hud.visible = stew == null
+	get_tree().paused = stew != null
+
+
+func _on_stew_eaten(healing: float) -> void:
+	var added := run.cooking.extras.size() > _extras_before
+	player.vitals.heal(healing)
+	_show_stockpot(null)
+	var news: Array[String] = []
+	if added:
+		news = run.cooking.news()
+	var text := "That hits the spot. +%d health." % roundi(healing)
+	if added:
+		text += " Added to your Main Dish: %s." % ", ".join(run.cooking.extras.slice(_extras_before).map(Data.item_name))
+	if not news.is_empty():
+		text += "\n" + "   ".join(news)
+	say(text)

@@ -43,10 +43,12 @@ func setup(cooking: Cooking, what: String, slot: String) -> void:
 	hint.text = "???  Eat it here to find out" if does == "???" else does
 	for reaction in cooking.new_reactions_with(item, slot):
 		hint.text += ", makes %s!" % Data.reactions[reaction].name
+	for mix in cooking.mix_hints(item, slot):
+		hint.text += ", " + mix
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 13)
 	texts.add_child(hint)
-	custom_minimum_size = Vector2(0, 68 if hint.text.length() > LONG_HINT else 50)
+	custom_minimum_size = Vector2(0, 50 + 18 * mini(hint.text.length() / LONG_HINT, 5))
 
 
 func _get_drag_data(_at: Vector2) -> Variant:
