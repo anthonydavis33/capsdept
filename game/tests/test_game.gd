@@ -153,6 +153,10 @@ func new_enemy(at: Vector3) -> Enemy:
 	return main.room.enemy
 
 
+func lost(enemy: Enemy) -> float:
+	return enemy.vitals.max_health - enemy.vitals.health
+
+
 ## Distance covered in one second while holding D.
 func measure_speed() -> float:
 	await clear_enemy()
@@ -183,8 +187,8 @@ func _test_move_and_aim() -> void:
 	await button(false)
 	check(main.room.player.position.x > 4.0, "moved right while shooting left")
 	check(main.room.player.aim_direction.x < -0.95, "aimed left")
-	check(enemy.vitals.health < 50.0, "shots hit while running away")
-	check(fmod(50.0 - enemy.vitals.health, 10.0) == 0.0, "each hit does the player's 10 damage")
+	check(lost(enemy) > 0.0, "shots hit while running away")
+	check(fmod(lost(enemy), 10.0) == 0.0, "each hit does the player's 10 damage")
 	await clear_enemy()
 
 
@@ -241,7 +245,7 @@ func _test_fire_kill() -> void:
 	check(enemy.vitals.active_effects() == (["fire"] as Array[String]), "hit sets it on fire")
 	var health := enemy.vitals.health
 	await frames(35)
-	check(enemy.vitals.health < health and enemy.vitals.health >= 28.0, "it burns without more hits")
+	check(enemy.vitals.health < health and lost(enemy) <= 22.0, "it burns without more hits")
 	if shots != "":
 		enemy.take_hit(Hit.new(1.0, ["fire"]))
 		await frames(12)
@@ -363,13 +367,13 @@ func _test_secondary() -> void:
 	await button(true, MOUSE_BUTTON_RIGHT)
 	await button(false, MOUSE_BUTTON_RIGHT)
 	await shot("swing")
-	check(enemy.vitals.health == 32.0, "swing does 15 + 3 (%s left)" % enemy.vitals.health)
+	check(lost(enemy) == 18.0, "swing does 15 + 3 (%s)" % lost(enemy))
 	await frames(8)
 	check(enemy.position.z < -3.5, "and pushes the enemy away")
 	enemy.position = Vector3(0, 0, 3)
 	await button(true, MOUSE_BUTTON_RIGHT)
 	await button(false, MOUSE_BUTTON_RIGHT)
-	check(enemy.vitals.health == 32.0, "a swing can miss")
+	check(lost(enemy) == 18.0, "a swing can miss")
 
 
 func _test_potion() -> void:
