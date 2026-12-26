@@ -17,6 +17,8 @@ const HALF := Vector2i(7, 4)  # from the middle to the walls, in tiles
 const SIZE := Vector2(240, 144)  # with walls, in pixels
 const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres
 const OPEN_DOOR := Vector2i(6, 0)
+const CLOSED_ELITE_DOOR := Vector2i(9, 0)
+const OPEN_ELITE_DOOR := Vector2i(10, 0)
 const WAY_OUT := Vector2i(7, 0)
 const SPAWN_DISTANCE := 4.0  # tiles
 
@@ -25,6 +27,7 @@ signal door_used(side: Vector2i)
 
 var run: RunState
 var info: FloorPlan.RoomInfo
+var elite_doors: Array[Vector2i] = []  # sides that lead to an elite room
 var player: Player
 var enemies: Array[Enemy] = []
 var enemies_on := true  # practice only
@@ -41,9 +44,12 @@ static func scene_for(layout: String) -> PackedScene:
 
 
 ## Call before adding the room to the tree.
-func setup(state: RunState, room_info: FloorPlan.RoomInfo) -> void:
+func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 	run = state
-	info = room_info
+	info = plan.rooms[cell]
+	for side in info.doors:
+		if plan.rooms.has(cell + side) and plan.rooms[cell + side].elite:
+			elite_doors.append(side)
 
 
 func _ready() -> void:
@@ -107,9 +113,12 @@ func is_at_way_out() -> bool:
 func _spawn_group() -> void:
 	var rules: Dictionary = Data.balance.floor
 	var amount := int(rules.enemies_base) + ceili(info.depth * rules.enemies_per_depth) + _rng.randi_range(0, 1)
+	amount = mini(amount, int(rules.enemies_max))
+	if info.elite:
+		amount += int(rules.elite_extra_enemies)
 	var spots := _spawn_spots()
 	spots.shuffle()
-	for i in mini(mini(amount, int(rules.enemies_max)), spots.size()):
+	for i in mini(amount, spots.size()):
 		var kind := "onion" if _rng.randf() < rules.onion_share else "tomato"
 		var enemy := spawn_enemy(kind, spots[i], 1.0 + rules.health_per_room * info.depth)
 		enemy.asleep = rules.wake_seconds
@@ -117,7 +126,7 @@ func _spawn_group() -> void:
 
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENE.instantiate()
-	enemy.setup(kind, health_factor)
+	enemy.setup(kind, health_factor, info.elite)
 	enemy.position = spot
 	enemy.target = player
 	enemy.find_way = next_step
@@ -144,9 +153,8 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		_respawn = Data.balance.practice_respawn_seconds
 		return
 	var cell := cell_at(enemy.global_position)
-	for item in Loot.roll(_rng, info.depth):
-		_add_pickup(item, to_local(centre_of(cell)))
-		cell = _free_neighbour(cell)
+	for item in Loot.roll(_rng, info.depth, info.elite):
+		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
 	if enemies.is_empty() and not info.cleared:
 		_clear()
 
@@ -166,17 +174,28 @@ func _add_pickup(item: String, spot: Vector2) -> void:
 	add_child(pickup)
 
 
-## So two drops don't lie on top of each other or inside a wall.
-func _free_neighbour(cell: Vector2i) -> Vector2i:
-	for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
-		if not is_solid(cell + side) and not is_door(cell + side):
-			return cell + side
-	return cell
+## The nearest floor tile without a drop on it, so none of them hide each other.
+func _free_tile_near(start: Vector2i) -> Vector2i:
+	var taken: Array[Vector2i] = []
+	for node in get_children():
+		if node is Pickup and node.count > 0:
+			taken.append(cell_at(node.global_position))
+	var queue: Array[Vector2i] = [start]
+	for cell in queue:
+		if cell not in taken:
+			return cell
+		for side in FloorPlan.SIDES:
+			if cell + side not in queue and not is_door(cell + side) and not is_solid(cell + side):
+				queue.append(cell + side)
+	return start
 
 
 func _set_doors(open: bool) -> void:
 	for side in info.doors:
-		tiles.set_cell(side * HALF, 0, OPEN_DOOR if open else CLOSED_DOOR)
+		var tile := OPEN_DOOR if open else CLOSED_DOOR
+		if side in elite_doors:
+			tile = OPEN_ELITE_DOOR if open else CLOSED_ELITE_DOOR
+		tiles.set_cell(side * HALF, 0, tile)
 
 
 func _build_grid() -> void:

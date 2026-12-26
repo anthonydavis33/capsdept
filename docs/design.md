@@ -67,11 +67,16 @@ There are no fixed recipes. Discovering combinations is the fun.
 - The meal ends with the run, either way.
 - Practice costs nothing, and its enemies drop nothing.
 
+**Elite rooms**
+- Two per floor. One more enemy than usual, and every enemy has 50% more health and hits 40% harder.
+- Each enemy drops one more ingredient, with the quality odds of a room 3 deeper.
+- Their doors are red with a skull, and they show red on the map, so going in is always a choice.
+
 **Extraction**
 - A floor has two ways out. They are dead ends, at least 5 rooms' walk from each other and 2 from the start, and work once the room is cleared.
-- Which dead ends qualify is otherwise random, so a way out can't be guessed from the map.
-- Later, once the dungeon generation rules are settled: ways out may be placed closer to harder rooms. This needs harder rooms to exist first.
-- Numbers: `exits`, `exits_apart` and `exit_min_depth` in `balance.json`. Code: `_place_exits` in `game/scripts/core/floor_plan.gd`.
+- The nearer one is right behind an elite room. The farther one is a longer walk, but no elite is on the way.
+- The other elite room is an optional detour.
+- Numbers: `exits`, `elites` and what starts with them in `balance.json`. Code: `_place_exits` and `_place_elites` in `game/scripts/core/floor_plan.gd`.
 
 **Going deeper** (depth = rooms from the start)
 - Enemies get 20% more health per room, and groups get bigger, up to 5.
@@ -92,6 +97,5 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Open questions
 
-1. What are the dungeon generation rules, including what makes a room harder?
-2. Is the boss door in the hub or at the end of the dungeon?
-3. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
+1. Is the boss door in the hub or at the end of the dungeon?
+2. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.

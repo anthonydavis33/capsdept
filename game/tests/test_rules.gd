@@ -295,6 +295,18 @@ func _test_loot() -> void:
 		var odds := Loot.quality_weights(depth)
 		check(odds[0] < last[0] and odds[2] > last[2], "better quality at depth %d" % depth)
 		last = odds
+	var plain := 0
+	var plain_prime := 0
+	var elite := 0
+	var elite_prime := 0
+	for i in 2000:
+		for item in Loot.roll(rng, 1):
+			plain += 1
+			plain_prime += int(Data.quality_of(item) == 3)
+		for item in Loot.roll(rng, 1, true):
+			elite += 1
+			elite_prime += int(Data.quality_of(item) == 3)
+	check(elite > plain * 1.5 and elite_prime > plain_prime * 4, "elites drop more and better")
 	check(Loot.quality_weights(9) == PackedFloat32Array([15, 45, 40]), "deep odds")
 
 
@@ -316,6 +328,12 @@ func _test_floor() -> void:
 				check(room.depth >= 2 and room.doors.size() == 1, "exits are dead ends away from the start")
 			check(room.cleared == (cell == Vector2i.ZERO) and room.layout != "", "every room but the start has a fight")
 		check(exits.size() == 2 and plan.rooms_between(exits[0], exits[1]) >= 5, "two exits, at least 5 rooms apart")
+		exits.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return plan.rooms[a].depth < plan.rooms[b].depth)
+		var guard: Vector2i = plan.way_to(exits[0])[-2]
+		check(plan.rooms[guard].elite and guard != Vector2i.ZERO, "an elite room guards the near way out")
+		check(plan.rooms[exits[0]].depth < plan.rooms[exits[1]].depth, "the other one is a longer walk")
+		check(plan.way_to(exits[1]).all(func(cell: Vector2i) -> bool: return not plan.rooms[cell].elite), "but has no elites on the way")
+		check(plan.rooms.values().filter(func(room: FloorPlan.RoomInfo) -> bool: return room.elite).size() == 2, "two elite rooms")
 		check(plan.rooms_between(Vector2i.ZERO, exits[0]) == plan.rooms[exits[0]].depth, "distance follows the doors")
 		var reached: Array[Vector2i] = [Vector2i.ZERO]
 		for cell in reached:

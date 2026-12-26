@@ -77,7 +77,7 @@ func _start_plan(new_plan: FloorPlan, cell: Vector2i) -> void:
 
 func _add_room(cell: Vector2i) -> Room:
 	var new_room: Room = Room.scene_for(plan.rooms[cell].layout).instantiate()
-	new_room.setup(run, plan.rooms[cell])
+	new_room.setup(run, plan, cell)
 	new_room.position = Vector2(cell) * Room.SIZE
 	new_room.door_used.connect(_on_door_used)
 	new_room.cleared.connect(_on_room_cleared)
@@ -88,6 +88,8 @@ func _add_room(cell: Vector2i) -> Room:
 func _arrive(cell: Vector2i) -> void:
 	here = cell
 	room.enter(player)
+	if room.info.elite and not room.info.cleared:
+		say("Elite room: tougher enemies, better ingredients.")
 	if room.info.kind == FloorPlan.Kind.KITCHEN:
 		player.vitals.heal(player.vitals.max_health)
 	minimap.show_floor(plan if run.in_dungeon else null, here)

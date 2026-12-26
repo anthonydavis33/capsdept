@@ -119,6 +119,9 @@ func _explore(cell: Vector2i, fought: Array, counts: Dictionary, kinds: Dictiona
 		fought[0] += 1
 		await _check_fight(info)
 	for side in info.doors:
+		check((side in main.room.elite_doors) == main.plan.rooms[cell + side].elite, "elite doors are marked")
+		if main.plan.rooms[cell + side].elite and not main.plan.rooms[cell + side].visited:
+			await shot("elite_door")
 		if not main.plan.rooms[cell + side].visited:
 			await walk(side)
 			await _explore(cell + side, fought, counts, kinds)
@@ -128,21 +131,26 @@ func _explore(cell: Vector2i, fought: Array, counts: Dictionary, kinds: Dictiona
 
 func _check_fight(info: FloorPlan.RoomInfo) -> void:
 	var room := main.room
-	check(room.enemies.size() >= 2 and room.enemies.size() <= 5, "has a group (%d)" % room.enemies.size())
+	check(room.enemies.size() >= (3 if info.elite else 2) and room.enemies.size() <= (6 if info.elite else 5), "has a group (%d)" % room.enemies.size())
 	for enemy in room.enemies:
 		var base: float = enemy._stats.stats.max_health
-		check(is_equal_approx(enemy.vitals.max_health, roundf(base * (1.0 + 0.2 * info.depth))), "health grows with depth")
+		check(is_equal_approx(enemy.vitals.max_health, roundf(base * (1.0 + 0.2 * info.depth) * (1.5 if info.elite else 1.0))), "health grows with depth")
+		check(enemy._damage == roundf(enemy._stats.stats.attack_damage * (1.4 if info.elite else 1.0)), "elites hit harder")
 		check(enemy.position.distance_to(main.player.position - room.position) > 3.0 * TILE, "nobody starts on top of you")
 	var side: Vector2i = info.doors[0]
 	check(room.is_solid(side * Room.HALF), "doors lock")
-	if info.depth == 3:
+	if info.elite:
 		await frames(60)
-		await shot("fight")
+		await shot("elite")
 	main.player.vitals.health = 50.0
 	await defeat_all()
 	check(info.cleared and not room.is_solid(side * Room.HALF), "doors open once it's clear")
 	check(main.player.vitals.health == 58.0, "mushroom heals after a room")
 	check(not pickups().is_empty(), "drops")
+	var spots := {}
+	for pickup in pickups():
+		spots[room.cell_at(pickup.global_position)] = true
+	check(spots.size() == pickups().size(), "every drop has its own tile")
 	if info.depth == 1:
 		return  # Left on the floor, to see that they're still there later.
 	await _collect()

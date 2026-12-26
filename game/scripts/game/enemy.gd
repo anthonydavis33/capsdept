@@ -9,6 +9,7 @@ const SHOT_SCENE := preload("res://scenes/shot.tscn")
 enum State { IDLE, CHASE, WINDUP }
 
 const BODY_RADIUS := 6.0
+const ELITE_SIZE := 1.35
 const SWING_SHOWN := 0.15
 const WARN_COLOR := Color(1.0, 0.6, 0.1, 0.35)
 const SWING_COLOR := Color(1.0, 0.1, 0.1, 0.8)
@@ -23,12 +24,20 @@ var _cooldown := 0.0
 var _swing_shown := 0.0
 var _stats: Dictionary
 var _max_health: float
+var _damage: float
 
 
 ## Call before adding the enemy to the tree.
-func setup(kind: String, health_factor: float) -> void:
+func setup(kind: String, health_factor: float, elite: bool = false) -> void:
 	_stats = Data.balance.enemies[kind]
-	_max_health = roundf(_stats.stats.max_health * health_factor)
+	_max_health = _stats.stats.max_health * health_factor
+	_damage = _stats.stats.attack_damage
+	if elite:
+		_max_health *= Data.balance.floor.elite_health
+		_damage *= Data.balance.floor.elite_damage
+		$Sprite.scale = Vector2.ONE * ELITE_SIZE
+	_max_health = roundf(_max_health)
+	_damage = roundf(_damage)
 	$Sprite.texture = load("res://art/characters/%s.png" % kind)
 
 
@@ -102,7 +111,7 @@ func _is_way_clear() -> bool:
 ## Aimed where the target is now, but slow enough to walk out of the way.
 func _shoot(direction: Vector2) -> void:
 	var shot: Shot = SHOT_SCENE.instantiate()
-	shot.setup(self, direction, Hit.new(_stats.stats.attack_damage), _stats.shot_speed, _stats.shot_range, PLAYER_LAYER)
+	shot.setup(self, direction, Hit.new(_damage), _stats.shot_speed, _stats.shot_range, PLAYER_LAYER)
 	shot.modulate = SHOT_COLOR
 	shot.position = position
 	get_parent().add_child(shot)
@@ -112,8 +121,8 @@ func _swing() -> void:
 	_swing_shown = SWING_SHOWN
 	var centre := global_position + facing * Data.pixels(_stats.swing_forward)
 	for victim in _fighters_in(centre, Data.pixels(_stats.swing_radius), PLAYER_LAYER):
-		deal(Hit.new(_stats.stats.attack_damage), victim)
+		deal(Hit.new(_damage), victim)
 
 
 func debug_text() -> String:
-	return _debug_lines(_stats.stats.move_speed, str(int(_stats.stats.attack_damage)), [] as Array[String])
+	return _debug_lines(_stats.stats.move_speed, str(int(_damage)), [] as Array[String])

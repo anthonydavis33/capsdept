@@ -4,7 +4,7 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-A complete run works: kitchen, practice room, branching floor of 10 rooms, two enemy types, extraction or death, and saving. Ways out are spaced by walking distance; placing them near harder rooms waits for the owner's dungeon generation rules. Don't build reinforcements or the boss until asked. docs/design.md lists what is decided and what is left out.
+A complete run works: kitchen, practice room, branching floor of 10 rooms, two enemy types, extraction or death, and saving. Ways out are spaced by walking distance, and the nearer one is behind an elite room. Don't build reinforcements or the boss until asked. docs/design.md lists what is decided and what is left out.
 
 ## Layout
 

@@ -12,6 +12,7 @@ class RoomInfo:
 	var kind: Kind
 	var layout: String  # a scene in scenes/rooms
 	var depth := 0  # rooms from the start
+	var elite := false  # tougher group, better drops
 	var doors: Array[Vector2i] = []
 	var cleared := true
 	var visited := false
@@ -69,8 +70,8 @@ func _neighbours(cell: Vector2i) -> int:
 	return SIDES.filter(func(side: Vector2i) -> bool: return rooms.has(cell + side)).size()
 
 
-## Picks dead ends at random that are all at least exits_apart rooms from each other.
-## Still to come from the owner: favouring dead ends near harder rooms.
+## Picks dead ends at random that are all at least exits_apart rooms from each other,
+## in a way that also leaves the elite rooms a place.
 func _place_exits(rng: RandomNumberGenerator) -> bool:
 	var rules: Dictionary = Data.balance.floor
 	var ends: Array[Vector2i] = []
@@ -82,11 +83,49 @@ func _place_exits(rng: RandomNumberGenerator) -> bool:
 		for cell in ends:
 			if picked.size() < int(rules.exits) and picked.all(func(other: Vector2i) -> bool: return rooms_between(cell, other) >= int(rules.exits_apart)):
 				picked.append(cell)
-		if picked.size() == int(rules.exits):
+		if picked.size() == int(rules.exits) and _place_elites(picked, rng):
 			for cell in picked:
 				rooms[cell].kind = Kind.EXIT
 			return true
 	return false
+
+
+## The nearest way out gets an elite room right in front of it. The others are a longer walk,
+## but can be reached without meeting any elites. Further elite rooms are optional detours.
+func _place_elites(exits: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
+	var by_depth := exits.duplicate()
+	by_depth.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return rooms[a].depth < rooms[b].depth)
+	if by_depth.size() > 1 and rooms[by_depth[0]].depth == rooms[by_depth[1]].depth:
+		return false
+	var guard: Vector2i = by_depth[0] + rooms[by_depth[0]].doors[0]
+	var safe: Array[Vector2i] = []
+	for cell: Vector2i in by_depth.slice(1):
+		safe.append_array(way_to(cell))
+	if guard in safe:
+		return false
+	var elites: Array[Vector2i] = [guard]
+	var taken := safe + way_to(by_depth[0])
+	var others: Array[Vector2i] = []
+	for cell in rooms:
+		if rooms[cell].depth >= int(Data.balance.floor.elite_min_depth) and cell not in taken:
+			others.insert(rng.randi_range(0, others.size()), cell)
+	elites.append_array(others.slice(0, int(Data.balance.floor.elites) - 1))
+	if elites.size() < int(Data.balance.floor.elites):
+		return false
+	for cell in elites:
+		rooms[cell].elite = true
+	return true
+
+
+## The rooms from the start to this one, both included.
+func way_to(cell: Vector2i) -> Array[Vector2i]:
+	var way: Array[Vector2i] = [cell]
+	while rooms[way[0]].depth > 0:
+		for side in rooms[way[0]].doors:
+			if rooms[way[0] + side].depth < rooms[way[0]].depth:
+				way.push_front(way[0] + side)
+				break
+	return way
 
 
 ## How many rooms you walk to get from one to the other, through doors.

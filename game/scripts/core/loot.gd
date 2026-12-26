@@ -4,11 +4,15 @@ extends RefCounted
 const Data := preload("res://scripts/core/data.gd")
 
 
-static func roll(rng: RandomNumberGenerator, depth: int) -> Array[String]:
+static func roll(rng: RandomNumberGenerator, depth: int, elite: bool = false) -> Array[String]:
 	var drops: Dictionary = Data.balance.drops
 	var ids: Array = Data.ingredients.keys()
 	var items: Array[String] = []
-	for i in rng.randi_range(int(drops.min), int(drops.max)):
+	var amount := rng.randi_range(int(drops.min), int(drops.max))
+	if elite:
+		amount += int(Data.balance.floor.elite_extra_drops)
+		depth += int(Data.balance.floor.elite_drop_depth)
+	for i in amount:
 		var quality := rng.rand_weighted(quality_weights(depth)) + 1
 		items.append(Data.make_item(ids[rng.randi() % ids.size()], quality))
 	return items
