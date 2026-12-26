@@ -8,9 +8,11 @@ const Vitals := preload("res://scripts/core/vitals.gd")
 const WORLD_LAYER := 1
 const PLAYER_LAYER := 2
 const ENEMY_LAYER := 4
+const ENEMY_WALL_LAYER := 8  # only stops enemies
 const Feel := preload("res://scripts/game/feel.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const DIRECTIONS := 8
+const OVERLAP_RADIUS := 10.0  # a bit less than a body, so only touching doesn't count
 const FLASH := Color(3.0, 3.0, 3.0)
 const FLASH_SECONDS := 0.1
 const PUSH_SECONDS := 0.15
@@ -97,6 +99,22 @@ static func effect_color(effects: Array[String], otherwise: Color) -> Color:
 func _turn_towards(direction: Vector2, speed: float, delta: float) -> void:
 	if direction != Vector2.ZERO:
 		facing = Vector2.from_angle(lerp_angle(facing.angle(), direction.angle(), minf(speed * delta, 1.0)))
+
+
+## Enemies this fighter is standing in. The physics engine would shove it out, even into a wall,
+## so whoever moves must ignore the enemy layer until this is empty.
+func _enemies_inside() -> Array[Node2D]:
+	var shape := CircleShape2D.new()
+	shape.radius = OVERLAP_RADIUS
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.transform.origin = global_position
+	query.collision_mask = ENEMY_LAYER
+	query.exclude = [get_rid()]
+	var found: Array[Node2D] = []
+	for result in get_world_2d().direct_space_state.intersect_shape(query):
+		found.append(result.collider)
+	return found
 
 
 ## Everyone on a layer inside a circle, except behind walls and crates.

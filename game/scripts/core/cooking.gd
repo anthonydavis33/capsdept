@@ -170,9 +170,41 @@ func preview_lines() -> Array[String]:
 	return lines
 
 
-## What the item in one slot does, or ??? until it has been eaten in that dish.
+## Everything in stock that fits a slot: by ingredient in data order, best quality first.
+func choices(slot: String) -> Array[String]:
+	var items: Array[String] = []
+	for id: String in Data.ingredients:
+		for quality: int in [3, 2, 1]:
+			var item := Data.make_item(id, quality)
+			if count(item) > 0 and Data.fits(item, slot):
+				items.append(item)
+	return items
+
+
+## Discovered reactions that putting this item in the slot would set off.
+## Undiscovered items don't count, just like in the preview.
+func new_reactions_with(item: String, slot: String) -> Array[String]:
+	var found: Array[String] = []
+	if not known.has(_known_key(item, slot)):
+		return found
+	var others: Array[String] = []
+	for other in slotted:
+		if other != slot and Data.dish_of(other) == Data.dish_of(slot) and known.has(_known_key(slotted[other], other)):
+			others.append(slotted[other])
+	var together := others.duplicate()
+	together.append(item)
+	for id: String in known_reactions:
+		if Recipe.reacts(id, Data.dish_of(slot), together) and not Recipe.reacts(id, Data.dish_of(slot), others):
+			found.append(id)
+	return found
+
+
 func slot_hint(slot: String) -> String:
-	var item := slotted[slot]
+	return hint(slotted[slot], slot)
+
+
+## What an item does or would do in a slot, or ??? until it has been eaten in that dish.
+func hint(item: String, slot: String) -> String:
 	if not known.has(_known_key(item, slot)):
 		return "???"
 	var dish := Data.dish_of(slot)
@@ -181,7 +213,9 @@ func slot_hint(slot: String) -> String:
 		var already: Array = []
 		for other in Data.slots:
 			if other == slot:
-				break
+				if slotted.get(slot, "") == item:
+					break  # of two that do the same, the first one counts
+				continue
 			if slotted.has(other) and Data.dish_of(other) == dish:
 				already.append_array(Data.effect_in(slotted[other], dish).grants)
 		if effect.grants.all(func(grant: String) -> bool: return grant in already):

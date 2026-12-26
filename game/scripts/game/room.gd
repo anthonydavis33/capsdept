@@ -12,7 +12,7 @@ const Enemy := preload("res://scripts/game/enemy.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
 const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
-const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
+const ENEMY_SCENES := {"tomato": preload("res://scenes/tomato.tscn"), "onion": preload("res://scenes/onion.tscn")}
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
@@ -41,6 +41,7 @@ var enemies: Array[Enemy] = []
 var enemies_on := true  # practice only
 var _active := false
 var _respawn := 0.0
+var _practice_kind := "tomato"  # they take turns
 var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
 
@@ -65,6 +66,8 @@ func _ready() -> void:
 	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.EXIT and info.cleared:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
+	if info.kind == FloorPlan.Kind.PRACTICE:
+		_keep_enemies_in()
 	_build_grid()
 	for node in get_children():
 		if node is Usable:
@@ -105,7 +108,8 @@ func _physics_process(delta: float) -> void:
 	if info.kind == FloorPlan.Kind.PRACTICE and enemies_on and enemies.is_empty():
 		_respawn -= delta
 		if _respawn <= 0.0:
-			spawn_enemy("tomato", _spawn_spots().pick_random(), 1.0)
+			spawn_enemy(_practice_kind, _spawn_spots().pick_random(), 1.0)
+			_practice_kind = "onion" if _practice_kind == "tomato" else "tomato"
 	if info.cleared:
 		for side in info.doors:
 			if cell_at(player.global_position) == side * HALF:
@@ -158,7 +162,7 @@ func _spawn_group() -> void:
 
 
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
-	var enemy: Enemy = ENEMY_SCENE.instantiate()
+	var enemy: Enemy = ENEMY_SCENES[kind].instantiate()
 	enemy.setup(kind, health_factor, info.elite)
 	enemy.position = spot
 	enemy.target = player
@@ -252,6 +256,20 @@ func _set_doors(open: bool) -> void:
 		if side in elite_doors:
 			tile = OPEN_ELITE_DOOR if open else CLOSED_ELITE_DOOR
 		tiles.set_cell(side * HALF, 0, tile)
+
+
+## Practice doors stay open during a fight, so something else has to stop enemies there.
+func _keep_enemies_in() -> void:
+	for side in info.doors:
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		shape.shape.size = Vector2.ONE * Data.TILE_PIXELS
+		var wall := StaticBody2D.new()
+		wall.collision_layer = Player.ENEMY_WALL_LAYER
+		wall.collision_mask = 0
+		wall.position = to_local(centre_of(side * HALF))
+		wall.add_child(shape)
+		add_child(wall)
 
 
 func _build_grid() -> void:

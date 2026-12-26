@@ -1,30 +1,25 @@
 extends "res://scripts/game/fighter.gd"
-## Chases the player, winds up, then attacks. What it can do comes from its entry in balance.json:
-## a tomato swings at the spot in front of it, and an onion keeps its distance and shoots.
-## Either can miss.
+## What every enemy shares: noticing the player, finding a way there, being elite and dying.
+## Each kind has its own script (tomato.gd, onion.gd) with one mechanic to learn, a scene with the
+## same name, and numbers in balance.json. Every attack is shown first, and can miss.
 
-const Shot := preload("res://scripts/game/shot.gd")
-const SHOT_SCENE := preload("res://scenes/shot.tscn")
-
-enum State { IDLE, CHASE, WINDUP }
+enum State { IDLE, CHASE, WINDUP, ROLL, DIZZY }
 
 const BODY_RADIUS := 12.0
 const ELITE_SIZE := 1.35
-const SWING_SHOWN := 0.15
+const APART_SPEED := 60.0  # pixels per second
 const WARN_COLOR := Color(1.0, 0.6, 0.1, 0.35)
-const SWING_COLOR := Color(1.0, 0.1, 0.1, 0.8)
-const SHOT_COLOR := Color(1.0, 0.35, 0.45)
 
 var state := State.IDLE
 var target: Node2D
 var find_way: Callable  # (from, to) -> the point to walk to next, from the room
 var asleep := 0.0  # seconds before it does anything
-var _windup := 0.0
+var _state_left := 0.0  # seconds until a wind-up or dizziness ends
 var _cooldown := 0.0
-var _swing_shown := 0.0
 var _stats: Dictionary
 var _max_health: float
 var _damage: float
+var _size := 1.0
 
 
 ## Call before adding the enemy to the tree.
@@ -35,19 +30,23 @@ func setup(kind: String, health_factor: float, elite: bool = false) -> void:
 	if elite:
 		_max_health *= Data.balance.floor.elite_health
 		_damage *= Data.balance.floor.elite_damage
-		$Sprite.scale = Vector2.ONE * ELITE_SIZE
-		$Shadow.scale = Vector2.ONE * ELITE_SIZE
-		$DebugLabel.above *= ELITE_SIZE
+		_size = ELITE_SIZE
 	_max_health = roundf(_max_health)
 	_damage = roundf(_damage)
-	$Sprite.texture = load("res://art/characters/%s.png" % kind)
+	_cooldown = randf_range(0.0, _stats.attack_interval)  # so a group doesn't act as one
 
 
 func _ready() -> void:
 	_start(_max_health)
-	marker.radius = Data.pixels(_stats.swing_radius) if not _shoots() else BODY_RADIUS * 1.8
 	marker.visible = false
+	_set_size(_size)
 	died.connect(_burst)
+
+
+func _set_size(size: float) -> void:
+	sprite.scale = Vector2.ONE * size
+	$Shadow.scale = Vector2.ONE * size
+	$DebugLabel.above = 60.0 * size + 18.0
 
 
 func _burst() -> void:
@@ -55,55 +54,61 @@ func _burst() -> void:
 	Feel.killed(sprite, direction, Color(str(_stats.color)))
 
 
-func _shoots() -> bool:
-	return _stats.has("shot_speed")
-
-
 func _physics_process(delta: float) -> void:
 	_update_vitals(delta)
 	if vitals.is_dead():
 		return
-	_cooldown = maxf(_cooldown - delta, 0.0)
-	_swing_shown = maxf(_swing_shown - delta, 0.0)
 	asleep = maxf(asleep - delta, 0.0)
 	velocity = Vector2.ZERO
 	if asleep <= 0.0 and is_instance_valid(target):
 		var to_target := target.global_position - global_position
-		match state:
-			State.IDLE:
-				if to_target.length() <= Data.pixels(_stats.notice_range) or vitals.health < vitals.max_health:
-					state = State.CHASE
-			State.CHASE:
-				_chase(to_target, delta)
-			State.WINDUP:
-				_windup -= delta
-				if _windup <= 0.0:
-					state = State.CHASE
-					if _shoots():
-						_shoot(to_target.normalized())
-					else:
-						_swing()
-	if _push_left > 0.0:
+		_state_left = maxf(_state_left - delta, 0.0)
+		if state == State.CHASE:
+			_cooldown = maxf(_cooldown - delta, 0.0)
+		if state != State.IDLE:
+			_act(to_target, delta)
+		elif to_target.length() <= Data.pixels(_stats.notice_range) or vitals.health < vitals.max_health:
+			state = State.CHASE
+	if _push_left > 0.0 and state != State.ROLL:
 		velocity = _push_velocity + (Vector2.ZERO if _staggered else velocity)
+	_make_room()
 	move_and_slide()
-	marker.visible = state == State.WINDUP or _swing_shown > 0.0
-	marker.position = Vector2.ZERO if _shoots() else facing * Data.pixels(_stats.swing_forward)
-	marker.color = WARN_COLOR if state == State.WINDUP else SWING_COLOR
+	marker.visible = state == State.WINDUP
 
 
-func _chase(to_target: Vector2, delta: float) -> void:
+## Enemies that ended up in each other drift apart.
+func _make_room() -> void:
+	collision_mask = WORLD_LAYER | ENEMY_WALL_LAYER
+	if state == State.ROLL:
+		return
+	var inside := _enemies_inside()
+	if inside.is_empty():
+		collision_mask |= ENEMY_LAYER
+	for other in inside:
+		var away := other.global_position.direction_to(global_position)
+		velocity += APART_SPEED * (away if away != Vector2.ZERO else Vector2.from_angle(randf() * TAU))
+
+
+## What this kind of enemy does each frame once it has noticed the player.
+func _act(_to_target: Vector2, _delta: float) -> void:
+	pass
+
+
+func _speed() -> float:
+	return Data.pixels(_stats.stats.move_speed)
+
+
+## Walks to where it can attack from. Returns true once it's there and ready.
+func _approach(to_target: Vector2, delta: float) -> bool:
 	_turn_towards(to_target, _stats.turn_speed, delta)
 	var clear := _is_way_clear()
-	var speed := Data.pixels(_stats.stats.move_speed)
 	if to_target.length() > Data.pixels(_stats.attack_range) or not clear:
 		var next: Vector2 = target.global_position if clear else find_way.call(global_position, target.global_position)
-		velocity = global_position.direction_to(next) * speed
-	elif _cooldown <= 0.0 and facing.dot(to_target.normalized()) > 0.9:
-		state = State.WINDUP
-		_windup = _stats.windup
-		_cooldown = _stats.attack_interval
-	elif to_target.length() < Data.pixels(_stats.get("too_close", 0.0)):
-		velocity = -to_target.normalized() * speed
+		velocity = global_position.direction_to(next) * _speed()
+		return false
+	if to_target.length() < Data.pixels(_stats.too_close):
+		velocity = -to_target.normalized() * _speed()
+	return _cooldown <= 0.0
 
 
 ## Whether the whole body could walk straight at the target.
@@ -116,23 +121,5 @@ func _is_way_clear() -> bool:
 	return true
 
 
-## Aimed where the target is now, but slow enough to walk out of the way.
-func _shoot(direction: Vector2) -> void:
-	Feel.sound("throw", 0.7)
-	var shot: Shot = SHOT_SCENE.instantiate()
-	shot.setup(self, direction, Hit.new(_damage), _stats.shot_speed, _stats.shot_range, PLAYER_LAYER)
-	shot.modulate = SHOT_COLOR
-	shot.position = position
-	get_parent().add_child(shot)
-
-
-func _swing() -> void:
-	Feel.sound("swing", 0.8)
-	_swing_shown = SWING_SHOWN
-	var centre := global_position + facing * Data.pixels(_stats.swing_forward)
-	for victim in _fighters_in(centre, Data.pixels(_stats.swing_radius), PLAYER_LAYER):
-		deal(Hit.new(_damage), victim)
-
-
 func debug_text() -> String:
-	return _debug_lines(_stats.stats.move_speed, str(int(_damage)), [] as Array[String])
+	return _debug_lines(_speed() / Data.pixels(1.0), str(int(_damage)), [] as Array[String])

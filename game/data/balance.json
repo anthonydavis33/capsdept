@@ -17,26 +17,26 @@
 	"enemies": {
 		"tomato": {
 			"color": "#e0402f",
-			"stats": {"max_health": 150, "attack_damage": 15, "move_speed": 450},
+			"stats": {"max_health": 150, "attack_damage": 20, "move_speed": 450},
 			"turn_speed": 10,
-			"notice_range": 800,
-			"attack_range": 150,
-			"attack_interval": 1.5,
-			"windup": 0.5,
-			"swing_forward": 110,
-			"swing_radius": 90
+			"notice_range": 1500,
+			"attack_range": 650, "too_close": 250,
+			"attack_interval": 0.7,
+			"windup": 0.7, "locked_seconds": 0.25,
+			"roll_speed": 1200, "roll_radius": 50,
+			"rest_after_hit": 1.2,
+			"dizzy_seconds": 1.4, "dizzy_damage_taken": 1.5
 		},
 		"onion": {
 			"color": "#c65b94",
-			"stats": {"max_health": 90, "attack_damage": 10, "move_speed": 250},
+			"stats": {"max_health": 120, "attack_damage": 10, "move_speed": 220},
 			"turn_speed": 10,
 			"notice_range": 1500,
-			"attack_range": 700,
-			"too_close": 300,
-			"attack_interval": 2.0,
-			"windup": 0.6,
-			"shot_speed": 550,
-			"shot_range": 1400
+			"attack_range": 500, "too_close": 250,
+			"attack_interval": 1.6,
+			"windup": 0.7,
+			"shots": 8, "shot_speed": 420, "shot_range": 1000,
+			"layers": 3, "layer_sizes": [1.25, 1.0, 0.75], "speed_per_lost_layer": 0.4, "peel_windup": 0.4
 		}
 	},
 	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5,

@@ -109,6 +109,9 @@ func _physics_process(delta: float) -> void:
 		velocity = _charge_velocity
 	if _dash_left > 0.0:
 		velocity = _dash_velocity
+	# Dashes and charges go through enemies.
+	var through := _dash_left > 0.0 or _charge_left > 0.0 or not _enemies_inside().is_empty()
+	collision_mask = WORLD_LAYER if through else WORLD_LAYER | ENEMY_LAYER
 	move_and_slide()
 	if _dash_left > 0.0:
 		_touch_enemies()
@@ -120,8 +123,6 @@ func _physics_process(delta: float) -> void:
 		_charge_left -= delta
 		if _charge_left <= 0.0001:
 			_charge_left = 0.0
-	# Dashes and charges go through enemies.
-	collision_mask = WORLD_LAYER if _dash_left > 0.0 or _charge_left > 0.0 else WORLD_LAYER | ENEMY_LAYER
 
 	if _wants("attack") and _reload <= 0.0:
 		_reload = run.weapon(PRIMARY).interval

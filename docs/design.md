@@ -4,7 +4,7 @@
 
 ## The loop
 
-1. In the hub kitchen, drag ingredients into dishes and eat the meal.
+1. In the hub kitchen, put ingredients into dishes and eat the meal.
 2. Go through dungeon rooms, fighting enemies that drop ingredients.
 3. Cleared rooms keep sending reinforcements.
 4. Extract and keep everything, or die and lose half.
@@ -14,6 +14,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Rules
 
+- At the station, clicking a slot lists only what fits it and what each choice does there, and clicking a choice puts it in. Dragging also works. Slots nothing fits are dimmed.
 - Each dish changes one action, and the same ingredient does different things in different dishes.
 - Slotting takes one from stock, unslotting returns it, and eating uses up everything slotted.
 - A new meal replaces the last one. A meal lasts for the run.
@@ -104,8 +105,11 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Drops go from 5% Prime at depth 1 to 40% at depth 5.
 
 **Enemies**
-- Tomato: runs up and swings at a marked circle.
-- Onion: keeps its distance and fires slow shots.
+- Each kind has one mechanic to learn, and no two share one. A new enemy needs its own.
+- Tomato, the charger: marks a lane that follows you, locks it for the last 0.25 seconds, then rolls until it hits something. If it misses you it crashes and is dizzy for 1.4 seconds, taking 50% more damage. If it hits you there's no opening. Lure it into walls and crates.
+- Onion, the layers: sends rings of 8 slow shots, so you stand in a gap. Each third of its health is a layer. Breaking one sets off a ring at once and leaves it smaller and faster, so when and from where you break it matters.
+- In practice they take turns.
+- Standing in an enemy never shoves you: you can walk out of it, and overlapping enemies drift apart.
 
 **Saving**
 - Stock, discoveries, the current meal, the chef and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.

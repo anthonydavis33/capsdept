@@ -1,5 +1,8 @@
 extends Node2D
-## The circle on the floor that shows where a swing lands.
+## Shows on the floor where an attack lands: a circle, a lane or the directions of a ring of shots.
+
+const SPOKE_LENGTH := 34.0
+const SPOKE_WIDTH := 5.0
 
 var radius := 0.0:
 	set(value):
@@ -9,7 +12,21 @@ var color := Color.WHITE:
 	set(value):
 		color = value
 		queue_redraw()
+var lane := 0.0:  # length to the right, as wide as the circle
+	set(value):
+		lane = value
+		queue_redraw()
+var spokes := 0:
+	set(value):
+		spokes = value
+		queue_redraw()
 
 
 func _draw() -> void:
+	if lane > 0.0:
+		draw_rect(Rect2(0.0, -radius, lane, radius * 2.0), color)
+		return
 	draw_circle(Vector2.ZERO, radius, color)
+	for i in spokes:
+		var direction := Vector2.from_angle(TAU * i / spokes)
+		draw_line(direction * radius, direction * (radius + SPOKE_LENGTH), color, SPOKE_WIDTH)

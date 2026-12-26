@@ -110,6 +110,25 @@ static func killed(sprite: Sprite2D, direction: Vector2, color: Color) -> void:
 		return
 	_jolt("kill")
 	sound("kill")
+	_burst(sprite, direction, color)
+
+
+## An enemy lost a layer.
+static func peeled(sprite: Sprite2D, color: Color) -> void:
+	if not _active():
+		return
+	sound("kill", 1.5)
+	_burst(sprite, Vector2.ZERO, color)
+
+
+## An enemy ran into something.
+static func crashed() -> void:
+	if _active():
+		_jolt("kill")
+		sound("heavy_hit", 0.8)
+
+
+static func _burst(sprite: Sprite2D, direction: Vector2, color: Color) -> void:
 	var burst := Burst.new()
 	burst.setup(sprite, direction, color)
 	var enemy: Node2D = sprite.get_parent()

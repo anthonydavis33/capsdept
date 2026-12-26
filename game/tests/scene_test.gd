@@ -131,3 +131,33 @@ func eat(contents: Dictionary) -> void:
 
 func aim_at(target: Node2D) -> void:
 	await point_at(screen(target.global_position))
+
+
+func clear_enemy() -> void:
+	var on := main.room.enemies_on
+	main.room.set_enemies(false)
+	main.room.enemies_on = on
+	main.room._respawn = 1000.0
+	await frames(2)
+
+
+func new_enemy(spot: Vector2, kind: String = "tomato") -> Enemy:
+	await clear_enemy()
+	var enemy := main.room.spawn_enemy(kind, spot, 1.0)
+	await frames(1)
+	return enemy
+
+
+func lost(enemy: Enemy) -> float:
+	return enemy.vitals.max_health - enemy.vitals.health
+
+
+func still_enemy(spot: Vector2) -> Enemy:
+	var enemy := main.room.spawn_enemy("tomato", spot, 1.0)
+	enemy.asleep = 1000.0
+	return enemy
+
+
+func click(which: MouseButton) -> void:
+	await button(true, which)
+	await button(false, which)

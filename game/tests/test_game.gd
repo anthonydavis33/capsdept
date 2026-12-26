@@ -22,9 +22,6 @@ func _run() -> void:
 	await _test_station()
 	await _test_fire_kill()
 	await _test_replace_meal()
-	await _test_enemy_attack()
-	await _test_crate_in_the_way()
-	await _test_onion()
 	await _test_blocked_hit()
 	await _test_dodge()
 	await _test_secondary()
@@ -48,32 +45,13 @@ func slot_at(slot: String) -> Vector2:
 
 
 func card_at(item: String) -> Vector2:
-	for card: Control in main.station.stock_list.get_children():
+	for card: Control in main.station.choice_list.get_children():
 		if card.item == item:
-			(main.station.stock_list.get_parent() as ScrollContainer).ensure_control_visible(card)
+			(main.station.choice_list.get_parent() as ScrollContainer).ensure_control_visible(card)
 			await frames(2)
 			return card.get_global_rect().get_center()
 	check(false, "no card for " + item)
 	return Vector2.ZERO
-
-
-func clear_enemy() -> void:
-	var on := main.room.enemies_on
-	main.room.set_enemies(false)
-	main.room.enemies_on = on
-	main.room._respawn = 1000.0
-	await frames(2)
-
-
-func new_enemy(spot: Vector2, kind: String = "tomato") -> Enemy:
-	await clear_enemy()
-	var enemy := main.room.spawn_enemy(kind, spot, 1.0)
-	await frames(1)
-	return enemy
-
-
-func lost(enemy: Enemy) -> float:
-	return enemy.vitals.max_health - enemy.vitals.health
 
 
 ## Distance covered in one second while holding D.
@@ -107,7 +85,7 @@ func _test_move_and_aim() -> void:
 	check(main.player.position.x > 4.0 * TILE, "moved right while shooting left")
 	check(main.player.aim_direction.x < -0.95, "aimed left")
 	check(lost(enemy) > 0.0, "shots hit while running away")
-	check(fmod(lost(enemy), 10.0) == 0.0, "each hit does the player's 10 damage")
+	check(fmod(lost(enemy), 5.0) == 0.0, "each hit does the player's 10 damage")
 	await clear_enemy()
 
 
@@ -126,21 +104,49 @@ func _test_shot_stops_at_wall() -> void:
 	check(farthest > 5.0 * TILE and farthest < 6.6 * TILE, "a shot stops at the wall (%.2f)" % (farthest / TILE))
 
 
+func click_at(spot: Vector2, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	await point_at(spot)
+	await click(which)
+
+
+## The way a player does it: click the slot, then the ingredient.
+func choose(item: String, slot: String) -> void:
+	await click_at(slot_at(slot))
+	await click_at(await card_at(item))
+
+
 func _test_station() -> void:
 	var c := main.run.cooking
 	c.add(PRIME, 3)
 	await tap(KEY_C)
 	check(main.station.visible and paused, "C opens the station and pauses")
+	await click_at(slot_at("main_dish/protein/0"))
+	var listed := main.station.choice_list.get_children().map(func(card: Node) -> String: return card.item)
+	check(listed == ["egg:2", "mushroom:2"] or listed == ["mushroom:2", "egg:2"], "a protein slot only lists proteins (%s)" % [listed])
+	await shot("station_protein")
+	await click_at(slot_at("main_dish/carb/0"))
+	check(main.station.choice_list.get_child_count() == 0, "nothing fits Carb yet")
+	await choose(CHOICE, MAIN_SLOT)
+	check(c.slotted.get(MAIN_SLOT) == CHOICE and c.count(CHOICE) == 3, "click a slot, then an ingredient")
+	check(main.station.selected == "main_dish/spice/1", "then the next spice slot is selected")
+	await click_at(await card_at(PRIME))
+	check(c.slotted.get("main_dish/spice/1") == PRIME, "so the next click fills it")
+	await choose(PRIME, MAIN_SLOT)
+	check(c.slotted.get(MAIN_SLOT) == PRIME and c.count(CHOICE) == 4 and main.station.selected == MAIN_SLOT, "clicking another swaps it")
+	await click_at(main.station._put_back.get_global_rect().get_center())
+	check(not c.slotted.has(MAIN_SLOT), "a button puts it back")
+	await click_at(slot_at("main_dish/spice/1"), MOUSE_BUTTON_RIGHT)
+	check(c.slotted.is_empty() and c.count(PRIME) == 3, "and so does a right-click")
+	# Dragging still works.
+	await click_at(slot_at(MAIN_SLOT))
 	await drag(await card_at(CHOICE), slot_at(MAIN_SLOT))
 	check(c.slotted.get(MAIN_SLOT) == CHOICE and c.count(CHOICE) == 3, "drag into a slot")
-	check(main.station.stock_list.get_child(0).text == "Pepper  x3", "stock list refreshes")
 	await drag(slot_at(MAIN_SLOT), slot_at(SIDE_SLOT))
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.slotted.size() == 1, "drag to another slot")
 	await drag(slot_at(SIDE_SLOT), slot_at("side/base/0"))
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a slot it doesn't fit leaves it where it was")
 	await start_drag(slot_at(SIDE_SLOT), slot_at(MAIN_SLOT))
 	check(root.gui_is_dragging(), "dragging")
-	await shot("station_drag")
 	await tap(KEY_C)
 	check(main.player._reload == 0.0, "holding the mouse while closing the station doesn't shoot")
 	await button(false)
@@ -148,17 +154,9 @@ func _test_station() -> void:
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a cancelled drag changes nothing")
 	await tap(KEY_C)
 	check(main.station.slots[SIDE_SLOT]._name.text == "Pepper", "the slot still shows it")
-	await drag(slot_at(SIDE_SLOT), await card_at(CHOICE))
-	check(c.slotted.is_empty() and c.count(CHOICE) == 4, "drag back out onto stock")
-	await drag(await card_at(PRIME), slot_at(SIDE_SLOT))
-	await drag(slot_at(SIDE_SLOT), Vector2(1100, 600))
-	check(c.slotted.is_empty() and c.count(PRIME) == 3, "drag out onto empty space")
-	await drag(await card_at(CHOICE), slot_at(MAIN_SLOT))
-	await drag(await card_at(PRIME), slot_at("main_dish/spice/1"))
-	await drag(await card_at(PRIME), slot_at("dessert/garnish/0"))
-	await shot("station")
-	await drag(slot_at("main_dish/spice/1"), Vector2(1100, 600))
-	await drag(slot_at("dessert/garnish/0"), Vector2(1100, 600))
+	await drag(slot_at(SIDE_SLOT), Vector2(1200, 560))
+	check(c.slotted.is_empty() and c.count(CHOICE) == 4, "drag out onto empty space")
+	await choose(CHOICE, MAIN_SLOT)
 	await _eat()
 	check(c.effects("main_dish") == (["fire"] as Array[String]) and c.count(CHOICE) == 3, "ate it with the button")
 	await tap(KEY_C)
@@ -203,76 +201,11 @@ func stock_size() -> int:
 
 func _test_replace_meal() -> void:
 	await tap(KEY_C)
-	await drag(await card_at(PRIME), slot_at(SIDE_SLOT))
+	await choose(PRIME, SIDE_SLOT)
 	await _eat()
 	await tap(KEY_C)
 	check(main.run.cooking.effects("main_dish").is_empty(), "the new meal removes fire")
 	check(absf(await measure_speed() - 7.2) < 0.1, "prime pepper really moves the player at 7.2 tiles a second")
-
-
-func _test_enemy_attack() -> void:
-	var player := main.player
-	player.position = Vector2.ZERO
-	var enemy := await new_enemy(at(0, -3))
-	var closest := 100.0
-	while enemy.state != Enemy.State.WINDUP and closest > 0.0:
-		await frames(1)
-		closest = minf(closest, enemy.position.distance_to(player.position))
-		if Engine.get_physics_frames() > 100000:
-			break
-	check(player.vitals.health == 100.0, "being in range doesn't hurt")
-	await frames(10)
-	await shot("windup")
-	check(player.vitals.health == 100.0, "the wind-up doesn't hurt")
-	await frames(30)
-	check(player.vitals.health == 85.0, "standing still gets hit once for 15")
-	while enemy.state != Enemy.State.WINDUP:
-		await frames(1)
-	key(KEY_S, true)
-	await frames(40)
-	key(KEY_S, false)
-	check(player.vitals.health == 85.0, "stepping away dodges the swing")
-	await tap(KEY_F1)
-	check(not DebugLabel.shown and not (player.get_node("DebugLabel") as CanvasLayer).visible, "F1 hides debug text")
-	await tap(KEY_F1)
-	check(DebugLabel.shown, "F1 shows it again")
-
-
-func _test_crate_in_the_way() -> void:
-	var player := main.player
-	player.position = at(-3, 3)
-	var enemy := await new_enemy(at(-3, 1))  # with a crate between them at (-3, 2)
-	var health := player.vitals.health
-	await frames(5)
-	check(enemy.state == Enemy.State.CHASE and enemy.velocity != Vector2.ZERO, "doesn't swing through a crate")
-	for i in 120:
-		await frames(1)
-		if enemy.state == Enemy.State.WINDUP:
-			break
-	check(enemy.state == Enemy.State.WINDUP and enemy._is_way_clear(), "walks around it instead")
-	await frames(40)
-	check(player.vitals.health == health - 15.0, "and can then hit")
-
-
-func _test_onion() -> void:
-	var player := main.player
-	player.position = at(0, 3)
-	player.vitals.heal(1000.0)
-	var onion := await new_enemy(at(0, -3), "onion")
-	while onion.state != Enemy.State.WINDUP:
-		await frames(1)
-	await frames(115)
-	check(player.vitals.health == 90.0, "an onion shot hits for 10 (%s)" % player.vitals.health)
-	check(onion.position.distance_to(player.position) > 3.0 * TILE, "it keeps its distance")
-	while onion.state != Enemy.State.WINDUP:
-		await frames(1)
-	await frames(40)
-	key(KEY_D, true)
-	await frames(30)
-	await shot("onion")
-	key(KEY_D, false)
-	await frames(20)
-	check(player.vitals.health == 90.0, "walking aside dodges it")
 
 
 func _test_blocked_hit() -> void:
@@ -346,17 +279,6 @@ func _test_secondary() -> void:
 	check(lost(enemy) == 18.0, "a swing can miss")
 
 
-func still_enemy(spot: Vector2) -> Enemy:
-	var enemy := main.room.spawn_enemy("tomato", spot, 1.0)
-	enemy.asleep = 1000.0
-	return enemy
-
-
-func click(which: MouseButton) -> void:
-	await button(true, which)
-	await button(false, which)
-
-
 func _test_primaries() -> void:
 	await clear_enemy()
 	main.run.cooking.clear_meal()
@@ -400,7 +322,6 @@ func _test_rolling_pin() -> void:
 	await shot("rolling_pin")
 	await frames(25)
 	check(lost(enemy) == 21.0, "a charge hits once (%s)" % lost(enemy))
-	check(player.collision_mask == 5, "then enemies block the way again")
 	await clear_enemy()
 	player.position = at(-3, 0)
 	await frames(90)
@@ -408,6 +329,7 @@ func _test_rolling_pin() -> void:
 	await click(MOUSE_BUTTON_RIGHT)
 	await frames(30)
 	check(absf(player.position.x - at(0.8, 0).x) < 6.0, "it covers 3.8 tiles (%.2f)" % (player.position.x / TILE + 3.0))
+	check(player.collision_mask == 5, "then enemies block the way again")
 
 
 func _test_pot_lid() -> void:
@@ -587,22 +509,36 @@ func _test_dummy() -> void:
 
 func _test_new_reaction() -> void:
 	await tap(KEY_C)
-	await drag(await card_at("egg:2"), slot_at("main_dish/protein/0"))
-	await drag(await card_at("chili:2"), slot_at(MAIN_SLOT))
-	await drag(await card_at("salt:3"), slot_at("main_dish/spice/1"))
-	await drag(await card_at("vinegar:3"), slot_at("drink/liquid/0"))
+	await choose("egg:2", "main_dish/protein/0")
+	await choose("chili:2", MAIN_SLOT)
+	await choose("salt:3", "main_dish/spice/1")
+	await choose("vinegar:3", "drink/liquid/0")
 	check(main.station.slots["main_dish/protein/0"]._hint.text == "???", "unknown shows ???")
 	await shot("station")
 	await _eat()
+	check(not main.station.choice_list.get_children().is_empty(), "choices stay listed after eating")
 	check("Maillard" in main.station._news.text, "a new reaction is announced")
-	await drag(await card_at("egg:2"), slot_at("main_dish/protein/0"))
-	await drag(await card_at("chili:2"), slot_at(MAIN_SLOT))
-	await drag(await card_at("garlic:3"), slot_at("main_dish/extra/0"))
+	await choose("egg:2", "main_dish/protein/0")
+	await choose("chili:2", MAIN_SLOT)
+	await choose("garlic:3", "main_dish/extra/0")
+	await click_at(slot_at(MAIN_SLOT))
+	await click_at(slot_at(MAIN_SLOT), MOUSE_BUTTON_RIGHT)
+	check((await _hint_of("chili:2")).contains("makes Maillard"), "a choice says which known reaction it makes")
+	await shot("station_choices")
+	await choose("chili:2", MAIN_SLOT)
 	check(main.station.slots["main_dish/protein/0"]._hint.text != "???", "known after eating")
 	await shot("station_known")
 	main.run.cooking.eat()
 	await eat({SIDE_SLOT: PRIME})
 	await tap(KEY_C)
+
+
+func _hint_of(item: String) -> String:
+	await card_at(item)
+	for card: Control in main.station.choice_list.get_children():
+		if card.item == item:
+			return card.hint.text
+	return ""
 
 
 func _test_death_keeps_run() -> void:

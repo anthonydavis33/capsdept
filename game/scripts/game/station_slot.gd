@@ -7,9 +7,17 @@ const Cooking := preload("res://scripts/core/cooking.gd")
 
 const EMPTY := Color(0.17, 0.18, 0.21)
 const FILLED := Color(0.24, 0.36, 0.27)
+const NOTHING := Color(0.11, 0.115, 0.135)
+const BORDER := Color(1.0, 0.85, 0.3)
 const OPEN := Color(0.2, 0.42, 0.62)
 
+signal chosen
+
 var slot: String
+var selected := false:
+	set(value):
+		selected = value
+		_style.set_border_width_all(3 if value else 0)
 var _cooking: Cooking
 var _style := StyleBoxFlat.new()
 var _icon := TextureRect.new()
@@ -21,8 +29,9 @@ var _hint := Label.new()
 func setup(cooking: Cooking, which: String) -> void:
 	_cooking = cooking
 	slot = which
-	custom_minimum_size = Vector2(98, 82)
+	custom_minimum_size = Vector2(92, 82)
 	_style.set_corner_radius_all(6)
+	_style.border_color = BORDER
 	_style.set_content_margin_all(4)
 	add_theme_stylebox_override("panel", _style)
 	_icon.texture_filter = TEXTURE_FILTER_NEAREST
@@ -51,11 +60,32 @@ func refresh() -> void:
 	var item: String = _cooking.slotted.get(slot, "")
 	_icon.texture = null if item.is_empty() else Data.icon(item)
 	_name.text = "" if item.is_empty() else Data.item_name(item)
-	_hint.text = "" if item.is_empty() else _cooking.slot_hint(slot)
-	var useless := _hint.text in ["No effect yet", "Adds nothing"]
-	var unknown := _hint.text == "???"
-	_hint.modulate = Color(1.0, 0.7, 0.3) if useless else Color(0.7, 0.75, 1.0) if unknown else Color(0.6, 1.0, 0.6)
-	_style.bg_color = EMPTY if item.is_empty() else FILLED
+	if item.is_empty():
+		var kinds := {}
+		for choice in _cooking.choices(slot):
+			kinds[Data.ingredient_of(choice).name] = true
+		_hint.text = "nothing fits" if kinds.is_empty() else "%d to try" % kinds.size()
+		_hint.modulate = Color(1, 1, 1, 0.35 if kinds.is_empty() else 0.75)
+		_style.bg_color = NOTHING if kinds.is_empty() else EMPTY
+		return
+	_hint.text = _cooking.slot_hint(slot)
+	_hint.modulate = hint_color(_hint.text)
+	_style.bg_color = FILLED
+
+
+static func hint_color(hint: String) -> Color:
+	if hint in ["No effect yet", "Adds nothing"]:
+		return Color(1.0, 0.7, 0.3)
+	return Color(0.7, 0.75, 1.0) if hint.begins_with("???") else Color(0.6, 1.0, 0.6)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			chosen.emit()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			chosen.emit()
+			_cooking.take_out(slot)
 
 
 func _notification(what: int) -> void:
