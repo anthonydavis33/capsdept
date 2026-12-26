@@ -1,0 +1,32 @@
+{
+	"player": {
+		"stats": {"max_health": 100, "attack_damage": 10, "move_speed": 600},
+		"turn_speed": 20,
+		"attack_interval": 0.4,
+		"shot_speed": 1800,
+		"shot_range": 900
+	},
+	"enemy": {
+		"stats": {"max_health": 50, "attack_damage": 15, "move_speed": 450},
+		"turn_speed": 10,
+		"notice_range": 800,
+		"attack_range": 150,
+		"attack_interval": 1.5,
+		"windup": 0.5,
+		"swing_forward": 110,
+		"swing_radius": 90,
+		"respawn_seconds": 3,
+		"drop": {"id": "pepper", "quality": 2, "count": 1}
+	},
+	"effects": {
+		"fire": {"name": "Fire", "hint": "Hits burn", "damage": 2, "interval": 0.5, "ticks": 6}
+	},
+	"stat_names": {"max_health": "health", "attack_damage": "damage", "move_speed": "speed"},
+	"starting_stock": [
+		{"id": "pepper", "quality": 1, "count": 3},
+		{"id": "pepper", "quality": 2, "count": 3},
+		{"id": "pepper", "quality": 3, "count": 3}
+	],
+	"camera": {"distance": 800, "tilt_degrees": 60},
+	"restart_seconds": 1.5
+}

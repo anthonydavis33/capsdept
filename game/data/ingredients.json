@@ -1,0 +1,11 @@
+{
+	"pepper": {
+		"name": "Pepper",
+		"food_tags": ["spice"],
+		"fits": ["spice", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"grants": ["fire"]},
+			"side": {"stats": {"move_speed": [60, 90, 120]}}
+		}
+	}
+}

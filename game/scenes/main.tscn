@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/main.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/game/station.gd" id="station"]
+
+[node name="Main" type="Node"]
+process_mode = 3
+script = ExtResource("script")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Info" type="Label" parent="Hud"]
+offset_left = 16.0
+offset_top = 12.0
+theme_override_font_sizes/font_size = 18
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+
+[node name="Keys" type="Label" parent="Hud"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -40.0
+offset_bottom = -12.0
+text = "WASD move   Mouse aim   Left mouse attack   C cooking station   F1 debug text"
+
+[node name="StationLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Station" type="Control" parent="StationLayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("station")

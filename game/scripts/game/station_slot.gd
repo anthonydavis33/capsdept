@@ -1,0 +1,81 @@
+extends PanelContainer
+## One sub-slot. It only shows what Cooking says is in it, so it can't disagree with the rules.
+## Drag data is {"item": String, "from": slot, or "" for stock}.
+
+const Data := preload("res://scripts/core/data.gd")
+const Cooking := preload("res://scripts/core/cooking.gd")
+
+const EMPTY := Color(0.17, 0.18, 0.21)
+const FILLED := Color(0.24, 0.36, 0.27)
+const OPEN := Color(0.2, 0.42, 0.62)
+
+var slot: String
+var _cooking: Cooking
+var _style := StyleBoxFlat.new()
+var _type := Label.new()
+var _name := Label.new()
+var _hint := Label.new()
+
+
+func setup(cooking: Cooking, which: String) -> void:
+	_cooking = cooking
+	slot = which
+	custom_minimum_size = Vector2(98, 68)
+	_style.set_corner_radius_all(6)
+	_style.set_content_margin_all(4)
+	add_theme_stylebox_override("panel", _style)
+	var box := VBoxContainer.new()
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 0)
+	add_child(box)
+	for label: Label in [_type, _name, _hint]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 13 if label == _name else 11)
+		box.add_child(label)
+	_type.text = Data.type_of(slot).capitalize()
+	_type.modulate.a = 0.6
+	_cooking.changed.connect(refresh)
+	refresh()
+
+
+func refresh() -> void:
+	var item: String = _cooking.slotted.get(slot, "")
+	_name.text = "" if item.is_empty() else Data.item_name(item)
+	_hint.text = "" if item.is_empty() else _cooking.slot_hint(slot)
+	var useless := _hint.text in ["No effect yet", "Adds nothing"]
+	_hint.modulate = Color(1.0, 0.7, 0.3) if useless else Color(0.6, 1.0, 0.6)
+	_style.bg_color = EMPTY if item.is_empty() else FILLED
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN and _can_drop_data(Vector2.ZERO, get_viewport().gui_get_drag_data()):
+		_style.bg_color = OPEN
+	elif what == NOTIFICATION_DRAG_END and _cooking != null:
+		refresh()
+
+
+func _get_drag_data(_at: Vector2) -> Variant:
+	if not _cooking.slotted.has(slot):
+		return null
+	var item := _cooking.slotted[slot]
+	set_drag_preview(make_preview(item))
+	return {"item": item, "from": slot}
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.has("item") and data.from != slot and Data.fits(data.item, slot)
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	if data.from == "":
+		_cooking.place(data.item, slot)
+	else:
+		_cooking.move(data.from, slot)
+
+
+static func make_preview(item: String) -> Control:
+	var label := Label.new()
+	label.text = Data.item_name(item)
+	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	return label
