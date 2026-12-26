@@ -168,7 +168,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 21 and Data.pantry().size() == 10, "ten ingredients, and eleven only from enemies")
+	check(Data.ingredients.size() == 24 and Data.pantry().size() == 10, "ten ingredients, and fourteen only from enemies")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -509,6 +509,7 @@ func _test_enemy_groups() -> void:
 	for kind in EnemyGroup.kinds():
 		check(Data.biomes.values().any(func(biome: Dictionary) -> bool: return kind in biome.enemies), kind + " lives in some biome")
 	check(seen.size() == EnemyGroup.kinds().size() and not seen.has("pea"), "every kind turns up, and peas only from a pod")
+	check(not seen.has("dough_half") and not seen.has("dough_quarter"), "and small dough only from a big one")
 
 
 func _test_theft() -> void:
@@ -654,7 +655,7 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 8 * 14 + 6, "118 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 9 * 16 + 6, "150 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
 			var c := RunState.new().cooking

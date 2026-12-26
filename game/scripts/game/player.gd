@@ -15,6 +15,7 @@ const CHEST := Attacks.CHEST
 const SWING_SHOWN := Attacks.SWING_SHOWN
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
 const BUFFER_SECONDS := 0.2
+const HELD_COLOR := Color(1.0, 0.75, 0.35)
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
 var run: RunState
@@ -29,6 +30,8 @@ var _secondary_wait := 0.0
 var _swing_shown := 0.0
 var _secondary_shown := 0.0  # it's in hand for a moment after using it
 var _pulled := Vector2.ZERO
+var _held_left := 0.0  # something holds on to you
+var _hold_safe := 0.0  # before anything can again
 var _charge_left := 0.0
 var _charge_velocity := Vector2.ZERO
 var _charge_touched: Array[Node2D] = []
@@ -67,6 +70,23 @@ func pull(way: Vector2) -> void:
 	_pulled = way
 
 
+## Can't walk for a while, unless a dash or a charge gets you free. Returns whether it worked.
+func hold(seconds: float) -> bool:
+	if _safe_left > 0.0 or _hurt_safe > 0.0 or _hold_safe > 0.0 or _dash_left > 0.0 or vitals.is_dead():
+		return false
+	_held_left = seconds
+	_hold_safe = seconds + _stats.hold_safe_seconds
+	return true
+
+
+func let_go() -> void:
+	_held_left = 0.0
+
+
+func is_held() -> bool:
+	return _held_left > 0.0
+
+
 func _on_loadout_changed() -> void:
 	_charge_left = 0.0
 	sprite.texture = Data.chef_art(run.chef)
@@ -85,6 +105,7 @@ func _on_eaten() -> void:
 
 func start_room() -> void:
 	blocks = int(run.stat("room_block"))
+	let_go()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -106,6 +127,8 @@ func _physics_process(delta: float) -> void:
 	dodge_wait = maxf(dodge_wait - delta, 0.0)
 	_safe_left = maxf(_safe_left - delta, 0.0)
 	_hurt_safe = maxf(_hurt_safe - delta, 0.0)
+	_hold_safe = maxf(_hold_safe - delta, 0.0)
+	_held_left = maxf(_held_left - delta, 0.0)
 
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_aim()
@@ -114,6 +137,8 @@ func _physics_process(delta: float) -> void:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
 	velocity = direction * Data.pixels(run.stat("move_speed")) + _pulled
 	_pulled = Vector2.ZERO
+	if is_held():
+		velocity = Vector2.ZERO
 	if _charge_left > 0.0:
 		velocity = _charge_velocity
 	if _dash_left > 0.0:
@@ -154,6 +179,8 @@ func _physics_process(delta: float) -> void:
 	_show_weapon()
 	if _safe_left > 0.0:
 		sprite.modulate = SAFE_COLOR
+	elif is_held():
+		sprite.modulate = HELD_COLOR
 	elif _hurt_safe > 0.0 and fmod(_hurt_safe, BLINK_SECONDS * 2.0) < BLINK_SECONDS:
 		sprite.modulate.a = 0.35
 
@@ -202,6 +229,7 @@ func _use(dish: String) -> void:
 
 ## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.
 func _charge(weapon: Dictionary) -> void:
+	let_go()
 	_charge_left = weapon.seconds
 	_charge_velocity = aim_direction * Data.pixels(weapon.distance) / _charge_left
 	_charge_touched.clear()
@@ -217,6 +245,7 @@ func _charge_into_enemies() -> void:
 ## A dash that nothing can hit at first and that goes through enemies.
 func _dodge(direction: Vector2) -> void:
 	_pressed.erase("dodge")
+	let_go()
 	dodge_wait = maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown)
 	_safe_left = run.stat("dodge_safety")
 	_dash_left = _stats.dodge_seconds

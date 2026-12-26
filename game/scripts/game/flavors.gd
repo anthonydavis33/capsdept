@@ -12,6 +12,8 @@ const Shot := preload("res://scripts/game/shot.gd")
 const Patch := preload("res://scripts/game/patch.gd")
 const Strings := preload("res://scripts/game/strings.gd")
 const Imp := preload("res://scripts/game/imp.gd")
+const Spines := preload("res://scripts/game/spines.gd")
+const Doughball := preload("res://scripts/game/doughball.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHOTS := "flavor_shots"
@@ -28,6 +30,7 @@ const SNEEZE := Color(0.9, 0.9, 0.9, 0.45)
 const WHIRL := Color(0.25, 0.65, 0.95, 0.4)
 const WINE := Color(0.6, 0.12, 0.3, 0.45)
 const ECHO := Color(1.0, 1.0, 1.0, 0.4)
+const SPINES := Color(1.0, 0.75, 0.35, 0.55)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
 const FLASH_SHOWN := 0.14
@@ -122,6 +125,8 @@ func _do(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vec
 			"roll": _roll(dish, rules, level, spot, way, victims, amount)
 			"whirlpool": _whirlpool(form, rules, level, spot)
 			"tipsy": _tipsy(dish, rules, level, spot, victims, amount)
+			"spines": _spines(dish, rules, level, spot, victims, amount)
+			"doughballs": _doughballs(dish, rules, level, spot, victims, amount)
 
 
 ## Along the way it's heading, or one bigger puddle if it isn't heading anywhere.
@@ -330,6 +335,51 @@ func _tipsy(dish: String, rules: Dictionary, seconds: float, spot: Vector2, vict
 	for enemy in _near(spot, rules.radius) + victims:
 		if enemy.has_method("make_tipsy"):
 			enemy.make_tipsy(seconds, rules, bump)
+
+
+## Sticks one in everyone there. The third bursts, which hurts others around too.
+func _spines(dish: String, rules: Dictionary, size: float, spot: Vector2, victims: Array[Node2D], amount: float) -> void:
+	var there := _near(spot, rules.radius)
+	for victim in victims:
+		if victim not in there:
+			there.append(victim)
+	for enemy in there:
+		if not is_instance_valid(enemy) or enemy.vitals.is_dead():
+			continue  # an earlier burst got it
+		var spines: Spines = null
+		for node in enemy.get_children():
+			if node is Spines and not node.is_queued_for_deletion():
+				spines = node
+		if spines == null:
+			spines = Spines.new()
+			enemy.add_child(spines)
+		spines.add_one(rules.seconds)
+		if spines.count < int(rules.needs):
+			continue
+		spines.queue_free()
+		var centre := enemy.global_position
+		var radius: float = rules.burst_radius + rules.radius_per_size * size
+		Feel.sound("explode", 1.4)
+		_flash(centre, Data.pixels(radius), SPINES)
+		for other in _near(centre, radius):
+			var hit := Hit.new(amount * rules.damage)
+			hit.push = centre.direction_to(other.global_position) * Data.pixels(rules.push)
+			_hurt(dish, hit, other)
+
+
+func _doughballs(dish: String, rules: Dictionary, count: float, spot: Vector2, _victims: Array[Node2D], amount: float) -> void:
+	var turn := randf() * TAU
+	for i in int(count):
+		if get_tree().get_nodes_in_group(Doughball.BALLS).size() >= int(Data.twists.most_doughballs):
+			return
+		var ball := Doughball.new()
+		var way := Vector2.from_angle(turn + TAU * i / int(count))
+		ball.setup(spot + way * 10.0, way, rules, func(enemy: Node2D, size: int, heading: Vector2) -> void:
+			Feel.sound("hit", 0.9)
+			var hit := Hit.new(amount * rules.damage * size)
+			hit.push = heading * Data.pixels(rules.push) * sqrt(size)
+			_hurt(dish, hit, enemy))
+		_attacks.add(ball)
 
 
 # What the flavors above are made of.

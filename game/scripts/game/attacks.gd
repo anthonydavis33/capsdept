@@ -14,6 +14,7 @@ const Bomb := preload("res://scripts/game/bomb.gd")
 const Claws := preload("res://scripts/game/claws.gd")
 const Leftover := preload("res://scripts/game/leftover.gd")
 const PUFFBALL := preload("res://art/effects/puffball.png")
+const Jet := preload("res://scripts/game/jet.gd")
 const Bloom := preload("res://scripts/game/bloom.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
@@ -71,6 +72,8 @@ func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 
 				_throw_bomb(dish, weapon, from, goal, beside, power * _side_power(i), _from(i))
 	if run.twist(dish, "claws") > 0.0:
 		_claws(dish, weapon, from, aim, goal, power)
+	if run.twist(dish, "jet") > 0.0:
+		_blow_steam(dish, from, aim, power)
 	return lid
 
 
@@ -391,6 +394,24 @@ func _claws(dish: String, weapon: Dictionary, from: Vector2, aim: Vector2, goal:
 	var claws := Claws.new()
 	claws.setup(from, spot, rules.bow, rules.seconds, radius, on_pass, on_snap)
 	add(claws)
+
+
+## One at a time per dish, however fast the weapon is.
+func _blow_steam(dish: String, from: Vector2, aim: Vector2, power: float) -> void:
+	var group := "jets/" + dish
+	if not get_tree().get_nodes_in_group(group).is_empty():
+		return
+	var rules: Dictionary = Data.twists.forms.jet
+	var jet := Jet.new()
+	jet.setup(from, aim, run.twist(dish, "jet") * Data.TILE_PIXELS, rules.seconds, rules.again, func(enemy: Node2D, way: Vector2) -> void:
+		var hit := make_hit(dish, way, power * rules.damage)
+		hit.push = way * Data.pixels(rules.push)
+		hit.weight = 0.1
+		strike(dish, hit, enemy, 0, From.AFTER),
+	func(end: Vector2, touched: Array[Node2D]) -> void:
+		flavors.moment(dish, "jet", end, aim, touched, run.weapon_damage(dish) * power))
+	jet.add_to_group(group)
+	add(jet)
 
 
 func add(node: Node2D) -> void:

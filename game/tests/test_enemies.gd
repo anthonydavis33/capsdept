@@ -34,6 +34,13 @@ func _run() -> void:
 	await _test_carrot()
 	await _test_chili()
 	await _test_rat()
+	await _test_lemon()
+	await _test_kettle()
+	await _test_kettle_cover()
+	await _test_pufferfish()
+	await _test_honey()
+	await _test_dough()
+	await _test_dough_joins()
 	await _test_beetrice()
 	await _test_calamari()
 	await _test_baron()
@@ -629,6 +636,227 @@ func _test_rat() -> void:
 	await frames(2)
 
 
+func _test_lemon() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(-4, 3))
+	main._clear_shots()
+	var lemon := await new_enemy(at(4, 3), "lemon")
+	lemon._cooldown = 0.0
+	await until(lemon, Enemy.State.WINDUP)
+	await until(lemon, Enemy.State.CHASE)
+	await frames(25)
+	await shot("lemon_lob")
+	check(player.vitals.health == 100.0, "the juice takes a while to land")
+	lemon.asleep = 1000.0
+	await frames(30)
+	check(player.vitals.health == 86.0, "standing still costs 14 (%s)" % player.vitals.health)
+	await frames(50)
+	await shot("lemon_puddle")
+	check(player.vitals.health == 79.0, "and the puddle 7 more (%s)" % player.vitals.health)
+	# It lands even if the lemon is gone, but not on someone who left.
+	main._clear_shots()
+	await ready_player(at(-4, 3))
+	lemon._lob(player.global_position, 0.0)
+	lemon.take_hit(Hit.new(1000.0))
+	await frames(2)
+	player.global_position = at(-9, 3)
+	await frames(70)
+	check(get_nodes_in_group("shots").size() == 1 and player.vitals.health == 100.0, "stepping away dodges it")
+	# On the move, the second one lands ahead.
+	main._clear_shots()
+	await ready_player(at(-6, 3))
+	lemon = await new_enemy(at(4, -3), "lemon")
+	lemon._cooldown = 1.0
+	key(KEY_D, true)
+	await until(lemon, Enemy.State.WINDUP)
+	await until(lemon, Enemy.State.CHASE)
+	var spots := get_nodes_in_group("shots").map(func(node: Node2D) -> float: return node.global_position.x)
+	key(KEY_D, false)
+	check(spots.size() == 2 and absf(spots[1] - spots[0]) > 3.0 * TILE, "one at you and one ahead (%s)" % [spots])
+	main._clear_shots()
+	await ready_player(at(3, -3))
+	var before := lemon.global_position.distance_to(player.global_position)
+	await frames(60)
+	check(lemon.global_position.distance_to(player.global_position) > before, "it keeps away")
+	main._clear_shots()
+
+
+func _test_kettle() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	var kettle := await new_enemy(at(-5, 3), "kettle")
+	await until(kettle, Enemy.State.WINDUP)
+	await frames(30)
+	check(player.vitals.health == 100.0, "whistling doesn't hurt")
+	await until(kettle, Enemy.State.OPEN)
+	await frames(4)
+	await shot("kettle_steam")
+	check(player.vitals.health == 85.0, "standing in the steam costs 15 (%s)" % player.vitals.health)
+	check(kettle._steam.reach > 17.0 * TILE, "it goes on to the wall (%.1f)" % (kettle._steam.reach / TILE))
+	# Close to it, even a slow walk round is faster than it turns.
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	kettle = await new_enemy(at(-2, 3), "kettle")
+	await until(kettle, Enemy.State.WINDUP)
+	player.global_position = kettle.global_position + Vector2(0, 2.0 * TILE)
+	await until(kettle, Enemy.State.OPEN)
+	var angle := PI / 2.0
+	while kettle.state == Enemy.State.OPEN:
+		angle += 0.4 * 600.0 / 100.0 / 2.0 / 60.0  # 40% of walking speed, at two tiles
+		player.global_position = kettle.global_position + Vector2.from_angle(angle) * 2.0 * TILE
+		await frames(1)
+	check(player.vitals.health == 100.0, "walking round with it is safe (%s)" % player.vitals.health)
+	check(kettle.state == Enemy.State.DIZZY and kettle._steam == null, "then it cools down")
+	await until(kettle, Enemy.State.CHASE)
+
+
+func _test_kettle_cover() -> void:
+	var player := main.player
+	await clear_enemy()
+	var crate := Vector2i.MAX
+	for cell in main.room.tiles.get_used_cells():
+		if main.room.is_solid(cell) and not main.room.is_door(cell) and absi(cell.x) < 11:
+			crate = cell
+			break
+	var middle: Vector2 = main.room.centre_of(crate)
+	await ready_player(middle + Vector2(-1.2 * TILE, 0))
+	var kettle := await new_enemy(middle + Vector2(3.0 * TILE, 0), "kettle")
+	kettle.state = Enemy.State.WINDUP
+	kettle._state_left = 0.02
+	kettle.facing = Vector2.LEFT
+	await until(kettle, Enemy.State.OPEN)
+	await frames(60)
+	check(player.vitals.health == 100.0 and kettle._steam.reach < 3.0 * TILE, "a crate stops the steam (%s)" % player.vitals.health)
+	kettle.take_hit(Hit.new(1000.0))
+	await frames(2)
+
+
+func _test_pufferfish() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(-3, 3))
+	main._clear_shots()
+	var fish := await new_enemy(at(-2, 3), "pufferfish")
+	await frames(60)
+	check(player.vitals.health == 100.0 and get_nodes_in_group("shots").is_empty(), "leaves you alone")
+	for i in 5:
+		fish.take_hit(Hit.new(10.0))
+		await frames(48)  # as slow as the Frying Pan
+	check(lost(fish) == 50.0 and fish.state == Enemy.State.CHASE, "slow hits don't anger it")
+	for i in 3:
+		check(fish.state == Enemy.State.CHASE, "%d quick ones don't yet" % i)
+		fish.take_hit(Hit.new(5.0))
+		await frames(12)
+	check(fish.state == Enemy.State.WINDUP, "three quick ones do")
+	fish.take_hit(Hit.new(100.0))
+	check(lost(fish) == 65.0, "and nothing gets through while it's puffed up (%s)" % lost(fish))
+	await shot("pufferfish_puffed")
+	await until(fish, Enemy.State.OPEN)
+	await frames(1)
+	check(get_nodes_in_group("shots").size() == 12, "it fires 12 spikes (%d)" % get_nodes_in_group("shots").size())
+	await frames(6)
+	await shot("pufferfish_spikes")
+	await frames(20)
+	check(player.vitals.health == 86.0, "a spike costs 14 (%s)" % player.vitals.health)
+	for i in 4:
+		fish.take_hit(Hit.new(5.0))
+		await frames(3)
+	check(fish.state == Enemy.State.OPEN and lost(fish) == 85.0, "flat, it doesn't mind")
+	await until(fish, Enemy.State.CHASE)
+	main._clear_shots()
+
+
+func _test_honey() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	var honey := await new_enemy(at(-4, 3), "honey")
+	await until(honey, Enemy.State.ROLL)
+	await until(honey, Enemy.State.OPEN)
+	check(player.is_held() and player.vitals.health == 100.0, "it holds on, which doesn't hurt")
+	var from := player.global_position
+	key(KEY_D, true)
+	await frames(30)
+	await shot("honey_hold")
+	check(player.global_position.distance_to(from) < 2.0, "you can't walk")
+	await frames(60)
+	key(KEY_D, false)
+	check(not player.is_held() and player.global_position.x > from.x + 10.0, "it lets go by itself")
+	check(not player.hold(1.0), "and nothing can hold you right after")
+	await ready_player(at(0, 3))
+	await frames(60)
+	honey = await new_enemy(at(-4, 3), "honey")
+	await until(honey, Enemy.State.OPEN)
+	from = player.global_position
+	key(KEY_D, true)
+	await tap(KEY_SPACE)
+	await frames(14)
+	key(KEY_D, false)
+	check(not player.is_held() and player.global_position.x > from.x + 2.0 * TILE, "a dash gets you free")
+	await frames(3)
+	check(honey.state == Enemy.State.CHASE and honey._cooldown > 2.0, "and it has to rest")
+	await ready_player(at(0, 3))
+	await frames(120)
+	honey = await new_enemy(at(-4, 3), "honey")
+	await until(honey, Enemy.State.OPEN)
+	honey.take_hit(Hit.new(1000.0))
+	check(not player.is_held(), "killing it does too")
+	await frames(2)
+
+
+func _test_dough() -> void:
+	await clear_enemy()
+	await ready_player(at(-11, 3))
+	var dough := await new_enemy(at(3, 3), "dough")
+	check(dough.ingredient() == "bread", "the big one drops bread")
+	dough.take_hit(Hit.new(1000.0))
+	await frames(12)
+	var halves := main.room.enemies.duplicate()
+	check(halves.size() == 2 and halves.all(func(piece: Enemy) -> bool: return piece.vitals.max_health == 45.0 and piece.ingredient() == ""), "it splits in two, which drop nothing (%d)" % halves.size())
+	check(halves[0].global_position.distance_to(halves[1].global_position) > 1.3 * TILE, "that fly apart")
+	await shot("dough_split")
+	for piece: Enemy in halves:
+		piece.take_hit(Hit.new(1000.0))
+	await frames(12)
+	var quarters := main.room.enemies.duplicate()
+	check(quarters.size() == 4, "then in four (%d)" % quarters.size())
+	for piece: Enemy in quarters:
+		piece.take_hit(Hit.new(1000.0))
+	await frames(2)
+	check(main.room.enemies.is_empty(), "and that's it")
+	# It fights, too.
+	await ready_player(at(0, 3))
+	dough = await new_enemy(at(-4, 3), "dough")
+	await until(dough, Enemy.State.ROLL)
+	await until(dough, Enemy.State.CHASE)
+	check(main.player.vitals.health == 84.0, "its hop costs 16 (%s)" % main.player.vitals.health)
+
+
+func _test_dough_joins() -> void:
+	await clear_enemy()
+	await ready_player(at(-11, 3))
+	var pieces: Array[Enemy] = [add_enemy("dough_half", at(3, 3)), add_enemy("dough_half", at(3, 4))]
+	for piece in pieces:
+		piece._stats = piece._stats.duplicate()
+		piece._stats.stats = {"max_health": 45, "attack_damage": 0, "move_speed": 0}
+	pieces[1]._stats = pieces[0]._stats
+	pieces[0].take_hit(Hit.new(15.0))
+	await frames(110)
+	check(main.room.enemies.size() == 2, "pieces don't join right away")
+	await frames(60)
+	check(main.room.enemies.size() == 1 and main.room.enemies[0]._stats.name == "Dough", "but they do if they stay together")
+	check(main.room.enemies[0].vitals.health == 75.0 and main.room.enemies[0].ingredient() == "", "with what health they had left, and no second drop (%s)" % main.room.enemies[0].vitals.health)
+	await shot("dough_joined")
+	pieces = [await new_enemy(at(3, 2), "dough_quarter"), add_enemy("dough_quarter", at(3, 5))]
+	for piece in pieces:
+		piece._stats = piece._stats.duplicate()
+		piece._stats.stats = {"max_health": 18, "attack_damage": 0, "move_speed": 0}
+	await frames(170)
+	check(main.room.enemies.size() == 2, "kept apart, they don't")
+
+
 func _test_beetrice() -> void:
 	var player := main.player
 	await ready_player(at(-8, 1))
@@ -822,10 +1050,10 @@ func _test_practice_turns() -> void:
 	await ready_player(at(-10, 3))
 	main.room._practice_turn = 0
 	var seen: Array[String] = []
-	for i in 11:
+	for i in 16:
 		await tap(KEY_F6)
 		seen.append(main.message.text.trim_prefix("Now fighting: ").trim_suffix("."))
-	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat"], "F6 goes through every kind (%s)" % [seen])
+	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat", "Lemon", "Kettle", "Pufferfish", "Honey", "Dough"], "F6 goes through every kind (%s)" % [seen])
 	for i in 6:
 		await tap(KEY_F6)
 	check(main.room.enemies.size() == 2, "garlic brings someone to protect")

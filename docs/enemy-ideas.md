@@ -18,12 +18,12 @@ The list comes from reading about enemies in The Binding of Isaac: Rebirth, Ente
 | Opens and closes | Wait for the moment | Host (Isaac), Lead Maiden (Gungeon) | **Clam**, built |
 | Burrower | Keep moving, watch the floor | Lump, Para-Bite (Isaac), Tarnisher (Gungeon) | **Carrot**, built |
 | Trail or puddles | Plan where you walk | Dump, Cyclopia (Isaac), Gigantic Vermin (Hades) | **Chili**, built |
-| Beam | Move around it, use cover | Vis (Isaac), Brimstone (Hades) | Kettle |
-| Reacts to hits | Stop attacking | Faceless, Blurb (Isaac), Chancellor (Gungeon) | Pufferfish |
+| Beam | Move around it, use cover | Vis (Isaac), Brimstone (Hades) | **Kettle**, built |
+| Reacts to hits | Stop attacking | Faceless, Blurb (Isaac), Chancellor (Gungeon) | **Pufferfish**, built |
 | Runaway with loot | Chase it, or let it go | Chance Kin (Gungeon), Keeper, which knocks coins out of you (Isaac) | **Rat**, built |
-| Grabber | Kill it before the others arrive | Wringer (Hades) | Honey |
-| Lobber | Leave the marked spot; cover doesn't help | Inferno Bomber (Hades), Grunt's grenades (Nuclear Throne) | Lemon |
-| Splitter | Handle a growing crowd | Blobulon (Gungeon), Big Spider (Isaac) | Dough |
+| Grabber | Kill it before the others arrive | Wringer (Hades) | **Honey**, built |
+| Lobber | Leave the marked spot; cover doesn't help | Inferno Bomber (Hades), Grunt's grenades (Nuclear Throne) | **Lemon**, built |
+| Splitter | Handle a growing crowd | Blobulon (Gungeon), Big Spider (Isaac) | **Dough**, built |
 | Sniper | Break the line of sight | Sniper Shell, Professional (Gungeon) | Left out |
 | Vanishes and reappears | React fast | Wizoob (Isaac), Elite Shielder (Nuclear Throne) | Left out |
 | Can't be killed | Work around it | Stone Grimace, Death's Head (Isaac) | Room hazards |
@@ -67,17 +67,20 @@ Every attack is shown first and can be dodged. All three chefs must be able to b
 - *Learn:* is it worth chasing with other enemies around?
 - This one fits us better than the games it came from, because our whole run is about getting your bag home. It should be rare.
 
-### Later
+**10. Lemon, the lobber.** Keeps its distance and throws juice over crates at marked spots: one at you, and one where you're heading if you're moving. The puddles sting for 4 seconds.
+- *Learn:* leave the marked spot, and don't just run straight on. Cover doesn't help.
 
-**10. Lemon, the lobber.** Throws juice over crates at a marked spot. The puddle stays a while.
+**11. Kettle, the beam.** Plants itself, whistles, then blows a long jet of steam that slowly turns after you for 2.6 seconds. Crates stop it. Then it cools down.
+- *Learn:* get close and walk around with it, or dash through. From far away you can't outrun it.
 
-**11. Kettle, the beam.** Plants itself, whistles, then turns slowly while blowing a long jet of steam. Crates stop it. Walk around with it, or dash through.
+**12. Pufferfish, the one that hits back.** Slow and harmless until hit. Three hits less than 0.7 seconds apart puff it up: nothing gets through, and it fires 12 spikes all around. Then it's flat for a moment and doesn't mind being hit.
+- *Learn:* stop attacking for a moment. The Frying Pan is slow enough to never anger it, so this is Enoki's hard enemy and Portobello's easy one.
 
-**12. Pufferfish, the one that hits back.** Slow and harmless until hit. Three quick hits puff it up and it fires spikes all around. Slow, strong hits are safe, so this is Enoki's hard enemy and Portobello's easy one.
+**13. Honey, the grabber.** Jumps at you and holds on for 1.2 seconds, or until you dash, charge or kill it. It does no damage itself, and nothing can hold you again for a second afterwards.
+- *Learn:* kill it before the others arrive, or save your dash for it.
 
-**13. Honey, the grabber.** Lunges at you. If it catches you, you're stuck until you dash or a second passes. It does no damage itself.
-
-**14. Dough, the splitter.** Splits in two, then four. Pieces that touch each other join up again.
+**14. Dough, the splitter.** Splits in two, then four. After 2 seconds, pieces of the same size that stay together join up again, with the health they had left. Only the first one drops anything.
+- *Learn:* push the pieces apart, and finish the small ones.
 
 ## Room hazards
 
@@ -103,13 +106,14 @@ The advice we found is to make enemies extreme instead of average, and to pair o
 | Tomato + Popcorn | Dodge one while leading the other into it |
 | Pea Pod + Onion | Peas push you out of the gaps between shots |
 | Clam + Chili | You need to be close on time, and the floor is on fire |
+| Honey + anything | It can't hurt you, but you can't walk away from what does |
 | Carrot + Egg | You want to stay and finish the Egg, but can't stand still |
 
 Rooms already limit how many kinds they mix. Later, a kind could first appear alone, so you can learn it.
 
 ## Open questions
 
-Decided: enemies drop their own ingredient. Lemon and Honey already exist as ingredients, and the other ideas need a new one.
+Decided: enemies drop their own ingredient. The Kettle drops Coffee, the Pufferfish Fish and the Dough Bread.
 
 1. Are a Crab, a Rat and a Kettle fine, or should every enemy be a vegetable or fruit?
 

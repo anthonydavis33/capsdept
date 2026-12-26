@@ -8,7 +8,7 @@
 			"room_heal": 0, "room_block": 0
 		},
 		"crit_multiplier": 2,
-		"hurt_safe_seconds": 0.5,
+		"hurt_safe_seconds": 0.5, "hold_safe_seconds": 1.0,
 		"dodge_seconds": 0.2,
 		"dodge_min_cooldown": 0.3,
 		"dodge_touch_radius": 90,
@@ -133,6 +133,59 @@
 			"attack_interval": 1.0,
 			"windup": 0.45, "hop_speed": 950, "hop_seconds": 0.28, "hop_radius": 45,
 			"run_speed": 520
+		},
+		"lemon": {
+			"name": "Lemon", "ingredient": "lemon", "weight": 2, "from_depth": 1, "most": 2,
+			"color": "#f5e042",
+			"stats": {"max_health": 90, "attack_damage": 14, "move_speed": 340},
+			"turn_speed": 10, "notice_range": 4000, "keep_away": 450, "attack_range": 1100, "attack_interval": 2.2,
+			"windup": 0.4, "flight_seconds": 0.85, "second_after": 0.25, "splash_radius": 120, "puddle_damage": 0.5,
+			"puddle_radius": 85, "puddle_seconds": 4
+		},
+		"kettle": {
+			"name": "Kettle", "ingredient": "coffee", "weight": 1.5, "from_depth": 2, "most": 1,
+			"color": "#a85a32",
+			"stats": {"max_health": 130, "attack_damage": 15, "move_speed": 260},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 600, "too_close": 0, "attack_interval": 1.0,
+			"windup": 0.9, "shown_length": 400, "blow_seconds": 2.6, "jet_radius": 45, "jet_length": 3000,
+			"jet_turn": 0.8, "cool_seconds": 1.6
+		},
+		"pufferfish": {
+			"name": "Pufferfish", "ingredient": "fish", "weight": 1.5, "from_depth": 2, "most": 2,
+			"color": "#e09a2c",
+			"stats": {"max_health": 150, "attack_damage": 14, "move_speed": 190},
+			"turn_speed": 6, "notice_range": 4000, "attack_range": 150, "too_close": 0, "attack_interval": 1,
+			"hits": 3, "counts_from": 3, "calm_seconds": 0.7, "windup": 0.6, "spikes": 12,
+			"spike_speed": 560, "spike_range": 1100, "flat_seconds": 1.5
+		},
+		"honey": {
+			"name": "Honey", "ingredient": "honey", "weight": 1.2, "from_depth": 2, "most": 1, "practice_with": "onion",
+			"color": "#f0a020",
+			"stats": {"max_health": 80, "attack_damage": 0, "move_speed": 420},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 260, "too_close": 0, "attack_interval": 1.4,
+			"windup": 0.55, "hop_speed": 950, "hop_seconds": 0.32, "hop_radius": 50, "hold_seconds": 1.2,
+			"rest_after_hold": 2.5
+		},
+		"dough": {
+			"name": "Dough", "ingredient": "bread", "weight": 1.5, "from_depth": 2, "most": 1,
+			"color": "#ecc890", "size": 1.25, "splits_into": "dough_half",
+			"stats": {"max_health": 110, "attack_damage": 16, "move_speed": 300},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 220, "too_close": 0, "attack_interval": 1.2,
+			"windup": 0.6, "hop_speed": 850, "hop_seconds": 0.32, "hop_radius": 60
+		},
+		"dough_half": {
+			"name": "Dough half",
+			"color": "#ecc890", "size": 0.9, "splits_into": "dough_quarter", "joins_into": "dough", "apart_seconds": 2, "join_seconds": 0.6,
+			"stats": {"max_health": 45, "attack_damage": 10, "move_speed": 370},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 190, "too_close": 0, "attack_interval": 1.2,
+			"windup": 0.5, "hop_speed": 850, "hop_seconds": 0.28, "hop_radius": 48
+		},
+		"dough_quarter": {
+			"name": "Dough quarter",
+			"color": "#ecc890", "size": 0.62, "joins_into": "dough_half", "apart_seconds": 2, "join_seconds": 0.6,
+			"stats": {"max_health": 18, "attack_damage": 6, "move_speed": 430},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 170, "too_close": 0, "attack_interval": 1.2,
+			"windup": 0.45, "hop_speed": 850, "hop_seconds": 0.25, "hop_radius": 38
 		},
 		"pea": {
 			"name": "Pea", "always_same": true,

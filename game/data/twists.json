@@ -12,6 +12,8 @@
 			"damage": 0.6, "radius": 110, "push": 60, "seconds": 0.8},
 		"puffballs": {"ingredient": "mushroom", "text": "leave up to %d puffballs to step on", "moment": "each pop", "from": 2, "per_level": 1, "limit": 8,
 			"damage": 0.7, "radius": 140, "push": 80, "arms_after": 0.7, "step_radius": 60, "seconds": 9},
+		"jet": {"ingredient": "coffee", "text": "blow a jet of steam, %d tiles long", "moment": "when the steam ends", "from": 3, "per_level": 1, "limit": 9,
+			"damage": 0.35, "seconds": 0.6, "again": 0.25, "push": 12},
 		"ghost": {"ingredient": "egg", "text": "leave a ghost that copies your attacks for %d s", "moment": "when it fades", "from": 2, "per_level": 1, "limit": 8,
 			"damage": 0.5, "delay": 0.12, "most": 3},
 		"blooms": {"ingredient": "beet_heart", "text": "grow up to %d flowers that shoot", "moment": "each flower's hit", "from": 0, "per_level": 1, "limit": 5,
@@ -42,6 +44,10 @@
 			"damage": 0.5, "speed": 950, "push": 40, "radius": 9},
 		"echo": {"ingredient": "salt", "text": "happens again %dx", "from": 0, "per_level": 1, "limit": 3, "step_gap": 200,
 			"delay": 0.35, "damage": 0.3, "radius": 100},
+		"spines": {"ingredient": "fish", "text": "sticks spines in enemies, and every third bursts, size %d", "from": 0, "per_level": 1, "limit": 6, "step_gap": 200,
+			"radius": 110, "seconds": 5, "needs": 3, "burst_radius": 100, "radius_per_size": 25, "damage": 1.2, "push": 70},
+		"doughballs": {"ingredient": "bread", "text": "sends out %d balls of dough, which join when they meet", "from": 0, "per_level": 1, "limit": 5, "step_gap": 300,
+			"damage": 0.45, "push": 35, "seconds": 4, "speed": 650},
 		"whirlpool": {"ingredient": "calamari", "text": "pulls enemies in for %.1f s", "from": 0.4, "per_level": 0.4, "limit": 3, "step_gap": 300,
 			"radius": 200, "speed": 450},
 		"tipsy": {"ingredient": "barons_wine", "text": "makes enemies stagger into each other for %.1f s", "from": 1, "per_level": 0.7, "limit": 4.5, "step_gap": 300,
@@ -62,5 +68,6 @@
 	"step_moment": "as you walk",
 	"most_patches": 70,
 	"most_shots": 70,
+	"most_doughballs": 24,
 	"most_echoes": 40
 }

@@ -55,9 +55,9 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Forms and flavors** (all in `twists.json`, all first guesses)
 - They change how you fight, not how much damage you do. They are the main reason to pick an ingredient, and its numbers are a small extra.
-- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 7 forms and 14 flavors are 98 attack pairs.
-- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), Mushroom leaves puffballs that pop when an enemy steps on them (each pop), and Beetrice's Heart grows flowers that shoot (each of their hits).
-- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking.
+- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 8 forms and 16 flavors are 128 attack pairs.
+- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), Mushroom leaves puffballs that pop when an enemy steps on them (each pop), Beetrice's Heart grows flowers that shoot (each of their hits), and Coffee blows a jet of steam that sweeps across where you aim (when it ends).
+- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking. Fish sticks spines in them, and every third one bursts. Bread sends out balls of dough that hop at the nearest enemy, and hit as one if they meet on the way.
 - A form alone works plainly. In an attack, a flavor without a form only has its simple effect, such as burning.
 - In Dessert the moment is each dash, and in Side it is every few steps, so flavors always work there. Pepper in Dessert fires your primary instead. Egg in Dessert leaves a ghost that copies your attacks at half power, and flavors happen again when it fades.
 - Special mixes do something extra: Sticky Shell (Clam, Honey), Popcorn (Corn, Butter), Crab Melt (Crab, Cheese), Deviled Egg (Egg, Chili), Stink Garden (Mushroom, Garlic) and Chowder (Clam, Corn, Lemon).
@@ -69,7 +69,8 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Need all their tags in one dish, nothing that blocks them, and at least two slotted items that take part. Two Garlics count, one doesn't.
 - Curdled needs Dairy plus either Acid or Citrus.
 - Pickle can only be made in Dessert, or in Drink with Vinegar and Tomato. Everywhere else, what it needs shares a single slot.
-- Oxidized (Alcohol and Acid, no Fat) halves the dish, and Fortified (Alcohol and Fat) gives health and healing hits. Only Baron's Wine is Alcohol. Bitter Finish waits for a Bitter ingredient.
+- Oxidized (Alcohol and Acid, no Fat) halves the dish, and Fortified (Alcohol and Fat) gives health and healing hits. Only Baron's Wine is Alcohol.
+- Bitter Finish (Bitter and Sweet) gives a lot of damage in an attack dish, but slows you down. Only Coffee is Bitter.
 
 **Discovery**
 - The station shows "???" until you've eaten that ingredient in that dish. Any quality counts.
@@ -78,7 +79,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - A reaction is only announced and shown once you've triggered it.
 
 **Ingredients from enemies** (their numbers are first guesses)
-- Tomato is Fruit and Acid, Onion is Allium, Crab is Protein, Peas are Protein and Starch, Corn is Starch and Sweet, Clam is Protein and Mineral, Carrot is Herb and Sweet, and Cheese is Dairy, Fat and Umami. So they set off reactions with what you already have, like Peas with Chili or Onion with Garlic.
+- Tomato is Fruit and Acid, Onion is Allium, Crab is Protein, Peas are Protein and Starch, Corn is Starch and Sweet, Clam is Protein and Mineral, Carrot is Herb and Sweet, Cheese is Dairy, Fat and Umami, Coffee is Bitter, Fish is Protein and Umami, and Bread is Starch. So they set off reactions with what you already have, like Peas with Chili or Onion with Garlic.
 - Each follows its enemy a little: Crab gives armor and a blocked hit, and Onion poisons. Peas and Corn are the first that fit Carb.
 
 **Numbers** are in `game/data`. They follow ingredients.md, except that its speed bonuses are multiplied by about 6, since +15 on 600 can't be felt, and Pepper keeps the version built in Unreal (Fire in Main Dish). Chili also adds a little damage in Main Dish, so it isn't the same as Pepper.
@@ -106,7 +107,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 **Biomes**
 - Garden, Shore and Cellar. Each is one cluster of rooms of random size (at least 4) and shape, anywhere in the dungeon, even right at the entrance. You don't know which one you're walking into: the map only colours rooms you've been in, and you're told the first time you find each.
 - Each has its own enemies, its own pantry for extra drops, one safe room and one miniboss at its farthest dead end.
-- Garden: Tomato, Carrot, Pea Pod and Chili, with Pepper, Chili and Honey. Shore: Crab, Clam and Popcorn, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat and Egg, with Garlic, Mushroom, Egg and Vinegar.
+- Garden: Tomato, Carrot, Pea Pod, Chili and Honey, with Pepper, Chili and Honey. Shore: Crab, Clam, Popcorn, Lemon and Pufferfish, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat, Egg, Kettle and Dough, with Garlic, Mushroom, Egg and Vinegar.
 - Each has three or four looks for its tiles, its own things to hide behind and its own wall decorations, picked per room. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
 
 **Minibosses** (numbers are first guesses)

@@ -1,11 +1,13 @@
 extends Node2D
-## A patch of burning floor. Small and harmless at first, so you see it coming.
+## A patch of burning floor, or anything else on it that hurts you. Small and harmless at first, so you see it coming.
 
 const Hit := preload("res://scripts/core/hit.gd")
 const OUTSIDE := Color(1.0, 0.35, 0.08, 0.75)
 const INSIDE := Color(1.0, 0.8, 0.3, 0.85)
 const FADE_SECONDS := 0.4
 
+var outside := OUTSIDE
+var inside := INSIDE
 var _target: Node2D
 var _damage: float
 var _radius: float
@@ -47,6 +49,6 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	var size := _radius * minf(minf(0.35 + 0.65 * _time / _grows, 1.0), _left / FADE_SECONDS)
 	size *= 1.0 + 0.08 * sin(_time * 17.0 + position.x)
-	draw_circle(Vector2.ZERO, size, OUTSIDE)
+	draw_circle(Vector2.ZERO, size, outside)
 	if _time >= _grows:
-		draw_circle(Vector2(0, 2), size * 0.55, INSIDE)
+		draw_circle(Vector2(0, 2), size * 0.55, inside)

@@ -22,6 +22,10 @@ const ENEMY_SCENES := {
 	"garlic": preload("res://scenes/garlic.tscn"), "egg": preload("res://scenes/egg.tscn"),
 	"clam": preload("res://scenes/clam.tscn"), "carrot": preload("res://scenes/carrot.tscn"),
 	"chili": preload("res://scenes/chili.tscn"), "rat": preload("res://scenes/rat.tscn"),
+	"lemon": preload("res://scenes/lemon.tscn"), "kettle": preload("res://scenes/kettle.tscn"),
+	"pufferfish": preload("res://scenes/pufferfish.tscn"), "honey": preload("res://scenes/honey.tscn"),
+	"dough": preload("res://scenes/dough.tscn"), "dough_half": preload("res://scenes/dough.tscn"),
+	"dough_quarter": preload("res://scenes/dough.tscn"),
 	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
 	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
 }

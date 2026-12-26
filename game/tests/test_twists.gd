@@ -39,6 +39,7 @@ func _run() -> void:
 		await _test_claws()
 		await _test_blooms()
 		await _test_dash_shot()
+		await _test_jet()
 		await _test_ghost()
 		await _test_ghost_weapons()
 		await _test_everything()
@@ -50,6 +51,8 @@ func _run() -> void:
 		await _test_strings()
 		await _test_whirlpool()
 		await _test_tipsy()
+		await _test_spines()
+		await _test_doughballs()
 		await _test_echo()
 		await _test_specials()
 		await _test_dash_and_steps()
@@ -428,6 +431,50 @@ func _test_tipsy() -> void:
 	check(not enemy.is_tipsy() and enemy.sprite.skew == 0.0, "until it sobers up")
 
 
+func _test_jet() -> void:
+	await ready(at(-6, 4), {"main_dish/spice/0": "coffee:2"})
+	var near := still_enemy(at(-3, 4))
+	var far := still_enemy(at(-2, 4.4))
+	var beyond := still_enemy(at(4, 4))
+	acted.clear()
+	await aim_at(near)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(18)
+	await shot("form_jet")
+	check(get_nodes_in_group("jets/main_dish").size() == 1, "coffee adds a jet")
+	await frames(30)
+	check(lost(near) > 12.0 and lost(far) > 0.0 and lost(beyond) == 0.0, "that goes through everyone in reach (%s, %s, %s)" % [lost(near), lost(far), lost(beyond)])
+	check(get_nodes_in_group("jets/main_dish").is_empty(), "and ends")
+
+
+func _test_spines() -> void:
+	await ready(at(-10, 5), {})
+	var enemy := still_enemy(at(0, 4))
+	var other := still_enemy(at(1.2, 4))
+	for i in 2:
+		moment(at(-0.8, 4), ["spines"], [enemy])
+		await frames(2)
+	check(lost(enemy) == 0.0, "two spines only stick")
+	await shot("flavor_spines")
+	moment(at(-0.8, 4), ["spines"], [enemy])
+	await frames(2)
+	check(lost(enemy) == 12.0 and lost(other) == 12.0, "the third bursts, and hurts others too (%s, %s)" % [lost(enemy), lost(other)])
+	moment(at(-0.8, 4), ["spines"], [enemy])
+	await frames(320)
+	check(enemy.get_children().filter(func(node: Node) -> bool: return node.get_script() == preload("res://scripts/game/spines.gd")).is_empty(), "they fall off after a while")
+
+
+func _test_doughballs() -> void:
+	await ready(at(-10, 5), {})
+	var enemy := still_enemy(at(4, 4))
+	moment(at(0, 4), ["doughballs"])
+	await frames(20)
+	await shot("flavor_doughballs")
+	check(get_nodes_in_group("doughballs").size() >= 1 and lost(enemy) == 0.0, "bread sends out balls of dough")
+	await frames(60)
+	check(is_equal_approx(lost(enemy), 9.0) and get_nodes_in_group("doughballs").is_empty(), "joined or not, two hit as hard (%s)" % lost(enemy))
+
+
 func _test_echo() -> void:
 	await ready(at(-10, 5), {})
 	var enemy := still_enemy(at(3, 4))
@@ -541,7 +588,7 @@ func _test_every_pair() -> void:
 			count += 1
 			await _attack_with(form, [flavor], "main_dish", MOUSE_BUTTON_LEFT)
 			check(form in acted, "%s with %s had its moment (%s)" % [form, flavor, acted])
-	check(count == 98, "98 pairs (%d)" % count)
+	check(count == 128, "128 pairs (%d)" % count)
 
 
 ## Every form with all flavors at once, so every pair is tried with every weapon.
@@ -599,6 +646,8 @@ func _test_everything() -> void:
 		main.run.cooking._active.main_dish.forms["claws"] = 3
 		for i in 12:
 			main.room.spawn_enemy(["tomato", "onion", "crab", "popcorn", "pea_pod", "garlic", "egg", "clam", "carrot", "chili", "rat", "pea"][i], at(-9 + i * 1.6, -5) - main.room.position, 3.0)
+		for i in 5:
+			main.room.spawn_enemy(["lemon", "kettle", "pufferfish", "honey", "dough"][i], at(-6 + i * 3, -2.5) - main.room.position, 3.0)
 		await point_at(screen(at(0, -4)))
 		await button(true)
 		await button(true, MOUSE_BUTTON_RIGHT)

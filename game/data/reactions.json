@@ -43,5 +43,10 @@
 		"name": "Fortified", "text": "more health, and hits heal you",
 		"tags": ["alcohol", "fat"], "dishes": ["main_dish", "appetizer", "dessert", "drink"],
 		"grants": ["heal"], "stats": {"max_health": 25}
+	},
+	"bitter_finish": {
+		"name": "Bitter Finish", "text": "a lot more damage, but you're slower",
+		"tags": ["bitter", "sweet"], "dishes": ["main_dish", "appetizer"],
+		"stats": {"dish_damage": 30, "move_speed": -90}
 	}
 }
