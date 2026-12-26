@@ -9,6 +9,7 @@ const QUALITY_PREFIX: Array[String] = ["", "Table ", "", "Prime "]
 
 static var dishes: Array = _read("dishes")
 static var ingredients: Dictionary = _read("ingredients")
+static var reactions: Dictionary = _read("reactions")
 static var balance: Dictionary = _read("balance")
 static var slots: Array[String] = _all_slots()
 
@@ -52,6 +53,13 @@ static func item_name(item: String) -> String:
 	return QUALITY_PREFIX[quality_of(item)] + str(ingredient_of(item).name)
 
 
+static func dish_name(dish: String) -> String:
+	for entry: Dictionary in dishes:
+		if entry.id == dish:
+			return entry.name
+	return dish
+
+
 static func dish_of(slot: String) -> String:
 	return slot.get_slice("/", 0)
 
@@ -64,11 +72,15 @@ static func fits(item: String, slot: String) -> bool:
 	return is_item(item) and slot in slots and type_of(slot) in ingredient_of(item).fits
 
 
-## What an item does in a slot's dish: {"stats": {name: amount}, "grants": [effect]}.
-## Quality scales the stats only.
-static func effect_in(item: String, slot: String) -> Dictionary:
-	var entry: Dictionary = ingredient_of(item).effects.get(dish_of(slot), {})
+## What an item does in a dish: {"stats": {name: amount}, "grants": [effect], "amplify": percent}.
+## A list in the data is one number per quality. Quality never changes grants.
+static func effect_in(item: String, dish: String) -> Dictionary:
+	var entry: Dictionary = ingredient_of(item).effects.get(dish, {})
 	var stats := {}
 	for stat: String in entry.get("stats", {}):
-		stats[stat] = float(entry.stats[stat][quality_of(item) - 1])
-	return {"stats": stats, "grants": entry.get("grants", [])}
+		stats[stat] = _at_quality(entry.stats[stat], item)
+	return {"stats": stats, "grants": entry.get("grants", []), "amplify": _at_quality(entry.get("amplify", 0), item)}
+
+
+static func _at_quality(value: Variant, item: String) -> float:
+	return float(value[quality_of(item) - 1] if value is Array else value)

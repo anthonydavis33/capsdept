@@ -1,10 +1,24 @@
 {
 	"player": {
-		"stats": {"max_health": 100, "attack_damage": 10, "move_speed": 600},
+		"stats": {
+			"max_health": 100, "armor": 0, "move_speed": 600,
+			"attack_damage": 10, "secondary_damage": 15, "crit_chance": 0,
+			"dodge_distance": 300, "dodge_cooldown": 1.0, "dodge_safety": 0.25, "dodge_heal": 0,
+			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0
+		},
 		"turn_speed": 20,
 		"attack_interval": 0.4,
 		"shot_speed": 1800,
-		"shot_range": 900
+		"shot_range": 900,
+		"secondary_interval": 0.9,
+		"swing_forward": 120,
+		"swing_radius": 120,
+		"swing_push": 250,
+		"crit_multiplier": 2,
+		"dodge_seconds": 0.2,
+		"dodge_min_cooldown": 0.3,
+		"dodge_touch_radius": 90,
+		"potion_seconds": 8
 	},
 	"enemy": {
 		"stats": {"max_health": 50, "attack_damage": 15, "move_speed": 450},
@@ -16,17 +30,22 @@
 		"swing_forward": 110,
 		"swing_radius": 90,
 		"respawn_seconds": 3,
-		"drop": {"id": "pepper", "quality": 2, "count": 1}
+		"drops": {"min": 1, "max": 2, "quality_weights": [50, 35, 15]}
 	},
 	"effects": {
-		"fire": {"name": "Fire", "hint": "Hits burn", "damage": 2, "interval": 0.5, "ticks": 6}
+		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},
+		"poison": {"name": "Poison", "verb": "poison", "color": "#9b4dff", "damage": 1, "interval": 0.5, "ticks": 8, "max_stacks": 4},
+		"acid": {"name": "Acid", "verb": "weaken", "color": "#b8f02a", "damage": 0, "interval": 0.5, "ticks": 8, "max_stacks": 1, "damage_taken": 1.25},
+		"heal": {"name": "Heal", "verb": "heal you", "color": "#ffb0d0", "share_of_damage": 0.1}
 	},
-	"stat_names": {"max_health": "health", "attack_damage": "damage", "move_speed": "speed"},
-	"starting_stock": [
-		{"id": "pepper", "quality": 1, "count": 3},
-		{"id": "pepper", "quality": 2, "count": 3},
-		{"id": "pepper", "quality": 3, "count": 3}
-	],
+	"stat_text": {
+		"max_health": "%+d health", "armor": "%+d%% armor", "move_speed": "%+d speed",
+		"attack_damage": "%+d damage", "secondary_damage": "%+d swing", "crit_chance": "%+d%% crit",
+		"dodge_distance": "%+d dash", "dodge_cooldown": "%+.2f s dash wait", "dodge_safety": "%+.2f s dash safety", "dodge_heal": "%+d health per dash",
+		"potion_charges": "%+d potion", "potion_heal": "%+d potion heal", "potion_shield": "%+d shield"
+	},
+	"starting_stock": {"quality": 2, "count": 4},
 	"camera": {"distance": 800, "tilt_degrees": 60},
+	"dummy_reset_seconds": 3,
 	"restart_seconds": 1.5
 }

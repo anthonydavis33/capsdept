@@ -3,8 +3,10 @@ extends Label3D
 
 static var shown := true
 
+@export var always := false  # ignores F1
+
 
 func _process(_delta: float) -> void:
-	visible = shown
-	if shown:
+	visible = shown or always
+	if visible:
 		text = get_parent().debug_text()

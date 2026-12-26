@@ -1,7 +1,7 @@
 [
-	{"id": "main_dish", "name": "Main Dish", "changes": "Primary attack", "slots": {"protein": 1, "carb": 1, "extra": 1, "topping": 1, "spice": 4}},
-	{"id": "appetizer", "name": "Appetizer", "changes": "Secondary attack", "slots": {"protein": 1, "carb": 1, "topping": 1, "spice": 4}},
-	{"id": "dessert", "name": "Dessert", "changes": "Dodge", "slots": {"base": 1, "sweetener": 1, "texture": 1, "garnish": 1}},
-	{"id": "side", "name": "Side", "changes": "Movement", "slots": {"base": 1, "spice": 2}},
-	{"id": "drink", "name": "Drink", "changes": "Potion", "slots": {"liquid": 1, "flavor": 1, "enhancement": 1}}
+	{"id": "main_dish", "name": "Main Dish", "changes": "Primary attack", "grant_text": "Shots %s", "slots": {"protein": 1, "carb": 1, "extra": 1, "topping": 1, "spice": 4}},
+	{"id": "appetizer", "name": "Appetizer", "changes": "Secondary attack", "grant_text": "Swings %s", "slots": {"protein": 1, "carb": 1, "topping": 1, "spice": 4}},
+	{"id": "dessert", "name": "Dessert", "changes": "Dodge", "grant_text": "Dashes %s", "slots": {"base": 1, "sweetener": 1, "texture": 1, "garnish": 1}},
+	{"id": "side", "name": "Side", "changes": "Movement", "grant_text": "%s", "slots": {"base": 1, "spice": 2}},
+	{"id": "drink", "name": "Drink", "changes": "Potion", "grant_text": "Potion: hits %s", "slots": {"liquid": 1, "flavor": 1, "enhancement": 1}}
 ]

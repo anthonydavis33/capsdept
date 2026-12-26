@@ -1,14 +1,16 @@
 extends RefCounted
-## Health and effects over time for one character.
+## Health, shield, armor and effects over time for one character.
 
 const Data := preload("res://scripts/core/data.gd")
 
-signal hurt
+signal hurt(amount: float)
 signal died
 
 var max_health: float
 var health: float
-var _over_time: Dictionary[String, Dictionary] = {}  # effect -> {ticks, wait}
+var shield := 0.0
+var armor := 0.0  # percent of damage ignored
+var _over_time: Dictionary[String, Dictionary] = {}  # effect -> {ticks, wait, stacks}
 
 
 func _init(maximum: float) -> void:
@@ -20,32 +22,55 @@ func is_dead() -> bool:
 	return health <= 0.0
 
 
-func damage(amount: float) -> void:
+## Returns the damage done after armor and Acid, including what the shield took.
+func damage(amount: float) -> float:
 	if is_dead() or amount <= 0.0:
-		return
-	health = maxf(health - amount, 0.0)
-	hurt.emit()
+		return 0.0
+	amount *= 1.0 - clampf(armor, 0.0, 90.0) / 100.0
+	for effect in _over_time:
+		amount *= Data.balance.effects[effect].get("damage_taken", 1.0)
+	var absorbed := minf(shield, amount)
+	shield -= absorbed
+	health = maxf(health - (amount - absorbed), 0.0)
+	hurt.emit(amount)
 	if is_dead():
 		_over_time.clear()
 		died.emit()
+	return amount
 
 
+func heal(amount: float) -> void:
+	if not is_dead():
+		health = minf(health + amount, max_health)
+
+
+## Extra maximum health comes filled. Losing some only caps the current health.
 func set_max_health(maximum: float) -> void:
+	if not is_dead():
+		health = minf(health + maxf(maximum - max_health, 0.0), maximum)
 	max_health = maximum
-	health = minf(health, maximum)
 
 
-## Applying an effect again restarts its duration. It doesn't stack or delay the next tick.
-func apply_effect(effect: String) -> void:
-	if is_dead():
-		return
+## Applying an effect again restarts its duration without delaying the next tick.
+## Only effects with max_stacks above 1 get stronger.
+func apply_effect(effect: String, lasting: float = 1.0) -> void:
 	var data: Dictionary = Data.balance.effects[effect]
-	var wait: float = _over_time[effect].wait if _over_time.has(effect) else float(data.interval)
-	_over_time[effect] = {"ticks": int(data.ticks), "wait": wait}
+	if is_dead() or not data.has("ticks"):
+		return
+	var old: Dictionary = _over_time.get(effect, {"wait": data.interval, "stacks": 0, "ticks": 0})
+	_over_time[effect] = {
+		"ticks": maxi(roundi(data.ticks * lasting), old.ticks),
+		"wait": old.wait,
+		"stacks": mini(old.stacks + 1, int(data.max_stacks)),
+	}
 
 
 func active_effects() -> Array[String]:
 	return _over_time.keys()
+
+
+func stacks(effect: String) -> int:
+	return _over_time[effect].stacks if _over_time.has(effect) else 0
 
 
 func tick(delta: float) -> void:
@@ -56,6 +81,6 @@ func tick(delta: float) -> void:
 		while state.wait <= 0.0001 and state.ticks > 0 and not is_dead():
 			state.wait += data.interval
 			state.ticks -= 1
-			damage(data.damage)
+			damage(data.damage * state.stacks)
 		if state.ticks <= 0:
 			_over_time.erase(effect)

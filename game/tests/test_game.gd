@@ -5,6 +5,7 @@ extends SceneTree
 
 const Main := preload("res://scripts/game/main.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
+const Hit := preload("res://scripts/core/hit.gd")
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
 
 const CHOICE := "pepper:2"
@@ -34,6 +35,12 @@ func _run() -> void:
 	await _test_fire_kill()
 	await _test_replace_meal()
 	await _test_enemy_attack()
+	await _test_dodge()
+	await _test_secondary()
+	await _test_potion()
+	await _test_dessert_dash()
+	await _test_dummy()
+	await _test_new_reaction()
 	await _test_death_keeps_run()
 	if shots != "":
 		print("SHOTS SAVED")
@@ -81,12 +88,12 @@ func point_at(position: Vector2) -> void:
 	await frames(1)
 
 
-func button(pressed: bool) -> void:
+func button(pressed: bool, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
 	event.position = root.get_final_transform() * mouse
 	event.global_position = event.position
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0 as MouseButtonMask
+	event.button_index = which
+	event.button_mask = (1 << (which - 1)) as MouseButtonMask if pressed else 0 as MouseButtonMask
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	await frames(1)
@@ -110,8 +117,10 @@ func slot_at(slot: String) -> Vector2:
 
 
 func card_at(item: String) -> Vector2:
-	for card in main.station.stock_list.get_children():
+	for card: Control in main.station.stock_list.get_children():
 		if card.item == item:
+			(main.station.stock_list.get_parent() as ScrollContainer).ensure_control_visible(card)
+			await frames(2)
 			return card.get_global_rect().get_center()
 	check(false, "no card for " + item)
 	return Vector2.ZERO
@@ -181,37 +190,38 @@ func _test_move_and_aim() -> void:
 
 func _test_station() -> void:
 	var c := main.run.cooking
+	c.add(PRIME, 3)
 	await tap(KEY_C)
 	check(main.station.visible and paused, "C opens the station and pauses")
-	await drag(card_at(CHOICE), slot_at(MAIN_SLOT))
-	check(c.slotted.get(MAIN_SLOT) == CHOICE and c.count(CHOICE) == 2, "drag into a slot")
-	check(main.station.stock_list.get_child(1).text == "Pepper  x2", "stock list refreshes")
+	await drag(await card_at(CHOICE), slot_at(MAIN_SLOT))
+	check(c.slotted.get(MAIN_SLOT) == CHOICE and c.count(CHOICE) == 3, "drag into a slot")
+	check(main.station.stock_list.get_child(0).text == "Pepper  x3", "stock list refreshes")
 	await drag(slot_at(MAIN_SLOT), slot_at(SIDE_SLOT))
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.slotted.size() == 1, "drag to another slot")
 	await drag(slot_at(SIDE_SLOT), slot_at("side/base/0"))
-	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 2, "a slot it doesn't fit leaves it where it was")
+	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a slot it doesn't fit leaves it where it was")
 	await start_drag(slot_at(SIDE_SLOT), slot_at(MAIN_SLOT))
 	check(root.gui_is_dragging(), "dragging")
 	await shot("station_drag")
 	await tap(KEY_C)
 	await button(false)
 	check(not main.station.visible and not paused, "C closes the station during a drag")
-	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 2, "a cancelled drag changes nothing")
+	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a cancelled drag changes nothing")
 	await tap(KEY_C)
 	check(main.station.slots[SIDE_SLOT]._name.text == "Pepper", "the slot still shows it")
-	await drag(slot_at(SIDE_SLOT), card_at(CHOICE))
-	check(c.slotted.is_empty() and c.count(CHOICE) == 3, "drag back out onto stock")
-	await drag(card_at(PRIME), slot_at(SIDE_SLOT))
+	await drag(slot_at(SIDE_SLOT), await card_at(CHOICE))
+	check(c.slotted.is_empty() and c.count(CHOICE) == 4, "drag back out onto stock")
+	await drag(await card_at(PRIME), slot_at(SIDE_SLOT))
 	await drag(slot_at(SIDE_SLOT), Vector2(1100, 600))
 	check(c.slotted.is_empty() and c.count(PRIME) == 3, "drag out onto empty space")
-	await drag(card_at(CHOICE), slot_at(MAIN_SLOT))
-	await drag(card_at(PRIME), slot_at("main_dish/spice/1"))
-	await drag(card_at(PRIME), slot_at("dessert/garnish/0"))
+	await drag(await card_at(CHOICE), slot_at(MAIN_SLOT))
+	await drag(await card_at(PRIME), slot_at("main_dish/spice/1"))
+	await drag(await card_at(PRIME), slot_at("dessert/garnish/0"))
 	await shot("station")
 	await drag(slot_at("main_dish/spice/1"), Vector2(1100, 600))
 	await drag(slot_at("dessert/garnish/0"), Vector2(1100, 600))
 	await _eat()
-	check(c.meal_effects() == (["fire"] as Array[String]) and c.count(CHOICE) == 2, "ate it with the button")
+	check(c.effects("main_dish") == (["fire"] as Array[String]) and c.count(CHOICE) == 3, "ate it with the button")
 	await tap(KEY_C)
 
 
@@ -233,32 +243,51 @@ func _test_fire_kill() -> void:
 	await frames(35)
 	check(enemy.vitals.health < health and enemy.vitals.health >= 28.0, "it burns without more hits")
 	if shots != "":
-		enemy.take_hit(1.0, ["fire"] as Array[String])
+		enemy.take_hit(Hit.new(1.0, ["fire"]))
 		await frames(12)
 	await shot("burning")
-	enemy.take_hit(1000.0, [] as Array[String])
+	enemy.take_hit(Hit.new(1000.0))
 	await frames(3)
 	check(main.room.enemy == null and not is_instance_valid(enemy), "enemy dies")
 	var pickups := main.room.get_children().filter(func(node: Node) -> bool: return node.has_method("setup") and "item" in node)
-	check(pickups.size() == 1, "it drops one ingredient")
-	if pickups.size() == 1:
-		check(pickups[0].debug_text() == "Pepper x1", "pickup text")
-		await shot("pickup")
-		var before := main.run.cooking.count(CHOICE)
-		main.room.player.position = pickups[0].position
+	check(pickups.size() in [1, 2], "it drops one or two ingredients")
+	await shot("pickup")
+	var before := stock_size()
+	for pickup in pickups:
+		main.room.player.position = pickup.position
 		await frames(5)
-		check(main.run.cooking.count(CHOICE) == before + 1, "picked up exactly one")
+	check(stock_size() == before + pickups.size(), "picked up exactly what dropped")
 	main.room._respawn = 0.0
 	await frames(2)
 	check(main.room.enemy != null, "another enemy comes")
 
 
+func stock_size() -> int:
+	var sum := 0
+	for item in main.run.cooking.stock:
+		sum += main.run.cooking.count(item)
+	return sum
+
+
+## Cooks straight through the rules, for tests that aren't about the station.
+func eat(contents: Dictionary) -> void:
+	for slot: String in contents:
+		main.run.cooking.add(contents[slot])
+		check(main.run.cooking.place(contents[slot], slot), "%s in %s" % [contents[slot], slot])
+	main.run.cooking.eat()
+	await frames(1)
+
+
+func aim_at(target: Node3D) -> void:
+	await point_at(screen(target.global_position + Vector3.UP * 0.9))
+
+
 func _test_replace_meal() -> void:
 	await tap(KEY_C)
-	await drag(card_at(PRIME), slot_at(SIDE_SLOT))
+	await drag(await card_at(PRIME), slot_at(SIDE_SLOT))
 	await _eat()
 	await tap(KEY_C)
-	check(main.run.cooking.meal_effects().is_empty(), "the new meal removes fire")
+	check(main.run.cooking.effects("main_dish").is_empty(), "the new meal removes fire")
 	check(absf(await measure_speed() - 7.2) < 0.1, "prime pepper really moves the player at 7.2 m/s")
 
 
@@ -290,10 +319,139 @@ func _test_enemy_attack() -> void:
 	check(DebugLabel.shown, "F1 shows it again")
 
 
+func _test_dodge() -> void:
+	await clear_enemy()
+	var player := main.room.player
+	player.vitals.heal(1000.0)
+	await eat({SIDE_SLOT: PRIME})
+	player.position = Vector3(-4, 0, 5)
+	await frames(70)
+	key(KEY_D, true)
+	await frames(1)
+	key(KEY_SPACE, true)
+	await frames(2)
+	var start := player.position.x
+	player.take_hit(Hit.new(50.0))
+	check(player.vitals.health == 100.0, "safe at the start of a dash")
+	await frames(10)
+	key(KEY_SPACE, false)
+	check(player.position.x - start > 2.2, "a dash covers about 3 m (%.2f)" % (player.position.x - start))
+	check(player.dodge_wait > 0.5, "then it has to recharge")
+	key(KEY_D, false)
+	await frames(20)
+	player.take_hit(Hit.new(10.0))
+	check(player.vitals.health == 90.0, "not safe afterwards")
+	var here := player.position
+	await tap(KEY_SPACE)
+	await frames(5)
+	check(player.position.distance_to(here) < 0.01, "can't dash again yet")
+	player.position = Vector3(11, 0, 5)
+	await frames(60)
+	key(KEY_D, true)
+	await tap(KEY_SPACE)
+	await frames(15)
+	key(KEY_D, false)
+	check(player.position.x < 11.8, "can't dash through walls")
+
+
+func _test_secondary() -> void:
+	var player := main.room.player
+	player.position = Vector3(0, 0, 0)
+	await eat({"appetizer/spice/0": CHOICE})
+	var enemy := await new_enemy(Vector3(0, 0, -1.8))
+	await aim_at(enemy)
+	await button(true, MOUSE_BUTTON_RIGHT)
+	await button(false, MOUSE_BUTTON_RIGHT)
+	await shot("swing")
+	check(enemy.vitals.health == 32.0, "swing does 15 + 3 (%s left)" % enemy.vitals.health)
+	await frames(8)
+	check(enemy.position.z < -3.5, "and pushes the enemy away")
+	enemy.position = Vector3(0, 0, 3)
+	await button(true, MOUSE_BUTTON_RIGHT)
+	await button(false, MOUSE_BUTTON_RIGHT)
+	check(enemy.vitals.health == 32.0, "a swing can miss")
+
+
+func _test_potion() -> void:
+	await clear_enemy()
+	var player := main.room.player
+	await eat({"drink/flavor/0": "chili:2", "drink/enhancement/0": "egg:2"})
+	player.vitals.health = 20.0
+	check(main.run.potions == 1, "the drink gives a potion")
+	await tap(KEY_Q)
+	check(player.vitals.health == 65.0 and player.vitals.shield == 15.0, "heals 30 + 15 with a shield")
+	check(main.run.attack_effects("appetizer").size() == 2, "and adds its effects to attacks")
+	await tap(KEY_Q)
+	check(player.vitals.health == 65.0 and main.run.potions == 0, "only one potion")
+
+
+func _test_dessert_dash() -> void:
+	var player := main.room.player
+	await eat({"dessert/base/0": "lemon:2", "dessert/garnish/0": "vinegar:2"})
+	check("pickle" in main.run.cooking.known_reactions, "pickle in dessert")
+	player.position = Vector3(-1.5, 0, 0)
+	var enemy := await new_enemy(Vector3(0, 0, 0))
+	await frames(65)
+	player.position = enemy.position - Vector3(1.5, 0, 0)
+	key(KEY_D, true)
+	await tap(KEY_SPACE)
+	await frames(10)
+	key(KEY_D, false)
+	check(player.position.x > enemy.position.x, "the dash goes through the enemy")
+	check(enemy.vitals.stacks("poison") == 1, "and poisons it once")
+
+
+func _test_dummy() -> void:
+	await tap(KEY_F2)
+	check(main.room.enemy == null and not main.enemies_on, "F2 removes enemies")
+	await eat({MAIN_SLOT: CHOICE, "main_dish/topping/0": "honey:2", "main_dish/spice/1": "chili:2"})
+	var player := main.room.player
+	var dummy := main.room.get_node("Dummy")
+	player.position = dummy.position + Vector3(-4, 0, 0)
+	player.vitals.health = 50.0
+	await frames(2)
+	await aim_at(dummy)
+	await button(true)
+	await frames(90)
+	await button(false)
+	await shot("dummy")
+	check(dummy.total >= 39.0 and "per second" in dummy.debug_text(), "dummy counts damage (%s)" % dummy.total)
+	check(player.vitals.health > 53.0, "honey heals from hits")
+	check(is_instance_valid(dummy) and dummy.position == Vector3(9, 0, -5), "dummy stays put")
+	await frames(400)
+	var before: float = dummy.total
+	dummy.take_hit(Hit.new(5.0))
+	check(before > 5.0 and dummy.total == 5.0, "count restarts after a pause")
+	check(main.room.enemy == null, "no enemies while they're off")
+	var size := stock_size()
+	await tap(KEY_F3)
+	check(stock_size() == size + 30, "F3 adds one of everything")
+
+
+func _test_new_reaction() -> void:
+	await tap(KEY_C)
+	await drag(await card_at("egg:2"), slot_at("main_dish/protein/0"))
+	await drag(await card_at("chili:2"), slot_at(MAIN_SLOT))
+	await drag(await card_at("salt:3"), slot_at("main_dish/spice/1"))
+	await drag(await card_at("vinegar:3"), slot_at("drink/liquid/0"))
+	check(main.station.slots["main_dish/protein/0"]._hint.text == "???", "unknown shows ???")
+	await shot("station")
+	await _eat()
+	check("Maillard" in main.station._news.text, "a new reaction is announced")
+	await drag(await card_at("egg:2"), slot_at("main_dish/protein/0"))
+	await drag(await card_at("chili:2"), slot_at(MAIN_SLOT))
+	await drag(await card_at("garlic:3"), slot_at("main_dish/extra/0"))
+	check(main.station.slots["main_dish/protein/0"]._hint.text != "???", "known after eating")
+	await shot("station_known")
+	main.run.cooking.eat()
+	await eat({SIDE_SLOT: PRIME})
+	await tap(KEY_C)
+
+
 func _test_death_keeps_run() -> void:
 	var stock := main.run.cooking.stock.duplicate()
 	var old_room := main.room
-	main.room.player.take_hit(1000.0, [] as Array[String])
+	main.room.player.take_hit(Hit.new(1000.0))
 	await frames(120)
 	check(main.room != old_room and main.room.player.vitals.health == 100.0, "restarts after dying")
 	check(not is_instance_valid(old_room), "the old room is gone")

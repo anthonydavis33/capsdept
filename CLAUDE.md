@@ -4,21 +4,23 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-First playable: one room, one enemy type, the full station, and Pepper. The owner played it and chose Godot for good (December 2026). The next milestone is being planned; don't build the dungeon, extraction or boss until asked. Reactions, dodge, secondary attack and potion don't exist yet; the station says "No effect yet" for them.
+Cooking milestone done: one test room with a practice dummy and one enemy type, all five actions, the first 10 ingredients and 7 reactions. The owner chose Godot for good (December 2026). Don't build the dungeon, extraction or boss until asked. What is left out on purpose is listed in docs/design.md.
 
 ## Layout
 
 - `game/`: the Godot project.
-  - `data/`: dishes, ingredients and balance numbers. Distances and speeds are in hundredths of a metre (`Data.metres` converts). A stat list like `[60, 90, 120]` is Table, Choice, Prime.
-  - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal), `run_state.gd` (what outlives a room, plus player stats), `vitals.gd` (health and burning).
-  - `scripts/game/`: `main.gd` owns the run state and swaps rooms. `fighter.gd` is shared by `player.gd` and `enemy.gd`. `station*.gd` is the cooking screen.
+  - `data/`: dishes, ingredients, reactions and balance numbers. Distances and speeds are in hundredths of a metre (`Data.metres` converts). A stat list like `[60, 90, 120]` is Table, Choice, Prime.
+  - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal, discoveries), `recipe.gd` (what a set of items does, reactions included), `run_state.gd` (what outlives a room, plus player stats and potions), `vitals.gd` (health, shield, effects over time), `hit.gd`, `loot.gd`.
+  - `scripts/game/`: `main.gd` owns the run state and swaps rooms. `fighter.gd` is shared by `player.gd`, `enemy.gd` and `dummy.gd`. `station*.gd` is the cooking screen.
   - `tests/`: headless tests.
 
 ## Rules
 
 - Cooking rules go in `scripts/core`. The UI only calls `Cooking` and redraws on `changed`.
 - Anything that must survive a room change goes in `run_state.gd`, never in a room or the player.
-- Player numbers come from `run.stat(...)`, so meals always count. Hits go through `Fighter.take_hit`.
+- Player numbers come from `run.stat(...)`, so meals always count. Hits go through `Fighter.deal`, and effects come from `run.attack_effects(dish)`.
+- A new stat needs a base in `balance.json` `player.stats` and a text in `stat_text`. The rules test checks this, and that every reaction can be cooked.
+- Never show an undiscovered effect or reaction in the UI.
 - Scripts reference each other with `preload` constants, not `class_name`.
 - In `.tscn` files, `script` must come before the exported values it declares, or they are silently dropped.
 
@@ -33,4 +35,4 @@ godot --headless --fixed-fps 60 --path . --script res://tests/test_game.gd    # 
 godot --fixed-fps 60 --path . --script res://tests/test_game.gd -- --shots=C:/some/folder    # screenshots
 ```
 
-Run both tests after any change. Ask before pushing.
+Run both tests after any change. They are independent, so run them at the same time. Ask before pushing.

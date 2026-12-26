@@ -13,6 +13,7 @@ var eat_button := Button.new()
 var _cooking: Cooking
 var _preview := Label.new()
 var _current := Label.new()
+var _news := Label.new()
 
 
 func setup(cooking: Cooking) -> void:
@@ -24,7 +25,7 @@ func setup(cooking: Cooking) -> void:
 
 func _build() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0.07, 0.07, 0.09, 0.94)
+	background.color = Color(0.07, 0.07, 0.09, 0.985)
 	background.set_anchors_preset(PRESET_FULL_RECT)
 	background.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -33,7 +34,7 @@ func _build() -> void:
 	for side: String in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 20)
 	add_child(margin)
-	var page := _box(VBoxContainer.new(), 12)
+	var page := _box(VBoxContainer.new(), 8)
 	margin.add_child(page)
 	page.add_child(_label("Cooking station", 26))
 	page.add_child(_label("Drag ingredients into the dishes. Drop one outside the slots to put it back. C closes.", 14))
@@ -45,7 +46,13 @@ func _build() -> void:
 	left.custom_minimum_size.x = 190
 	columns.add_child(left)
 	left.add_child(_label("Stock", 18))
-	left.add_child(_box(stock_list, 6))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_filter = MOUSE_FILTER_PASS
+	left.add_child(scroll)
+	stock_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(_box(stock_list, 4))
 	var dishes := _box(VBoxContainer.new(), 12)
 	columns.add_child(dishes)
 	for dish: Dictionary in Data.dishes:
@@ -61,8 +68,11 @@ func _build() -> void:
 	bottom.add_child(eat_button)
 	var summary := _box(VBoxContainer.new(), 4)
 	bottom.add_child(summary)
-	for label: Label in [_preview, _current]:
-		label.add_theme_font_size_override("font_size", 16)
+	summary.size_flags_horizontal = SIZE_EXPAND_FILL
+	_news.modulate = Color(1.0, 0.85, 0.3)
+	for label: Label in [_news, _preview, _current]:
+		label.add_theme_font_size_override("font_size", 15)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		summary.add_child(label)
 
 
@@ -110,16 +120,33 @@ func _refresh() -> void:
 	for card in stock_list.get_children():
 		stock_list.remove_child(card)
 		card.queue_free()
-	var items: Array[String] = _cooking.stock.keys()
-	items.sort()
-	for item in items:
+	for item in _sorted_stock():
 		var card := StationCard.new()
 		card.setup(item, _cooking.count(item))
-		style_button(card, Color(0.26, 0.3, 0.38))
+		style_button(card, Color(str(Data.ingredient_of(item).color)).darkened(0.6))
 		stock_list.add_child(card)
 	eat_button.disabled = _cooking.slotted.is_empty()
-	_preview.text = "This meal: " + ("empty" if _cooking.slotted.is_empty() else Cooking.describe(_cooking.slotted))
-	_current.text = "Eaten: " + ("nothing yet" if _cooking.meal.is_empty() else Cooking.describe(_cooking.meal) + " (a new meal replaces this)")
+	_preview.text = "This meal: " + _joined(_cooking.preview_lines(), "empty")
+	_current.text = "Eaten: " + _joined(_cooking.meal_lines(), "nothing yet")
+	var news: Array[String] = []
+	for id in _cooking.new_reactions:
+		news.append("New reaction: %s! (%s)" % [Data.reactions[id].name, Data.reactions[id].text])
+	_news.text = "   ".join(news)
+
+
+func _joined(lines: Array[String], empty: String) -> String:
+	return empty if lines.is_empty() else "   |   ".join(lines)
+
+
+## By ingredient in data order, then by quality.
+func _sorted_stock() -> Array[String]:
+	var items: Array[String] = []
+	for id: String in Data.ingredients:
+		for quality: int in [1, 2, 3]:
+			var item := Data.make_item(id, quality)
+			if _cooking.count(item) > 0:
+				items.append(item)
+	return items
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:

@@ -20,7 +20,7 @@ var _hint := Label.new()
 func setup(cooking: Cooking, which: String) -> void:
 	_cooking = cooking
 	slot = which
-	custom_minimum_size = Vector2(98, 68)
+	custom_minimum_size = Vector2(98, 82)
 	_style.set_corner_radius_all(6)
 	_style.set_content_margin_all(4)
 	add_theme_stylebox_override("panel", _style)
@@ -32,6 +32,8 @@ func setup(cooking: Cooking, which: String) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 13 if label == _name else 11)
 		box.add_child(label)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.add_theme_constant_override("line_spacing", -3)
 	_type.text = Data.type_of(slot).capitalize()
 	_type.modulate.a = 0.6
 	_cooking.changed.connect(refresh)
@@ -43,7 +45,8 @@ func refresh() -> void:
 	_name.text = "" if item.is_empty() else Data.item_name(item)
 	_hint.text = "" if item.is_empty() else _cooking.slot_hint(slot)
 	var useless := _hint.text in ["No effect yet", "Adds nothing"]
-	_hint.modulate = Color(1.0, 0.7, 0.3) if useless else Color(0.6, 1.0, 0.6)
+	var unknown := _hint.text == "???"
+	_hint.modulate = Color(1.0, 0.7, 0.3) if useless else Color(0.7, 0.75, 1.0) if unknown else Color(0.6, 1.0, 0.6)
 	_style.bg_color = EMPTY if item.is_empty() else FILLED
 
 

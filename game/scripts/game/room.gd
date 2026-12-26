@@ -1,7 +1,8 @@
 extends Node3D
-## One test room: the player, one enemy at a time, and what it drops.
+## One test room: the player, a practice dummy, one enemy at a time, and what it drops.
 
 const Data := preload("res://scripts/core/data.gd")
+const Loot := preload("res://scripts/core/loot.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
@@ -15,14 +16,17 @@ signal player_died
 var run: RunState
 var player: Player
 var enemy: Enemy
+var enemies_on := true
 var _respawn := 0.0
+var _rng := RandomNumberGenerator.new()
 
 @onready var camera: Camera3D = $Camera
 
 
 ## Call before adding the room to the tree.
-func setup(state: RunState) -> void:
+func setup(state: RunState, with_enemies: bool) -> void:
 	run = state
+	enemies_on = with_enemies
 
 
 func _ready() -> void:
@@ -34,15 +38,25 @@ func _ready() -> void:
 	var tilt := deg_to_rad(Data.balance.camera.tilt_degrees)
 	camera.rotation.x = -tilt
 	_follow()
-	_spawn_enemy()
+	if enemies_on:
+		_spawn_enemy()
 
 
 func _physics_process(delta: float) -> void:
 	_follow()
-	if enemy == null:
+	if enemy == null and enemies_on:
 		_respawn -= delta
 		if _respawn <= 0.0:
 			_spawn_enemy()
+
+
+## Turning enemies off removes the current one without a drop.
+func set_enemies(on: bool) -> void:
+	enemies_on = on
+	_respawn = 0.0
+	if not on and enemy != null:
+		enemy.queue_free()
+		enemy = null
 
 
 func _follow() -> void:
@@ -63,12 +77,13 @@ func _spawn_enemy() -> void:
 
 
 func _on_enemy_died() -> void:
-	var drop: Dictionary = Data.balance.enemy.drop
-	var pickup: Pickup = PICKUP_SCENE.instantiate()
-	pickup.setup(run.cooking, Data.make_item(drop.id, int(drop.quality)), int(drop.count))
-	pickup.position = enemy.position
-	# A hit lands during a physics callback, when new physics bodies can't be added.
-	add_child.call_deferred(pickup)
+	var items := Loot.roll(_rng)
+	for i in items.size():
+		var pickup: Pickup = PICKUP_SCENE.instantiate()
+		pickup.setup(run.cooking, items[i], 1)
+		pickup.position = enemy.position + Vector3((i - (items.size() - 1) / 2.0) * 2.6, 0.0, 0.0)
+		# A hit lands during a physics callback, when new physics bodies can't be added.
+		add_child.call_deferred(pickup)
 	enemy.queue_free()
 	enemy = null
 	_respawn = Data.balance.enemy.respawn_seconds

@@ -10,7 +10,7 @@ var item: String
 func setup(what: String, count: int) -> void:
 	item = what
 	text = "%s  x%d" % [Data.item_name(item), count]
-	custom_minimum_size = Vector2(0, 44)
+	custom_minimum_size = Vector2(0, 32)
 	focus_mode = FOCUS_NONE
 	# Lets drops on a card reach the station, which returns the item to stock.
 	mouse_filter = MOUSE_FILTER_PASS

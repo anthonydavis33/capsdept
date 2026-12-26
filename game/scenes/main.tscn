@@ -20,9 +20,10 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -40.0
+offset_top = -64.0
 offset_bottom = -12.0
-text = "WASD move   Mouse aim   Left mouse attack   C cooking station   F1 debug text"
+text = "WASD move   Mouse aim   Left mouse shoot   Right mouse swing   Space dash   Q potion   C cooking station
+Testing:   F1 debug text   F2 enemies on/off   F3 add one of every ingredient"
 
 [node name="StationLayer" type="CanvasLayer" parent="."]
 layer = 2

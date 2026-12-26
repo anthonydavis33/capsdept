@@ -4,6 +4,8 @@ extends SceneTree
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
+const Recipe := preload("res://scripts/core/recipe.gd")
+const Loot := preload("res://scripts/core/loot.gd")
 const Vitals := preload("res://scripts/core/vitals.gd")
 
 const TABLE := "pepper:1"
@@ -22,6 +24,11 @@ func _init() -> void:
 	_test_slots()
 	_test_nothing_lost()
 	_test_meals()
+	_test_ingredients()
+	_test_reactions()
+	_test_discovery()
+	_test_potions()
+	_test_loot()
 	_test_vitals()
 	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
 	quit(mini(failures, 1))
@@ -108,36 +115,175 @@ func _test_nothing_lost() -> void:
 				return
 
 
+## Eats a meal made of {slot: item}, adding what it needs first.
+func eat(c: Cooking, contents: Dictionary) -> void:
+	for slot: String in contents:
+		c.add(contents[slot])
+		check(c.place(contents[slot], slot), "%s should fit %s" % [contents[slot], slot])
+	c.eat()
+
+
+func near(a: float, b: float) -> bool:
+	return absf(a - b) < 0.001
+
+
 func _test_meals() -> void:
 	var run := RunState.new()
 	var c := run.cooking
+	check(c.stock.size() == 10 and c.count(CHOICE) == 4, "starts with every ingredient")
 	check(not c.eat(), "can't eat nothing")
+	c.add(PRIME)
 	c.place(PRIME, SIDE)
 	check(run.stat("move_speed") == 600.0, "no effect before eating")
 	c.eat()
 	check(run.stat("move_speed") == 720.0 and c.slotted.is_empty(), "prime side")
-	check(c.count(PRIME) == 2, "eating uses it up")
+	check(c.count(PRIME) == 0, "eating uses it up")
 	check(not c.eat() and run.stat("move_speed") == 720.0, "empty meal keeps the old one")
-	c.place(TABLE, SIDE)
-	c.eat()
+	eat(c, {SIDE: TABLE})
 	check(run.stat("move_speed") == 660.0, "table side replaces, not stacks")
-	c.place(CHOICE, SIDE)
-	c.place(PRIME, SIDE_2)
-	c.eat()
+	eat(c, {SIDE: CHOICE, SIDE_2: PRIME})
 	check(run.stat("move_speed") == 810.0, "two in one meal add up")
-	check(c.meal_effects().is_empty(), "side gives no fire")
+	check(c.effects("main_dish").is_empty(), "side gives no fire")
+	eat(c, {MAIN: CHOICE, MAIN_2: TABLE})
+	check(c.effects("main_dish") == (["fire"] as Array[String]), "main gives fire once")
+	check(c.effects("appetizer").is_empty(), "main dish fire stays on the primary attack")
+	check(run.stat("move_speed") == 600.0 and run.stat("attack_damage") == 10.0, "old speed is gone")
 	c.place(CHOICE, MAIN)
-	c.place(TABLE, MAIN_2)
-	check(c.slot_hint(MAIN) == "Hits burn" and c.slot_hint(MAIN_2) == "Adds nothing", "slot hints")
+	c.place(CHOICE, MAIN_2)
+	check(c.slot_hint(MAIN) == "Shots burn" and c.slot_hint(MAIN_2) == "Adds nothing", "slot hints")
+
+
+func _test_ingredients() -> void:
+	check(Data.ingredients.size() == 10, "ten ingredients")
+	for id: String in Data.ingredients:
+		var ingredient := Data.ingredient_of(id + ":2")
+		for dish: Dictionary in Data.dishes:
+			check(Data.slots.any(func(slot: String) -> bool: return Data.dish_of(slot) == dish.id and Data.fits(id + ":2", slot)),
+					"%s fits somewhere in %s" % [id, dish.id])
+			for stat: String in ingredient.effects.get(dish.id, {}).get("stats", {}):
+				check(Data.balance.player.stats.has(stat) and Data.balance.stat_text.has(stat), "%s uses stat %s" % [id, stat])
+			for grant: String in ingredient.effects.get(dish.id, {}).get("grants", []):
+				check(Data.balance.effects.has(grant), "%s grants %s" % [id, grant])
+	var run := RunState.new()
+	eat(run.cooking, {"main_dish/extra/0": "butter:2", MAIN: "salt:2"})
+	check(near(run.stat("attack_damage"), 21.5), "salt adds 15% to the dish")
+	eat(run.cooking, {"main_dish/extra/0": "butter:2", SIDE: "salt:2"})
+	check(near(run.stat("attack_damage"), 20.0), "salt only works in its own dish")
+
+
+func _fires(id: String, dish: String, ids: Array) -> bool:
+	var items: Array[String] = []
+	for ingredient: String in ids:
+		items.append(ingredient + ":2")
+	return Recipe.reacts(id, dish, items)
+
+
+func _test_reactions() -> void:
+	check(_fires("aromatic_burst", "main_dish", ["garlic", "garlic"]), "two garlics react")
+	check(not _fires("aromatic_burst", "main_dish", ["garlic"]), "one garlic doesn't")
+	check(not _fires("aromatic_burst", "main_dish", ["garlic", "pepper"]), "a bystander doesn't count")
+	check(_fires("curdled", "main_dish", ["egg", "vinegar"]), "curdled with acid but no citrus")
+	check(not _fires("curdled", "main_dish", ["egg", "vinegar", "chili"]), "heat blocks curdled")
+	check(_fires("maillard", "main_dish", ["egg", "chili"]), "maillard")
+	check(not _fires("maillard", "main_dish", ["egg", "chili", "lemon"]), "acid blocks maillard")
+	check(not _fires("maillard", "side", ["egg", "chili"]), "maillard only works in attack dishes")
+	check(_fires("smoke_and_char", "main_dish", ["egg", "chili", "butter"]), "smoke and char")
+	check(not _fires("smoke_and_char", "main_dish", ["egg", "chili"]), "smoke and char needs fat")
+	for id: String in Data.reactions:
+		var where := _find_recipe(id)
+		check(where != "", "%s can be cooked" % id)
+		print("  %s: %s" % [id, where])
+	var run := RunState.new()
+	var c := run.cooking
+	eat(c, {"main_dish/protein/0": "egg:2", "appetizer/spice/0": "chili:2"})
+	check(c.known_reactions.is_empty(), "dishes don't react with each other")
+	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
+	check(near(run.stat("attack_damage"), 36.0), "maillard damage")
+	eat(c, {"appetizer/protein/0": "egg:2", "appetizer/spice/0": "chili:2"})
+	check(near(run.stat("secondary_damage"), 35.0) and near(run.stat("attack_damage"), 10.0), "appetizer maillard is for swings")
+	eat(c, {"main_dish/extra/0": "butter:2", "main_dish/topping/0": "lemon:2"})
+	check(near(run.stat("attack_damage"), 17.0) and near(c.lasting("main_dish"), 1.25), "curdled and emulsified together")
+	eat(c, {SIDE: "garlic:2", SIDE_2: "garlic:2"})
+	check(near(run.stat("move_speed"), 990.0), "side aromatic burst")
+
+
+## Searches legal slots for a pair, then a trio, that triggers a reaction.
+func _find_recipe(id: String) -> String:
+	for size: int in [2, 3]:
+		for dish: Dictionary in Data.dishes:
+			var slots := Data.slots.filter(func(slot: String) -> bool: return Data.dish_of(slot) == dish.id)
+			var found := _search(id, dish.id, slots, 0, [], size)
+			if found != "":
+				return found
+	return ""
+
+
+func _search(id: String, dish: String, slots: Array, at: int, used: Array, size: int) -> String:
+	if used.size() == size:
+		return "%s in %s" % [" + ".join(used), dish] if _fires(id, dish, used) else ""
+	for i in range(at, slots.size()):
+		for ingredient: String in Data.ingredients:
+			if Data.fits(ingredient + ":2", slots[i]):
+				var found := _search(id, dish, slots, i + 1, used + [ingredient], size)
+				if found != "":
+					return found
+	return ""
+
+
+func _test_discovery() -> void:
+	var c := RunState.new().cooking
+	c.place("egg:2", "main_dish/protein/0")
+	c.place("chili:2", MAIN)
+	check(c.slot_hint(MAIN) == "???", "unknown until eaten")
+	check(c.preview_lines() == (["Main Dish: ???"] as Array[String]), "preview hides it too")
 	c.eat()
-	check(c.meal_effects() == (["fire"] as Array[String]), "main gives fire once")
-	check(run.stat("move_speed") == 600.0, "old speed is gone")
-	check(run.stat("attack_damage") == 10.0, "fire doesn't change damage")
-	c.add(CHOICE)
-	c.place(CHOICE, "drink/flavor/0")
-	check(c.slot_hint("drink/flavor/0") == "No effect yet", "drink hint")
+	check(c.new_reactions == (["maillard"] as Array[String]), "reaction announced")
+	c.place("chili:2", MAIN)
+	check(c.slot_hint(MAIN) == "Shots burn, +3 damage", "known after eating")
+	c.place("chili:2", "appetizer/spice/0")
+	check(c.slot_hint("appetizer/spice/0") == "???", "still unknown in another dish")
+	c.take_out("appetizer/spice/0")
+	c.place("egg:2", "main_dish/protein/0")
+	check("Maillard!" in c.preview_lines()[0], "known reaction shows in the preview")
 	c.eat()
-	check(c.meal_effects().is_empty(), "fire is gone after the next meal")
+	check(c.new_reactions.is_empty(), "only announced once")
+	eat(c, {"main_dish/topping/0": "honey:2"})
+	c.place("honey:2", "main_dish/topping/0")
+	c.place("chili:2", MAIN)
+	check(not "???" in c.preview_lines()[0] and not "Caramelized" in c.preview_lines()[0], "undiscovered reaction isn't leaked")
+
+
+func _test_potions() -> void:
+	var run := RunState.new()
+	var c := run.cooking
+	check(run.potions == 0 and not run.use_potion(), "no potion without a drink")
+	eat(c, {"drink/liquid/0": "lemon:2"})
+	check(run.potions == 1, "any drink gives one")
+	eat(c, {"drink/liquid/0": "lemon:2", "drink/flavor/0": "chili:2", "drink/enhancement/0": "salt:2"})
+	check(run.potions == 2, "salt adds one")
+	check(run.attack_effects("main_dish").is_empty(), "no effect before drinking")
+	check(run.use_potion() and run.potions == 1, "using one")
+	check(run.attack_effects("main_dish") == (["fire", "poison"] as Array[String]), "potion works on both attacks")
+	check(run.attack_effects("appetizer").size() == 2, "potion works on both attacks")
+	run.tick(8.1)
+	check(run.attack_effects("main_dish").is_empty(), "potion wears off")
+	run.use_potion()
+	check(not run.use_potion(), "runs out")
+	eat(c, {SIDE: CHOICE})
+	check(run.potions == 0 and run.potion_left == 0.0, "a meal without a drink has no potions")
+
+
+func _test_loot() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	var seen := {}
+	for i in 1000:
+		var items := Loot.roll(rng)
+		check(items.size() in [1, 2], "1 or 2 drops")
+		for item in items:
+			check(Data.is_item(item), "drop exists: " + item)
+			seen[item] = true
+	check(seen.size() == 30, "everything can drop in every quality")
 
 
 func _test_vitals() -> void:
@@ -155,6 +301,26 @@ func _test_vitals() -> void:
 	check(v.health == 30.0, "refreshing fire doesn't stack or stall (%s)" % v.health)
 	v.set_max_health(20.0)
 	check(v.health == 20.0, "health is capped")
+	var poisoned := Vitals.new(100.0)
+	for i in 6:
+		poisoned.apply_effect("poison")
+	check(poisoned.stacks("poison") == 4, "poison stacks to 4")
+	poisoned.tick(0.5)
+	check(poisoned.health == 96.0, "poison does one per stack")
+	var weak := Vitals.new(100.0)
+	weak.apply_effect("acid")
+	check(weak.damage(20.0) == 25.0 and weak.health == 75.0, "acid adds 25%")
+	weak.apply_effect("heal")
+	check(weak.active_effects() == (["acid"] as Array[String]), "heal isn't put on the target")
+	var tough := Vitals.new(100.0)
+	tough.armor = 10.0
+	tough.shield = 15.0
+	tough.damage(20.0)
+	check(tough.health == 97.0 and tough.shield == 0.0, "armor, then shield, then health")
+	tough.set_max_health(110.0)
+	check(tough.health == 107.0, "extra health comes filled")
+	tough.heal(50.0)
+	check(tough.health == 110.0, "healing stops at the maximum")
 	v.damage(100.0)
 	v.damage(5.0)
 	v.tick(5.0)

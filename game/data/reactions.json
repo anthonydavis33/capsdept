@@ -1,0 +1,37 @@
+{
+	"curdled": {
+		"name": "Curdled", "text": "the rest of this dish is 30% weaker",
+		"tags": ["dairy"], "any_of": ["acid", "citrus"], "blocked_by": ["heat"],
+		"amplify": -30
+	},
+	"caramelized": {
+		"name": "Caramelized", "text": "hits burn and heal you",
+		"tags": ["sweet", "heat"], "dishes": ["main_dish", "appetizer", "dessert", "drink"],
+		"grants": ["fire", "heal"]
+	},
+	"emulsified": {
+		"name": "Emulsified", "text": "this dish's effects last 25% longer",
+		"tags": ["fat", "acid"], "dishes": ["main_dish", "appetizer", "drink"],
+		"lasting": 25
+	},
+	"aromatic_burst": {
+		"name": "Aromatic Burst", "text": "more damage and speed",
+		"tags": ["allium", "herb"],
+		"stats": {"dish_damage": 10, "move_speed": 90}
+	},
+	"maillard": {
+		"name": "Maillard", "text": "a lot more damage",
+		"tags": ["protein", "heat"], "blocked_by": ["acid"], "dishes": ["main_dish", "appetizer"],
+		"stats": {"dish_damage": 20}
+	},
+	"pickle": {
+		"name": "Pickle", "text": "hits poison, but you lose some health",
+		"tags": ["acid", "fermented"], "blocked_by": ["dairy"], "dishes": ["main_dish", "appetizer", "dessert", "drink"],
+		"grants": ["poison"], "stats": {"max_health": -10}
+	},
+	"smoke_and_char": {
+		"name": "Smoke & Char", "text": "hits burn and poison",
+		"tags": ["heat", "protein", "fat"], "dishes": ["main_dish", "appetizer"],
+		"grants": ["fire", "poison"]
+	}
+}

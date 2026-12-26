@@ -18,6 +18,9 @@ func setup(cooking: Cooking, what: String, amount: int) -> void:
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(str(Data.ingredient_of(item).color))
+	$Mesh.material_override = material
 
 
 func _process(delta: float) -> void:

@@ -11,6 +11,7 @@ const ROOM_SCENE := preload("res://scenes/room.tscn")
 
 var run := RunState.new()
 var room: Room
+var enemies_on := true
 
 @onready var station: Station = $StationLayer/Station
 @onready var info: Label = $Hud/Info
@@ -29,16 +30,37 @@ func _input(event: InputEvent) -> void:
 		_show_station(false)
 	elif event.is_action_pressed("toggle_debug"):
 		DebugLabel.shown = not DebugLabel.shown
+	elif event.is_action_pressed("toggle_enemies"):
+		enemies_on = not enemies_on
+		room.set_enemies(enemies_on)
+	elif event.is_action_pressed("restock"):
+		_restock()
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
+## For testing: one of every ingredient in every quality.
+func _restock() -> void:
+	for id: String in Data.ingredients:
+		for quality: int in [1, 2, 3]:
+			run.cooking.add(Data.make_item(id, quality))
+
+
 func _process(_delta: float) -> void:
 	var vitals := room.player.vitals
-	var health := "Knocked out" if vitals.is_dead() else "Health %d / %d" % [ceili(vitals.health), int(vitals.max_health)]
-	var meal := "none" if run.cooking.meal.is_empty() else Cooking.describe(run.cooking.meal)
-	info.text = "%s\nMeal: %s" % [health, meal]
+	var lines: Array[String] = []
+	if vitals.is_dead():
+		lines.append("Knocked out")
+	else:
+		lines.append("Health %d / %d" % [ceili(vitals.health), roundi(vitals.max_health)])
+		if vitals.shield > 0.0:
+			lines[0] += "  + %d shield" % ceili(vitals.shield)
+	lines.append("Dash ready" if room.player.dodge_wait <= 0.0 else "Dash in %.1f s" % room.player.dodge_wait)
+	lines.append("Potions %d" % run.potions + ("  (active %.0f s)" % ceilf(run.potion_left) if run.potion_left > 0.0 else ""))
+	lines.append("No meal yet" if run.cooking.meal.is_empty() else "")
+	lines.append_array(run.cooking.meal_lines())
+	info.text = "\n".join(lines)
 
 
 func _show_station(open: bool) -> void:
@@ -55,11 +77,12 @@ func _start_room() -> void:
 		room.queue_free()
 	room = ROOM_SCENE.instantiate()
 	room.process_mode = Node.PROCESS_MODE_PAUSABLE
-	room.setup(run)
+	room.setup(run, enemies_on)
 	room.player_died.connect(_on_player_died)
 	add_child(room)
 
 
 func _on_player_died() -> void:
 	await get_tree().create_timer(Data.balance.restart_seconds, false).timeout
+	run.refill_potions()
 	_start_room()

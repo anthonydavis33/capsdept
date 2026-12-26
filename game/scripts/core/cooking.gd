@@ -3,6 +3,7 @@ extends RefCounted
 ## Every change is a single step, so an item is always in exactly one place.
 
 const Data := preload("res://scripts/core/data.gd")
+const Recipe := preload("res://scripts/core/recipe.gd")
 
 signal changed
 signal eaten
@@ -10,6 +11,10 @@ signal eaten
 var stock: Dictionary[String, int] = {}
 var slotted: Dictionary[String, String] = {}  # slot -> item
 var meal: Dictionary[String, String] = {}  # slot -> item, what is active now
+var known: Dictionary[String, bool] = {}  # "pepper/main_dish", once eaten there
+var known_reactions: Dictionary[String, bool] = {}
+var new_reactions: Array[String] = []  # first seen in the current meal
+var _active := {}  # Recipe.totals of the meal
 
 
 func add(item: String, amount: int = 1) -> bool:
@@ -68,57 +73,91 @@ func eat() -> bool:
 		return false
 	meal = slotted
 	slotted = {}
+	_active = Recipe.totals(meal, Data.reactions.keys())
+	for slot in meal:
+		known[_known_key(meal[slot], slot)] = true
+	new_reactions.clear()
+	for dish: String in _active:
+		for reaction: String in _active[dish].reactions:
+			if not known_reactions.has(reaction):
+				known_reactions[reaction] = true
+				new_reactions.append(reaction)
 	eaten.emit()
 	changed.emit()
 	return true
 
 
-func meal_bonus(stat: String) -> float:
-	return totals(meal).stats.get(stat, 0.0)
+func bonus(stat: String) -> float:
+	var sum := 0.0
+	for dish: String in _active:
+		sum += _active[dish].stats.get(stat, 0.0)
+	return sum
 
 
-func meal_effects() -> Array[String]:
-	return totals(meal).grants
+## Effects the meal gives one dish's action.
+func effects(dish: String) -> Array[String]:
+	var granted: Array[String] = []
+	if _active.has(dish):
+		granted.assign(_active[dish].grants)
+	return granted
 
 
-## Adds up a set of slotted items. An effect is on or off, so repeats add nothing.
-static func totals(contents: Dictionary[String, String]) -> Dictionary:
-	var stats := {}
-	var grants: Array[String] = []
-	for slot in contents:
-		var effect := Data.effect_in(contents[slot], slot)
-		for stat: String in effect.stats:
-			stats[stat] = stats.get(stat, 0.0) + effect.stats[stat]
-		for grant: String in effect.grants:
-			if grant not in grants:
-				grants.append(grant)
-	return {"stats": stats, "grants": grants}
+## How long that dish's effects last, where 1 is normal.
+func lasting(dish: String) -> float:
+	return _active[dish].lasting if _active.has(dish) else 1.0
 
 
-static func describe(contents: Dictionary[String, String]) -> String:
-	var sum := totals(contents)
-	var parts: Array[String] = []
-	for stat: String in sum.stats:
-		parts.append("%+d %s" % [int(sum.stats[stat]), Data.balance.stat_names[stat]])
-	for grant: String in sum.grants:
-		parts.append(Data.balance.effects[grant].hint)
-	return "No effect yet" if parts.is_empty() else ", ".join(parts)
+## One line per dish of the eaten meal.
+func meal_lines() -> Array[String]:
+	var lines: Array[String] = []
+	for dish: String in _active:
+		lines.append("%s: %s" % [Data.dish_name(dish), Recipe.describe(dish, _active[dish])])
+	return lines
 
 
-## What the item in one slot adds, given the slots before it.
+## One line per dish of what is slotted, showing only what the player has discovered.
+func preview_lines() -> Array[String]:
+	var seen: Dictionary[String, String] = {}
+	var hidden: Array[String] = []
+	for slot in slotted:
+		if known.has(_known_key(slotted[slot], slot)):
+			seen[slot] = slotted[slot]
+		elif Data.dish_of(slot) not in hidden:
+			hidden.append(Data.dish_of(slot))
+	var sums := Recipe.totals(seen, known_reactions.keys())
+	var lines: Array[String] = []
+	for dish: Dictionary in Data.dishes:
+		var parts: Array[String] = []
+		if sums.has(dish.id):
+			parts.append(Recipe.describe(dish.id, sums[dish.id]))
+		if dish.id in hidden:
+			parts.append("???")
+		if not parts.is_empty():
+			lines.append("%s: %s" % [dish.name, ", ".join(parts)])
+	return lines
+
+
+## What the item in one slot does, or ??? until it has been eaten in that dish.
 func slot_hint(slot: String) -> String:
-	var before: Dictionary[String, String] = {}
-	for other in Data.slots:
-		if other == slot:
-			break
-		if slotted.has(other):
-			before[other] = slotted[other]
-	var effect := Data.effect_in(slotted[slot], slot)
-	if effect.stats.is_empty() and not effect.grants.is_empty():
-		var already: Array[String] = totals(before).grants
+	var item := slotted[slot]
+	if not known.has(_known_key(item, slot)):
+		return "???"
+	var dish := Data.dish_of(slot)
+	var effect := Data.effect_in(item, dish)
+	if effect.stats.is_empty() and effect.amplify == 0.0 and not effect.grants.is_empty():
+		var already: Array = []
+		for other in Data.slots:
+			if other == slot:
+				break
+			if slotted.has(other) and Data.dish_of(other) == dish:
+				already.append_array(Data.effect_in(slotted[other], dish).grants)
 		if effect.grants.all(func(grant: String) -> bool: return grant in already):
 			return "Adds nothing"
-	return describe({slot: slotted[slot]} as Dictionary[String, String])
+	return Recipe.describe_item(item, dish)
+
+
+func _known_key(item: String, slot: String) -> String:
+	return "%s/%s" % [item.get_slice(":", 0), Data.dish_of(slot)]
 
 
 func _take(item: String) -> void:

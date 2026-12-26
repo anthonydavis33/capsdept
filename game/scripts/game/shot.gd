@@ -2,29 +2,30 @@ extends Area3D
 ## A player shot. Hits the first enemy or wall it touches.
 
 const Data := preload("res://scripts/core/data.gd")
+const Hit := preload("res://scripts/core/hit.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
 
+var _shooter: Fighter
+var _hit: Hit
 var _velocity: Vector3
-var _damage: float
-var _effects: Array[String]
 var _distance_left: float
 var _spent := false
 
 
 ## Call before adding the shot to the tree.
-func setup(direction: Vector3, damage: float, effects: Array[String]) -> void:
+func setup(shooter: Fighter, direction: Vector3, hit: Hit) -> void:
+	_shooter = shooter
+	_hit = hit
 	_velocity = direction * Data.metres(Data.balance.player.shot_speed)
 	_distance_left = Data.metres(Data.balance.player.shot_range)
-	_damage = damage
-	_effects = effects
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	if "fire" in _effects:
+	if not _hit.effects.is_empty():
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Fighter.BURN_COLOR
+		material.albedo_color = Fighter.effect_color(_hit.effects, Color.WHITE)
 		$Mesh.material_override = material
 
 
@@ -39,6 +40,6 @@ func _on_body_entered(body: Node3D) -> void:
 	if _spent:
 		return
 	_spent = true
-	if body is Fighter:
-		(body as Fighter).take_hit(_damage, _effects)
+	if body is Fighter and is_instance_valid(_shooter):
+		_shooter.deal(_hit, body)
 	queue_free()
