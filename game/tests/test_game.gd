@@ -8,6 +8,8 @@ const Enemy := preload("res://scripts/game/enemy.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
 
+const TILE := 16.0
+
 const CHOICE := "pepper:2"
 const PRIME := "pepper:3"
 const MAIN_SLOT := "main_dish/spice/0"
@@ -31,10 +33,12 @@ func _run() -> void:
 	root.add_child(main)
 	await frames(3)
 	await _test_move_and_aim()
+	await _test_shot_stops_at_wall()
 	await _test_station()
 	await _test_fire_kill()
 	await _test_replace_meal()
 	await _test_enemy_attack()
+	await _test_crate_in_the_way()
 	await _test_dodge()
 	await _test_secondary()
 	await _test_potion()
@@ -126,8 +130,13 @@ func card_at(item: String) -> Vector2:
 	return Vector2.ZERO
 
 
-func screen(world: Vector3) -> Vector2:
-	return root.get_camera_3d().unproject_position(world)
+func screen(world: Vector2) -> Vector2:
+	return root.get_canvas_transform() * world
+
+
+## A spot in the room, in tiles from the middle.
+func at(x: float, y: float) -> Vector2:
+	return Vector2(x, y) * TILE
 
 
 func shot(file: String) -> void:
@@ -144,10 +153,10 @@ func clear_enemy() -> void:
 	await frames(2)
 
 
-func new_enemy(at: Vector3) -> Enemy:
+func new_enemy(spot: Vector2) -> Enemy:
 	await clear_enemy()
 	main.room._spawn_enemy()
-	main.room.enemy.position = at
+	main.room.enemy.position = spot
 	main.room._respawn = 1000.0
 	await frames(1)
 	return main.room.enemy
@@ -160,7 +169,7 @@ func lost(enemy: Enemy) -> float:
 ## Distance covered in one second while holding D.
 func measure_speed() -> float:
 	await clear_enemy()
-	main.room.player.position = Vector3(-6, 0, 5)
+	main.room.player.position = at(-6, 3)
 	key(KEY_D, true)
 	await frames(5)
 	var start := main.room.player.position.x
@@ -168,28 +177,44 @@ func measure_speed() -> float:
 	var moved := main.room.player.position.x - start
 	key(KEY_D, false)
 	await frames(2)
-	return moved
+	return moved / TILE
 
 
 func _test_move_and_aim() -> void:
-	check(absf(await measure_speed() - 6.0) < 0.1, "base speed is 6 m/s")
+	check(absf(await measure_speed() - 6.0) < 0.1, "base speed is 6 tiles a second")
 	# Run away from an enemy while shooting back at it.
-	main.room.player.position = Vector3(0, 0, 0)
-	var enemy := await new_enemy(Vector3(-4, 0, 0))
+	main.room.player.position = at(0, 0)
+	var enemy := await new_enemy(at(-4, 0))
 	key(KEY_D, true)
-	await point_at(screen(enemy.global_position + Vector3.UP * 0.9))
+	await point_at(screen(enemy.global_position))
 	await button(true)
 	for i in 50:
-		await point_at(screen(enemy.global_position + Vector3.UP * 0.9))
+		await point_at(screen(enemy.global_position))
 		if i == 25:
 			await shot("combat")
 	key(KEY_D, false)
 	await button(false)
-	check(main.room.player.position.x > 4.0, "moved right while shooting left")
+	check(main.room.player.position.x > 4.0 * TILE, "moved right while shooting left")
 	check(main.room.player.aim_direction.x < -0.95, "aimed left")
 	check(lost(enemy) > 0.0, "shots hit while running away")
 	check(fmod(lost(enemy), 10.0) == 0.0, "each hit does the player's 10 damage")
 	await clear_enemy()
+
+
+func _test_shot_stops_at_wall() -> void:
+	main.room.player.position = at(5, 0)
+	await frames(30)
+	await point_at(screen(at(7, 0)))
+	await button(true)
+	await button(false)
+	var farthest := 0.0
+	for i in 20:
+		for node in main.room.get_children():
+			if node.scene_file_path.ends_with("shot.tscn"):
+				farthest = maxf(farthest, node.position.x)
+		await frames(1)
+	await frames(10)
+	check(farthest > 5.0 * TILE and farthest < 6.6 * TILE, "a shot stops at the wall (%.2f)" % (farthest / TILE))
 
 
 func _test_station() -> void:
@@ -208,6 +233,7 @@ func _test_station() -> void:
 	check(root.gui_is_dragging(), "dragging")
 	await shot("station_drag")
 	await tap(KEY_C)
+	check(main.room.player._reload == 0.0, "holding the mouse while closing the station doesn't shoot")
 	await button(false)
 	check(not main.station.visible and not paused, "C closes the station during a drag")
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a cancelled drag changes nothing")
@@ -236,9 +262,9 @@ func _eat() -> void:
 
 
 func _test_fire_kill() -> void:
-	main.room.player.position = Vector3(0, 0, 4)
-	var enemy := await new_enemy(Vector3(0, 0, -3))
-	await point_at(screen(enemy.global_position + Vector3.UP * 0.9))
+	main.room.player.position = at(0, 3)
+	var enemy := await new_enemy(at(0, -3))
+	await point_at(screen(enemy.global_position))
 	await button(true)
 	await button(false)
 	await frames(30)
@@ -282,8 +308,8 @@ func eat(contents: Dictionary) -> void:
 	await frames(1)
 
 
-func aim_at(target: Node3D) -> void:
-	await point_at(screen(target.global_position + Vector3.UP * 0.9))
+func aim_at(target: Node2D) -> void:
+	await point_at(screen(target.global_position))
 
 
 func _test_replace_meal() -> void:
@@ -292,13 +318,13 @@ func _test_replace_meal() -> void:
 	await _eat()
 	await tap(KEY_C)
 	check(main.run.cooking.effects("main_dish").is_empty(), "the new meal removes fire")
-	check(absf(await measure_speed() - 7.2) < 0.1, "prime pepper really moves the player at 7.2 m/s")
+	check(absf(await measure_speed() - 7.2) < 0.1, "prime pepper really moves the player at 7.2 tiles a second")
 
 
 func _test_enemy_attack() -> void:
 	var player := main.room.player
-	player.position = Vector3.ZERO
-	var enemy := await new_enemy(Vector3(0, 0, -6))
+	player.position = Vector2.ZERO
+	var enemy := await new_enemy(at(0, -3))
 	var closest := 100.0
 	while enemy.state != Enemy.State.WINDUP and closest > 0.0:
 		await frames(1)
@@ -318,9 +344,25 @@ func _test_enemy_attack() -> void:
 	key(KEY_S, false)
 	check(player.vitals.health == 85.0, "stepping away dodges the swing")
 	await tap(KEY_F1)
-	check(not DebugLabel.shown and not (player.get_node("DebugLabel") as Label3D).visible, "F1 hides debug text")
+	check(not DebugLabel.shown and not (player.get_node("DebugLabel") as CanvasLayer).visible, "F1 hides debug text")
 	await tap(KEY_F1)
 	check(DebugLabel.shown, "F1 shows it again")
+
+
+func _test_crate_in_the_way() -> void:
+	var player := main.room.player
+	player.position = at(-3, 3)
+	var enemy := await new_enemy(at(-3, 1))  # with a crate between them at (-3, 2)
+	var health := player.vitals.health
+	await frames(5)
+	check(enemy.state == Enemy.State.CHASE and enemy.velocity != Vector2.ZERO, "doesn't swing through a crate")
+	for i in 120:
+		await frames(1)
+		if enemy.state == Enemy.State.WINDUP:
+			break
+	check(enemy.state == Enemy.State.WINDUP and enemy._is_way_clear(), "walks around it instead")
+	await frames(40)
+	check(player.vitals.health == health - 15.0, "and can then hit")
 
 
 func _test_dodge() -> void:
@@ -328,7 +370,7 @@ func _test_dodge() -> void:
 	var player := main.room.player
 	player.vitals.heal(1000.0)
 	await eat({SIDE_SLOT: PRIME})
-	player.position = Vector3(-4, 0, 5)
+	player.position = at(-5, 3)
 	await frames(70)
 	key(KEY_D, true)
 	await frames(1)
@@ -339,7 +381,7 @@ func _test_dodge() -> void:
 	check(player.vitals.health == 100.0, "safe at the start of a dash")
 	await frames(10)
 	key(KEY_SPACE, false)
-	check(player.position.x - start > 2.2, "a dash covers about 3 m (%.2f)" % (player.position.x - start))
+	check(player.position.x - start > 2.2 * TILE, "a dash covers about 3 tiles (%.2f)" % ((player.position.x - start) / TILE))
 	check(player.dodge_wait > 0.5, "then it has to recharge")
 	key(KEY_D, false)
 	await frames(20)
@@ -349,29 +391,32 @@ func _test_dodge() -> void:
 	await tap(KEY_SPACE)
 	await frames(5)
 	check(player.position.distance_to(here) < 0.01, "can't dash again yet")
-	player.position = Vector3(11, 0, 5)
+	player.position = at(5, 3)
 	await frames(60)
 	key(KEY_D, true)
 	await tap(KEY_SPACE)
 	await frames(15)
 	key(KEY_D, false)
-	check(player.position.x < 11.8, "can't dash through walls")
+	check(player.position.x < 6.3 * TILE, "can't dash through walls")
 
 
 func _test_secondary() -> void:
 	var player := main.room.player
-	player.position = Vector3(0, 0, 0)
+	player.position = at(0, 2)
 	await eat({"appetizer/spice/0": CHOICE})
-	var enemy := await new_enemy(Vector3(0, 0, -1.8))
+	var enemy := await new_enemy(at(0, 0.2))
 	await aim_at(enemy)
 	await button(true, MOUSE_BUTTON_RIGHT)
 	await button(false, MOUSE_BUTTON_RIGHT)
 	await shot("swing")
 	check(lost(enemy) == 18.0, "swing does 15 + 3 (%s)" % lost(enemy))
 	await frames(8)
-	check(enemy.position.z < -3.5, "and pushes the enemy away")
-	enemy.position = Vector3(0, 0, 3)
+	check(enemy.position.y < -1.5 * TILE, "and pushes the enemy away")
+	await frames(60)
+	enemy.position = at(0, 3)
+	await point_at(screen(at(0, -3)))
 	await button(true, MOUSE_BUTTON_RIGHT)
+	check(player._swing_shown > 0.0, "swung again")
 	await button(false, MOUSE_BUTTON_RIGHT)
 	check(lost(enemy) == 18.0, "a swing can miss")
 
@@ -393,10 +438,10 @@ func _test_dessert_dash() -> void:
 	var player := main.room.player
 	await eat({"dessert/base/0": "lemon:2", "dessert/garnish/0": "vinegar:2"})
 	check("pickle" in main.run.cooking.known_reactions, "pickle in dessert")
-	player.position = Vector3(-1.5, 0, 0)
-	var enemy := await new_enemy(Vector3(0, 0, 0))
+	player.position = at(-1.5, 0)
+	var enemy := await new_enemy(at(0, 0))
 	await frames(65)
-	player.position = enemy.position - Vector3(1.5, 0, 0)
+	player.position = enemy.position - at(1.5, 0)
 	key(KEY_D, true)
 	await tap(KEY_SPACE)
 	await frames(10)
@@ -411,7 +456,7 @@ func _test_dummy() -> void:
 	await eat({MAIN_SLOT: CHOICE, "main_dish/topping/0": "honey:2", "main_dish/spice/1": "chili:2"})
 	var player := main.room.player
 	var dummy := main.room.get_node("Dummy")
-	player.position = dummy.position + Vector3(-4, 0, 0)
+	player.position = dummy.position + at(-4, 0)
 	player.vitals.health = 50.0
 	await frames(2)
 	await aim_at(dummy)
@@ -421,7 +466,7 @@ func _test_dummy() -> void:
 	await shot("dummy")
 	check(dummy.total >= 39.0 and "per second" in dummy.debug_text(), "dummy counts damage (%s)" % dummy.total)
 	check(player.vitals.health > 53.0, "honey heals from hits")
-	check(is_instance_valid(dummy) and dummy.position == Vector3(9, 0, -5), "dummy stays put")
+	check(is_instance_valid(dummy) and dummy.position == at(5, -3), "dummy stays put")
 	await frames(400)
 	var before: float = dummy.total
 	dummy.take_hit(Hit.new(5.0))

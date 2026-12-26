@@ -1,45 +1,48 @@
-extends Area3D
+extends Node2D
 ## A player shot. Hits the first enemy or wall it touches.
 
 const Data := preload("res://scripts/core/data.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
+const RADIUS := 3.0
+const STEP := 3.0  # pixels between checks, so fast shots can't skip into or past anything
 
 var _shooter: Fighter
 var _hit: Hit
-var _velocity: Vector3
+var _direction: Vector2
 var _distance_left: float
-var _spent := false
+var _query := PhysicsShapeQueryParameters2D.new()
 
 
 ## Call before adding the shot to the tree.
-func setup(shooter: Fighter, direction: Vector3, hit: Hit) -> void:
+func setup(shooter: Fighter, direction: Vector2, hit: Hit) -> void:
 	_shooter = shooter
 	_hit = hit
-	_velocity = direction * Data.metres(Data.balance.player.shot_speed)
-	_distance_left = Data.metres(Data.balance.player.shot_range)
+	_direction = direction
+	_distance_left = Data.pixels(Data.balance.player.shot_range)
 
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	if not _hit.effects.is_empty():
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Fighter.effect_color(_hit.effects, Color.WHITE)
-		$Mesh.material_override = material
+	$Sprite.modulate = Fighter.effect_color(_hit.effects, Color.WHITE)
+	var shape := CircleShape2D.new()
+	shape.radius = RADIUS
+	_query.shape = shape
+	_query.collision_mask = Fighter.WORLD_LAYER | Fighter.ENEMY_LAYER
 
 
 func _physics_process(delta: float) -> void:
-	position += _velocity * delta
-	_distance_left -= _velocity.length() * delta
+	var travel := minf(Data.pixels(Data.balance.player.shot_speed) * delta, _distance_left)
+	_distance_left -= travel
+	while travel > 0.0:
+		var step := minf(travel, STEP)
+		travel -= step
+		position += _direction * step
+		_query.transform.origin = global_position
+		var touched := get_world_2d().direct_space_state.intersect_shape(_query, 1)
+		if not touched.is_empty():
+			if touched[0].collider is Fighter and is_instance_valid(_shooter):
+				_shooter.deal(_hit, touched[0].collider)
+			queue_free()
+			return
 	if _distance_left <= 0.0:
 		queue_free()
-
-
-func _on_body_entered(body: Node3D) -> void:
-	if _spent:
-		return
-	_spent = true
-	if body is Fighter and is_instance_valid(_shooter):
-		_shooter.deal(_hit, body)
-	queue_free()

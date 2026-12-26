@@ -5,25 +5,27 @@ extends "res://scripts/game/fighter.gd"
 const RunState := preload("res://scripts/core/run_state.gd")
 const Shot := preload("res://scripts/game/shot.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
-const GUN_HEIGHT := 0.9
 const SWING_SHOWN := 0.12
 const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
-const SAFE_COLOR := Color(0.8, 1.0, 1.0)
+const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
 const BUFFER_SECONDS := 0.2
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
 var run: RunState
-var aim_direction := Vector3.FORWARD
+var aim_direction := Vector2.UP
 var dodge_wait := 0.0
 var _pressed: Dictionary[String, float] = {}  # recent presses, so one made slightly early still counts
+var _held: Dictionary[String, bool] = {}  # only presses made during play, not on the station
 var _reload := 0.0
 var _swing_wait := 0.0
 var _swing_shown := 0.0
 var _dash_left := 0.0
-var _dash_velocity := Vector3.ZERO
-var _dash_touched: Array[Node3D] = []
+var _dash_velocity := Vector2.ZERO
+var _dash_touched: Array[Node2D] = []
 var _safe_left := 0.0
 var _stats: Dictionary = Data.balance.player
+
+@onready var ladle: Sprite2D = $Ladle
 
 
 ## Call before adding the player to the tree.
@@ -33,8 +35,9 @@ func setup(state: RunState) -> void:
 
 func _ready() -> void:
 	_start(run.stat("max_health"))
-	_setup_marker(Data.metres(_stats.swing_radius))
-	_marker_material.albedo_color = SWING_COLOR
+	marker.radius = Data.pixels(_stats.swing_radius)
+	marker.color = SWING_COLOR
+	marker.visible = false
 	run.cooking.eaten.connect(_on_eaten)
 	_on_eaten()
 
@@ -49,6 +52,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	for action: String in BUFFERED:
 		if event.is_action_pressed(action):
 			_pressed[action] = BUFFER_SECONDS
+			_held[action] = true
 
 
 func _physics_process(delta: float) -> void:
@@ -62,13 +66,13 @@ func _physics_process(delta: float) -> void:
 	dodge_wait = maxf(dodge_wait - delta, 0.0)
 	_safe_left = maxf(_safe_left - delta, 0.0)
 
-	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var direction := Vector3(input.x, 0.0, input.y)
+	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_aim()
-	_turn_towards(aim_direction, _stats.turn_speed, delta)
+	facing = aim_direction
+	ladle.rotation = aim_direction.angle()
 	if _pressed.has("dodge") and dodge_wait <= 0.0:
-		_dodge(direction.normalized() if direction != Vector3.ZERO else aim_direction)
-	velocity = direction * Data.metres(run.stat("move_speed"))
+		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
+	velocity = direction * Data.pixels(run.stat("move_speed"))
 	if _dash_left > 0.0:
 		velocity = _dash_velocity
 	move_and_slide()
@@ -95,26 +99,19 @@ func _physics_process(delta: float) -> void:
 			_pressed.erase(action)
 	marker.visible = _swing_shown > 0.0
 	if _safe_left > 0.0:
-		_material.albedo_color = SAFE_COLOR
+		sprite.modulate = SAFE_COLOR
 
 
 func _wants(action: String) -> bool:
-	return _pressed.has(action) or Input.is_action_pressed(action)
+	if not Input.is_action_pressed(action):
+		_held.erase(action)
+	return _pressed.has(action) or _held.has(action)
 
 
 func _aim() -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var mouse := get_viewport().get_mouse_position()
-	var ground := Plane(Vector3.UP, global_position.y + GUN_HEIGHT)
-	var point: Variant = ground.intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
-	if point == null:
-		return
-	var direction: Vector3 = point - global_position
-	direction.y = 0.0
-	if direction.length() > 0.1:
-		aim_direction = direction.normalized()
+	var to_mouse := get_global_mouse_position() - global_position
+	if to_mouse.length() > 1.0:
+		aim_direction = to_mouse.normalized()
 
 
 func _attack_hit(dish: String, damage: float) -> Hit:
@@ -127,27 +124,27 @@ func _attack_hit(dish: String, damage: float) -> Hit:
 func _shoot() -> void:
 	var shot: Shot = SHOT_SCENE.instantiate()
 	shot.setup(self, aim_direction, _attack_hit("main_dish", run.stat("attack_damage")))
-	shot.position = position + Vector3.UP * GUN_HEIGHT
+	shot.position = position
 	get_parent().add_child(shot)
 
 
 func _swing() -> void:
 	_swing_shown = SWING_SHOWN
-	var centre := global_position + aim_direction * Data.metres(_stats.swing_forward)
-	marker.global_position = centre + Vector3.UP * 0.05
-	for enemy in _fighters_in(centre, Data.metres(_stats.swing_radius), ENEMY_LAYER):
+	var centre := global_position + aim_direction * Data.pixels(_stats.swing_forward)
+	marker.global_position = centre
+	for enemy in _fighters_in(centre, Data.pixels(_stats.swing_radius), ENEMY_LAYER):
 		var hit := _attack_hit("appetizer", run.stat("secondary_damage"))
-		hit.push = aim_direction * Data.metres(_stats.swing_push)
+		hit.push = aim_direction * Data.pixels(_stats.swing_push)
 		deal(hit, enemy)
 
 
 ## A dash that nothing can hit at first and that goes through enemies.
-func _dodge(direction: Vector3) -> void:
+func _dodge(direction: Vector2) -> void:
 	_pressed.erase("dodge")
 	dodge_wait = maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown)
 	_safe_left = run.stat("dodge_safety")
 	_dash_left = _stats.dodge_seconds
-	_dash_velocity = direction * Data.metres(run.stat("dodge_distance")) / _dash_left
+	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
 	_dash_touched.clear()
 	collision_mask = WORLD_LAYER
 	vitals.heal(run.stat("dodge_heal"))
@@ -158,7 +155,7 @@ func _touch_enemies() -> void:
 	var effects := run.cooking.effects("dessert")
 	if effects.is_empty():
 		return
-	for enemy in _fighters_in(global_position, Data.metres(_stats.dodge_touch_radius), ENEMY_LAYER):
+	for enemy in _fighters_in(global_position, Data.pixels(_stats.dodge_touch_radius), ENEMY_LAYER):
 		if enemy not in _dash_touched:
 			_dash_touched.append(enemy)
 			deal(Hit.new(0.0, effects, run.cooking.lasting("dessert")), enemy)

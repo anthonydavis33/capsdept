@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/debug_label.gd" id="script"]
+
+[node name="DebugLabel" type="CanvasLayer"]
+script = ExtResource("script")
+
+[node name="Label" type="Label" parent="."]
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+theme_override_constants/outline_size = 5
+theme_override_constants/line_spacing = -2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+horizontal_alignment = 1

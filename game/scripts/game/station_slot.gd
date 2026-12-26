@@ -12,6 +12,7 @@ const OPEN := Color(0.2, 0.42, 0.62)
 var slot: String
 var _cooking: Cooking
 var _style := StyleBoxFlat.new()
+var _icon := TextureRect.new()
 var _type := Label.new()
 var _name := Label.new()
 var _hint := Label.new()
@@ -24,6 +25,12 @@ func setup(cooking: Cooking, which: String) -> void:
 	_style.set_corner_radius_all(6)
 	_style.set_content_margin_all(4)
 	add_theme_stylebox_override("panel", _style)
+	_icon.texture_filter = TEXTURE_FILTER_NEAREST
+	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_icon.mouse_filter = MOUSE_FILTER_IGNORE
+	_icon.modulate.a = 0.3
+	add_child(_icon)
 	var box := VBoxContainer.new()
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 0)
@@ -42,6 +49,7 @@ func setup(cooking: Cooking, which: String) -> void:
 
 func refresh() -> void:
 	var item: String = _cooking.slotted.get(slot, "")
+	_icon.texture = null if item.is_empty() else Data.icon(item)
 	_name.text = "" if item.is_empty() else Data.item_name(item)
 	_hint.text = "" if item.is_empty() else _cooking.slot_hint(slot)
 	var useless := _hint.text in ["No effect yet", "Adds nothing"]
@@ -77,8 +85,15 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 
 
 static func make_preview(item: String) -> Control:
+	var box := HBoxContainer.new()
+	var icon := TextureRect.new()
+	icon.texture = Data.icon(item)
+	icon.custom_minimum_size = Vector2(48, 48)
+	icon.texture_filter = TEXTURE_FILTER_NEAREST
+	box.add_child(icon)
 	var label := Label.new()
 	label.text = Data.item_name(item)
 	label.add_theme_constant_override("outline_size", 8)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	return label
+	box.add_child(label)
+	return box

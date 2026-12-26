@@ -1,4 +1,4 @@
-extends Area3D
+extends Area2D
 ## An ingredient on the floor. Touch it to add it to stock.
 
 const Data := preload("res://scripts/core/data.gd")
@@ -18,16 +18,14 @@ func setup(cooking: Cooking, what: String, amount: int) -> void:
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(str(Data.ingredient_of(item).color))
-	$Mesh.material_override = material
+	$Sprite.texture = Data.icon(item)
 
 
-func _process(delta: float) -> void:
-	$Mesh.rotate_y(delta * 2.0)
+func _process(_delta: float) -> void:
+	$Sprite.position.y = roundf(sin(Time.get_ticks_msec() / 250.0))
 
 
-func _on_body_entered(_body: Node3D) -> void:
+func _on_body_entered(_body: Node2D) -> void:
 	if count > 0:
 		_cooking.add(item, count)
 		count = 0

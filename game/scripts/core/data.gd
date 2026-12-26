@@ -3,8 +3,9 @@ extends RefCounted
 ## An item is a String "ingredient:quality" ("pepper:2"), so each quality stacks separately.
 ## A slot is a String "dish/type/index" ("main_dish/spice/0").
 
-## Distances and speeds in the data are in hundredths of a metre.
-const UNITS_PER_METRE := 100.0
+## Distances and speeds in the data are in hundredths of a tile.
+const UNITS_PER_TILE := 100.0
+const TILE_PIXELS := 16.0
 const QUALITY_PREFIX: Array[String] = ["", "Table ", "", "Prime "]
 
 static var dishes: Array = _read("dishes")
@@ -29,8 +30,12 @@ static func _all_slots() -> Array[String]:
 	return all
 
 
-static func metres(units: float) -> float:
-	return units / UNITS_PER_METRE
+static func pixels(units: float) -> float:
+	return units / UNITS_PER_TILE * TILE_PIXELS
+
+
+static func icon(item: String) -> Texture2D:
+	return load("res://art/ingredients/%s.png" % item.get_slice(":", 0))
 
 
 static func make_item(id: String, quality: int) -> String:

@@ -25,7 +25,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Actions**
 - Primary attack (left mouse): a shot. Secondary (right mouse): a close swing that pushes enemies back.
-- Dodge (Space): a dash of about 3 m through enemies that nothing can hit at first, then a cooldown.
+- Dodge (Space): a dash of about 3 tiles through enemies that nothing can hit at first, then a cooldown.
 - Potion (Q): heals 30. Any Drink gives one, and Butter and Salt add one each.
 
 **Each dish only changes its own action**
@@ -53,6 +53,23 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Numbers** are in `game/data`. They follow ingredients.md, except that its speed bonuses are multiplied by about 6, since +15 on 600 can't be felt, and Pepper keeps the version built in Unreal (Fire in Main Dish). Chili also adds a little damage in Main Dish, so it isn't the same as Pepper.
 
+**Look**
+- 2D, top-down, tile-based pixel art, similar to Binding of Isaac. This replaced the 3D version in December 2026.
+- One room fills the screen: 13 x 7 floor tiles inside walls, 16 pixels per tile, drawn at 4x.
+- Movement is free, not tile by tile, and the mouse still aims.
+- All art is a placeholder.
+
+## Next: a complete run
+
+Decided:
+- Cook in a hub, and take the meal into a dungeon of tile rooms. You can't cook in the dungeon.
+- What you find goes in a run bag. Dying costs half of the bag, rounded in the player's favour. Hub stock is safe.
+- Extraction happens in certain rooms. **The owner still has to set the rules for which ones.**
+- Deeper rooms drop higher quality ingredients.
+- Enemies get 20% more health per room. Meals stay as they are.
+- Doors lock until the room is cleared. A second enemy type shoots slow shots that can be dodged.
+- Stock and discoveries are saved in the hub. Quitting during a run loses the bag and the meal.
+
 ## Not built yet
 
 - Mushroom in Appetizer and Egg in Dessert work per room, so they wait for rooms.
@@ -61,6 +78,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Open questions
 
-1. Does dying cost half of everything, or only what you took and found?
-2. Is the boss door in the hub or at the end of the dungeon?
-3. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
+1. Which rooms can you extract from?
+2. Is the dungeon a branching floor like Isaac, or a line of rooms?
+3. Is the boss door in the hub or at the end of the dungeon?
+4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
