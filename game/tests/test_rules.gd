@@ -508,6 +508,14 @@ func _test_vitals() -> void:
 	check(poisoned.stacks("poison") == 4, "poison stacks to 4")
 	poisoned.tick(0.5)
 	check(poisoned.health == 96.0, "poison does one per stack")
+	# The first effect kills, which clears the others while they are still being worked through.
+	var burning := Vitals.new(1.0)
+	var burn_deaths: Array[int] = []
+	burning.died.connect(func() -> void: burn_deaths.append(1))
+	burning.apply_effect("fire")
+	burning.apply_effect("poison")
+	burning.tick(10.0)
+	check(burning.is_dead() and burn_deaths.size() == 1 and burning.active_effects().is_empty(), "dying from one of two effects")
 	var weak := Vitals.new(100.0)
 	weak.apply_effect("acid")
 	check(weak.damage(20.0) == 25.0 and weak.health == 75.0, "acid adds 25%")

@@ -82,5 +82,7 @@ func tick(delta: float) -> void:
 			state.wait += data.interval
 			state.ticks -= 1
 			damage(data.damage * state.stacks)
+		if is_dead():
+			return  # dying cleared every effect, also the ones still to come
 		if state.ticks <= 0:
 			_over_time.erase(effect)
