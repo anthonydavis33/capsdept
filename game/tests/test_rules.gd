@@ -29,6 +29,7 @@ func _init() -> void:
 	_test_ingredients()
 	_test_reactions()
 	_test_discovery()
+	_test_combos()
 	_test_potions()
 	_test_loot()
 	_test_floor()
@@ -257,6 +258,40 @@ func _test_discovery() -> void:
 	c.place("honey:2", "main_dish/topping/0")
 	c.place("chili:2", MAIN)
 	check(not "???" in c.preview_lines()[0] and not "Caramelized" in c.preview_lines()[0], "undiscovered reaction isn't leaked")
+
+
+func _test_combos() -> void:
+	var c := Cooking.new()
+	eat(c, {"main_dish/protein/0": "egg:2", MAIN: CHOICE})
+	eat(c, {MAIN: "chili:2"})
+	check(c.combos().is_empty(), "nothing listed before a reaction is found, even when both parts are known")
+	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
+	var known := c.combos().filter(func(combo: Dictionary) -> bool: return combo.reaction == "maillard")
+	check(known.size() == 1 and known[0].dish == "main_dish" and known[0].ingredients == ["chili", "egg"], "then only in the dish it's known for (%s)" % [known])
+	var combo: Dictionary = known[0]
+	check(c.missing_for(combo) == (["chili", "egg"] as Array[String]) and not c.place_combo(combo) and c.slotted.is_empty(), "needs the ingredients")
+	c.add("egg:1")
+	c.add("egg:3")
+	c.add("chili:2", 2)
+	c.add("salt:2")
+	c.add("vinegar:2")
+	c.add("mushroom:2")
+	c.place("salt:2", MAIN)
+	c.place("vinegar:2", "main_dish/topping/0")
+	c.place("mushroom:2", "main_dish/protein/0")
+	check(c.place_combo(combo), "placed in one go")
+	check(c.slotted.get("main_dish/protein/0") == "egg:3" and "chili:2" in c.slotted.values(), "best quality first")
+	check(c.slotted.get(MAIN) == "salt:2", "what isn't in the way stays")
+	check(c.count("vinegar:2") == 1 and c.count("mushroom:2") == 1 and c.slotted.size() == 3, "what blocks it or is in the way goes back to stock")
+	check(c.count("chili:2") == 1 and c.count("egg:1") == 1, "takes one of each")
+	check(c.is_placed(combo) and c.place_combo(combo) and c.slotted.size() == 3 and c.count("chili:2") == 1, "placing it again changes nothing")
+	# A part that is in stock nowhere but already in the dish.
+	c = Cooking.new()
+	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
+	c.add("egg:2")
+	c.add("chili:1")
+	c.place("chili:1", MAIN_2)
+	check(c.missing_for(combo).is_empty() and c.place_combo(combo) and c.slotted.size() == 2 and c.slotted.get(MAIN_2) == "chili:1", "uses what's already there")
 
 
 func _test_potions() -> void:

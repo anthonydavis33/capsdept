@@ -14,6 +14,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Rules
 
+- Cooking happens at the hearth in the kitchen: walk up and press E. The practice room has one too, for testing meals. There is no key that opens it from anywhere.
 - At the station, clicking a slot lists only what fits it and what each choice does there, and clicking a choice puts it in. Dragging also works. Slots nothing fits are dimmed.
 - Each dish changes one action, and the same ingredient does different things in different dishes.
 - Slotting takes one from stock, unslotting returns it, and eating uses up everything slotted.
@@ -60,13 +61,14 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Discovery**
 - The station shows "???" until you've eaten that ingredient in that dish. Any quality counts.
+- The station's Known combos tab lists every way you know to set off a reaction you've found, using only ingredients you've eaten in that dish. One click puts it in, best quality first.
 - A reaction is only announced and shown once you've triggered it.
 
 **Numbers** are in `game/data`. They follow ingredients.md, except that its speed bonuses are multiplied by about 6, since +15 on 600 can't be felt, and Pepper keeps the version built in Unreal (Fire in Main Dish). Chili also adds a little damage in Main Dish, so it isn't the same as Pepper.
 
 **Look**
 - 2D, top-down, tile-based pixel art, similar to Binding of Isaac. This replaced the 3D version in December 2026.
-- One room fills the screen: 13 x 7 floor tiles inside walls, 32 pixels per tile, drawn at 2x. The view is straight. A diagonal one was mocked up and turned down.
+- One room fills the screen: 27 x 15 floor tiles inside walls, 32 pixels per tile, drawn at 1x. It was 13 x 7 at 2x, which was too tight for interesting fights. The view is straight. A diagonal one was mocked up and turned down.
 - Movement is free, not tile by tile, and the mouse still aims.
 - The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
 - Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies and furniture were made with PixelLab; tiles, weapons and ingredients are drawn by script and could still be replaced. Nothing is animated yet.

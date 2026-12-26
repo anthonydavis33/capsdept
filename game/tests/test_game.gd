@@ -90,9 +90,9 @@ func _test_move_and_aim() -> void:
 
 
 func _test_shot_stops_at_wall() -> void:
-	main.player.position = at(5, 1)  # not level with the door
+	main.player.position = at(12, 1)  # not level with the door
 	await frames(30)
-	await point_at(screen(at(7, 1)))
+	await point_at(screen(at(14, 1)))
 	await button(true)
 	await button(false)
 	var farthest := 0.0
@@ -101,7 +101,7 @@ func _test_shot_stops_at_wall() -> void:
 			farthest = maxf(farthest, node.position.x)
 		await frames(1)
 	await frames(10)
-	check(farthest > 5.0 * TILE and farthest < 6.6 * TILE, "a shot stops at the wall (%.2f)" % (farthest / TILE))
+	check(farthest > 12.0 * TILE and farthest < 13.6 * TILE, "a shot stops at the wall (%.2f)" % (farthest / TILE))
 
 
 func click_at(spot: Vector2, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
@@ -118,8 +118,8 @@ func choose(item: String, slot: String) -> void:
 func _test_station() -> void:
 	var c := main.run.cooking
 	c.add(PRIME, 3)
-	await tap(KEY_C)
-	check(main.station.visible and paused, "C opens the station and pauses")
+	await toggle_station()
+	check(main.station.visible and paused, "E at the hearth opens the station and pauses")
 	await click_at(slot_at("main_dish/protein/0"))
 	var listed := main.station.choice_list.get_children().map(func(card: Node) -> String: return card.item)
 	check(listed == ["egg:2", "mushroom:2"] or listed == ["mushroom:2", "egg:2"], "a protein slot only lists proteins (%s)" % [listed])
@@ -147,19 +147,19 @@ func _test_station() -> void:
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a slot it doesn't fit leaves it where it was")
 	await start_drag(slot_at(SIDE_SLOT), slot_at(MAIN_SLOT))
 	check(root.gui_is_dragging(), "dragging")
-	await tap(KEY_C)
+	await toggle_station()
 	check(main.player._reload == 0.0, "holding the mouse while closing the station doesn't shoot")
 	await button(false)
-	check(not main.station.visible and not paused, "C closes the station during a drag")
+	check(not main.station.visible and not paused, "Esc closes the station during a drag")
 	check(c.slotted.get(SIDE_SLOT) == CHOICE and c.count(CHOICE) == 3, "a cancelled drag changes nothing")
-	await tap(KEY_C)
+	await toggle_station()
 	check(main.station.slots[SIDE_SLOT]._name.text == "Pepper", "the slot still shows it")
 	await drag(slot_at(SIDE_SLOT), Vector2(1200, 560))
 	check(c.slotted.is_empty() and c.count(CHOICE) == 4, "drag out onto empty space")
 	await choose(CHOICE, MAIN_SLOT)
 	await _eat()
 	check(c.effects("main_dish") == (["fire"] as Array[String]) and c.count(CHOICE) == 3, "ate it with the button")
-	await tap(KEY_C)
+	await toggle_station()
 
 
 func _eat() -> void:
@@ -200,10 +200,10 @@ func stock_size() -> int:
 
 
 func _test_replace_meal() -> void:
-	await tap(KEY_C)
+	await toggle_station()
 	await choose(PRIME, SIDE_SLOT)
 	await _eat()
-	await tap(KEY_C)
+	await toggle_station()
 	check(main.run.cooking.effects("main_dish").is_empty(), "the new meal removes fire")
 	check(absf(await measure_speed() - 7.2) < 0.1, "prime pepper really moves the player at 7.2 tiles a second")
 
@@ -249,13 +249,13 @@ func _test_dodge() -> void:
 	await tap(KEY_SPACE)
 	await frames(5)
 	check(player.position.distance_to(here) < 0.01, "can't dash again yet")
-	player.position = at(5, 3)
+	player.position = at(12, 3)
 	await frames(60)
 	key(KEY_D, true)
 	await tap(KEY_SPACE)
 	await frames(15)
 	key(KEY_D, false)
-	check(player.position.x < 6.3 * TILE, "can't dash through walls")
+	check(player.position.x < 13.3 * TILE, "can't dash through walls")
 
 
 func _test_secondary() -> void:
@@ -352,9 +352,9 @@ func _test_pot_lid() -> void:
 	check(lost(first) == 24.0 and lost(second) == 24.0, "and again on the way back (%s, %s)" % [lost(first), lost(second)])
 	check(not is_instance_valid(player._lid), "then it's caught")
 	await clear_enemy()
-	player.position = at(5, 1)
+	player.position = at(12, 1)
 	await frames(30)
-	await point_at(screen(at(7, 1)))
+	await point_at(screen(at(14, 1)))
 	await click(MOUSE_BUTTON_RIGHT)
 	await frames(30)
 	check(not is_instance_valid(player._lid), "a wall sends it back too")
@@ -508,7 +508,7 @@ func _test_dummy() -> void:
 
 
 func _test_new_reaction() -> void:
-	await tap(KEY_C)
+	await toggle_station()
 	await choose("egg:2", "main_dish/protein/0")
 	await choose("chili:2", MAIN_SLOT)
 	await choose("salt:3", "main_dish/spice/1")
@@ -529,8 +529,18 @@ func _test_new_reaction() -> void:
 	check(main.station.slots["main_dish/protein/0"]._hint.text != "???", "known after eating")
 	await shot("station_known")
 	main.run.cooking.eat()
+	await click_at(main.station.combo_tab.get_global_rect().get_center())
+	check(" of 7 reactions" in main.station._choice_title.text and main.station.showing_combos, "a tab lists known combos")
+	await shot("station_combos")
+	var cards := main.station.choice_list.get_children().filter(func(node: Node) -> bool: return node is Button and not node.disabled)
+	check(not cards.is_empty(), "some can be placed")
+	await click_at(cards[0].get_global_rect().get_center())
+	check(main.run.cooking.slotted.size() >= 2, "clicking one puts it in")
+	await shot("station_combo_placed")
+	main.run.cooking.eat()
 	await eat({SIDE_SLOT: PRIME})
-	await tap(KEY_C)
+	await click_at(main.station.close_button.get_global_rect().get_center())
+	check(not main.station.visible and not paused, "the back button closes the station")
 
 
 func _hint_of(item: String) -> String:

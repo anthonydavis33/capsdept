@@ -46,7 +46,7 @@ func _ready() -> void:
 func _set_size(size: float) -> void:
 	sprite.scale = Vector2.ONE * size
 	$Shadow.scale = Vector2.ONE * size
-	$DebugLabel.above = 60.0 * size + 18.0
+	$DebugLabel.above = 30.0 * size + 10.0
 
 
 func _burst() -> void:
@@ -122,4 +122,7 @@ func _is_way_clear() -> bool:
 
 
 func debug_text() -> String:
-	return _debug_lines(_speed() / Data.pixels(1.0), str(int(_damage)), [] as Array[String])
+	var lines := "%d / %d" % [ceili(vitals.health), roundi(vitals.max_health)]
+	if not vitals.active_effects().is_empty():
+		lines += "\n" + _effect_names(vitals.active_effects())
+	return lines

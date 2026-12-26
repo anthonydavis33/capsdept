@@ -1,6 +1,6 @@
 extends Node
 ## Owns the run and moves the player between rooms: kitchen, practice and dungeon.
-## Keeps running while the game is paused, so C always works.
+## Keeps running while the game is paused, so the cooking screen can be closed.
 
 const Data := preload("res://scripts/core/data.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
@@ -11,9 +11,10 @@ const Room := preload("res://scripts/game/room.gd")
 const Station := preload("res://scripts/game/station.gd")
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
 const Feel := preload("res://scripts/game/feel.gd")
+const CookingStation := preload("res://scripts/game/cooking_station.gd")
 const Minimap := preload("res://scripts/game/minimap.gd")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
-const CAMERA_OFFSET := Vector2(-70, 16)  # leaves space for the text on the left
+const CAMERA_OFFSET := Vector2(-124, 40)  # leaves space for the text on the left
 const SLIDE_SECONDS := 0.25
 const MESSAGE_SECONDS := 4.0
 const KEYS := "WASD move   Mouse aim   Left mouse primary   Right mouse secondary   Space dash   Q potion\n"
@@ -44,9 +45,10 @@ func _ready() -> void:
 	feel.setup(camera)
 	SaveFile.restore(run, save_path)
 	station.setup(run.cooking)
+	station.closed.connect(_show_station.bind(false))
 	run.cooking.eaten.connect(_save_in_kitchen)
 	run.loadout_changed.connect(_save_in_kitchen)
-	go_to_kitchen("Cook a meal, then take the top door into the dungeon.")
+	go_to_kitchen("Cook a meal at the hearth, then take the top door into the dungeon.")
 
 
 func go_to_kitchen(text: String) -> void:
@@ -86,6 +88,9 @@ func _add_room(cell: Vector2i) -> Room:
 	new_room.door_used.connect(_on_door_used)
 	new_room.cleared.connect(_on_room_cleared)
 	world.add_child(new_room)
+	for node in new_room.get_children():
+		if node is CookingStation:
+			node.opened.connect(_show_station.bind(true))
 	return new_room
 
 
@@ -100,9 +105,9 @@ func _arrive(cell: Vector2i) -> void:
 	minimap.show_floor(plan if run.in_dungeon else null, here)
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "C cooking station   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off"
+		keys.text += "E use what you're next to   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off"
 	elif not run.in_dungeon:
-		keys.text += "C cooking station   E switch chef or weapon   F1 debug text"
+		keys.text += "E cook, switch chef or take a weapon   F1 debug text"
 	else:
 		keys.text += "E swap weapon, or leave through a way out   F1 debug text"
 
@@ -177,19 +182,16 @@ func say(text: String) -> void:
 	_message_left = MESSAGE_SECONDS
 
 
-## Uses _input, not _unhandled_input, so no control can swallow the station's key.
+## Uses _input, not _unhandled_input, so no control can swallow a key.
 func _input(event: InputEvent) -> void:
 	var practice := room.info.kind == FloorPlan.Kind.PRACTICE
-	if event.is_action_pressed("toggle_station"):
-		if run.in_dungeon:
-			say("You can only cook in the kitchen.")
-		elif not _between_rooms:
-			_show_station(not station.visible)
-	elif event.is_action_pressed("ui_cancel") and station.visible:
+	if station.visible:
+		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+			return
 		_show_station(false)
 	elif event.is_action_pressed("toggle_debug"):
 		DebugLabel.shown = not DebugLabel.shown
-	elif event.is_action_pressed("interact") and not station.visible and not _between_rooms and not player.vitals.is_dead():
+	elif event.is_action_pressed("interact") and not _between_rooms and not player.vitals.is_dead():
 		_interact()
 	elif event.is_action_pressed("next_weapon") and practice:
 		_try_next_weapon()
@@ -286,6 +288,8 @@ func _bag_summary() -> String:
 func _show_station(open: bool) -> void:
 	if not open:
 		get_viewport().gui_cancel_drag()
+	if open:
+		station.open()
 	station.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open

@@ -26,8 +26,8 @@ func _test_layouts() -> void:
 		var room: Room = tiles.get_parent()
 		room.tiles = tiles
 		var open := room.floor_cells()
-		check(tiles.get_used_rect() == Rect2i(-7, -4, 15, 9), layout + " is 15 x 9")
-		for cell: Vector2i in [Vector2i.ZERO, Vector2i(6, 0), Vector2i(-6, 0), Vector2i(0, 3), Vector2i(0, -3)]:
+		check(tiles.get_used_rect() == Rect2i(-14, -8, 29, 17), layout + " is 29 x 17")
+		for cell: Vector2i in [Vector2i.ZERO, Vector2i(13, 0), Vector2i(-13, 0), Vector2i(0, 7), Vector2i(0, -7)]:
 			check(cell in open, "%s leaves %s free" % [layout, cell])
 		var reached: Array[Vector2i] = [Vector2i.ZERO]
 		for cell in reached:
@@ -82,8 +82,7 @@ func _test_kitchen() -> void:
 	check(main.run.in_dungeon and main.room.info.kind == FloorPlan.Kind.START, "the top door starts a run")
 	check(main.run.stat("move_speed") == 720.0 and main.run.potions == 1, "with the meal")
 	await _test_weapon_drop()
-	await tap(KEY_C)
-	check(not main.station.visible and not paused, "no cooking in the dungeon")
+	check(places("cooking_station.gd").is_empty(), "no cooking in the dungeon")
 
 
 func places(script: String) -> Array:
@@ -207,7 +206,7 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 		var base: float = enemy._stats.stats.max_health
 		check(is_equal_approx(enemy.vitals.max_health, roundf(base * (1.0 + 0.2 * info.depth) * (1.5 if info.elite else 1.0))), "health grows with depth")
 		check(enemy._damage == roundf(enemy._stats.stats.attack_damage * (1.4 if info.elite else 1.0)), "elites hit harder")
-		check(enemy.position.distance_to(main.player.position - room.position) > 3.0 * TILE, "nobody starts on top of you")
+		check(enemy.position.distance_to(main.player.position - room.position) > 5.0 * TILE, "nobody starts on top of you")
 	var side: Vector2i = info.doors[0]
 	check(room.is_solid(side * Room.HALF), "doors lock")
 	if info.elite:

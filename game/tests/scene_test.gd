@@ -129,6 +129,17 @@ func eat(contents: Dictionary) -> void:
 	await frames(1)
 
 
+## Opens it the way a player does, from next to the hearth, or closes it.
+func toggle_station() -> void:
+	if main.station.visible:
+		await tap(KEY_ESCAPE)
+		return
+	var from := main.player.position
+	main.player.position = main.room.position + main.room.get_node("CookingStation").position + Vector2(0, 45)
+	await tap(KEY_E)
+	main.player.position = from
+
+
 func aim_at(target: Node2D) -> void:
 	await point_at(screen(target.global_position))
 

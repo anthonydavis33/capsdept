@@ -1,17 +1,27 @@
 extends Control
 ## The cooking station screen, built from dishes.json. All rules live in Cooking.
 ## Clicking a slot lists what fits in it, and clicking a choice puts it in. Dragging works too.
+## The second tab lists the combinations you know, and clicking one puts it in its dish.
 ## Dropping a slotted item anywhere that isn't a slot returns it to stock.
 
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
 const StationSlot := preload("res://scripts/game/station_slot.gd")
 const StationCard := preload("res://scripts/game/station_card.gd")
+const ComboCard := preload("res://scripts/game/combo_card.gd")
+const TAB_ON := Color(0.3, 0.33, 0.42)
+const TAB_OFF := Color(0.14, 0.145, 0.17)
+
+signal closed
 
 var slots: Dictionary[String, StationSlot] = {}
 var choice_list := VBoxContainer.new()
 var selected := ""  # the slot whose choices are listed
 var eat_button := Button.new()
+var close_button := Button.new()
+var slot_tab := Button.new()
+var combo_tab := Button.new()
+var showing_combos := false
 var _cooking: Cooking
 var _choice_title := Label.new()
 var _choice_note := Label.new()
@@ -41,8 +51,18 @@ func _build() -> void:
 	add_child(margin)
 	var page := _box(VBoxContainer.new(), 8)
 	margin.add_child(page)
-	page.add_child(_label("Cooking station", 26))
-	page.add_child(_label("Click a slot to see what fits, then click an ingredient. Right-click a slot to empty it. C closes.", 14))
+	var top := _box(HBoxContainer.new(), 20)
+	page.add_child(top)
+	var heading := _label("Cooking station", 26)
+	heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(heading)
+	close_button.text = "Back to the kitchen  (Esc or E)"
+	close_button.custom_minimum_size = Vector2(270, 40)
+	close_button.focus_mode = FOCUS_NONE
+	style_button(close_button, Color(0.42, 0.24, 0.2))
+	close_button.pressed.connect(func() -> void: closed.emit())
+	top.add_child(close_button)
+	page.add_child(_label("Click a slot to see what fits, then click an ingredient. Right-click a slot to empty it.", 14))
 
 	var columns := _box(HBoxContainer.new(), 20)
 	columns.size_flags_vertical = SIZE_EXPAND_FILL
@@ -50,6 +70,15 @@ func _build() -> void:
 	var left := _box(VBoxContainer.new(), 8)
 	left.custom_minimum_size.x = 324
 	columns.add_child(left)
+	var tabs := _box(HBoxContainer.new(), 4)
+	left.add_child(tabs)
+	for tab: Button in [slot_tab, combo_tab]:
+		tab.custom_minimum_size.y = 38
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		tab.focus_mode = FOCUS_NONE
+		tab.pressed.connect(show_combos.bind(tab == combo_tab))
+		tabs.add_child(tab)
+	slot_tab.text = "Ingredients"
 	_choice_title.add_theme_font_size_override("font_size", 18)
 	left.add_child(_choice_title)
 	_choice_note.add_theme_font_size_override("font_size", 13)
@@ -132,7 +161,18 @@ func _label(text: String, font_size: int) -> Label:
 	return label
 
 
+## Starts on the ingredients every time.
+func open() -> void:
+	show_combos(false)
+
+
+func show_combos(on: bool) -> void:
+	showing_combos = on
+	_refresh()
+
+
 func select(slot: String) -> void:
+	showing_combos = false
 	selected = slot
 	for other in slots:
 		slots[other].selected = other == slot
@@ -155,6 +195,42 @@ func _refresh() -> void:
 	for card in choice_list.get_children():
 		choice_list.remove_child(card)
 		card.queue_free()
+	style_button(slot_tab, TAB_OFF if showing_combos else TAB_ON)
+	style_button(combo_tab, TAB_ON if showing_combos else TAB_OFF)
+	combo_tab.text = "Known combos (%d)" % _cooking.known_reactions.size()
+	if showing_combos:
+		_list_combos()
+	else:
+		_list_choices()
+	eat_button.disabled = _cooking.slotted.is_empty()
+	_preview.text = "This meal: " + _joined(_cooking.preview_lines(), "empty")
+	_current.text = "Eaten: " + _joined(_cooking.meal_lines(), "nothing yet")
+	var news: Array[String] = []
+	for id in _cooking.new_reactions:
+		news.append("New reaction: %s! (%s)" % [Data.reactions[id].name, Data.reactions[id].text])
+	_news.text = "   ".join(news) + ("   Find it under Known combos." if not news.is_empty() else "")
+
+
+func _list_combos() -> void:
+	_put_back.visible = false
+	_choice_title.text = "%d of %d reactions found" % [_cooking.known_reactions.size(), Data.reactions.size()]
+	_choice_note.text = "Click one to put it in its dish." if not _cooking.known_reactions.is_empty() else "Eat meals that mix different ingredients in one dish. Reactions you set off are kept here."
+	var last := ""
+	for combo in _cooking.combos():
+		if combo.reaction != last:
+			last = combo.reaction
+			var heading := _label("%s: %s" % [Data.reactions[last].name, Data.reactions[last].text], 14)
+			heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			heading.modulate = Color(1.0, 0.85, 0.3)
+			choice_list.add_child(heading)
+		var card := ComboCard.new()
+		card.setup(_cooking, combo)
+		style_button(card, Color(0.2, 0.24, 0.32))
+		card.pressed.connect(_cooking.place_combo.bind(combo), CONNECT_DEFERRED)
+		choice_list.add_child(card)
+
+
+func _list_choices() -> void:
 	var choices := _cooking.choices(selected)
 	for item in choices:
 		var card := StationCard.new()
@@ -168,13 +244,6 @@ func _refresh() -> void:
 	if _put_back.visible:
 		_put_back.text = "Put back %s" % Data.item_name(_cooking.slotted[selected])
 		_choice_note.text = "Click one to swap it in." if not choices.is_empty() else "Nothing else you have fits here."
-	eat_button.disabled = _cooking.slotted.is_empty()
-	_preview.text = "This meal: " + _joined(_cooking.preview_lines(), "empty")
-	_current.text = "Eaten: " + _joined(_cooking.meal_lines(), "nothing yet")
-	var news: Array[String] = []
-	for id in _cooking.new_reactions:
-		news.append("New reaction: %s! (%s)" % [Data.reactions[id].name, Data.reactions[id].text])
-	_news.text = "   ".join(news)
 
 
 func _joined(lines: Array[String], empty: String) -> String:

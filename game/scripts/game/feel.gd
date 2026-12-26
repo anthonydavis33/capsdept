@@ -153,7 +153,7 @@ static func number(who: Node2D, amount: float, color: Color, size: int) -> void:
 	label.modulate = color
 	_running._numbers.add_child(label)
 	label.reset_size()
-	var spot := who.get_global_transform_with_canvas().origin + Vector2(randf_range(-22.0, 22.0), -58.0)
+	var spot := who.get_global_transform_with_canvas().origin + Vector2(randf_range(-14.0, 14.0), -36.0)
 	label.position = spot - label.size / 2.0
 	var seconds: float = Data.feel.number_seconds
 	var tween := label.create_tween().set_parallel()

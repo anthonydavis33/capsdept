@@ -19,4 +19,4 @@ func _process(_delta: float) -> void:
 	label.text = parent.debug_text()
 	label.reset_size()
 	var spot := parent.get_global_transform_with_canvas().origin
-	label.position = spot + Vector2(-label.size.x / 2.0, 30.0 if below else -above - label.size.y)
+	label.position = spot + Vector2(-label.size.x / 2.0, 20.0 if below else -above - label.size.y)

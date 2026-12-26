@@ -199,6 +199,123 @@ func new_reactions_with(item: String, slot: String) -> Array[String]:
 	return found
 
 
+## Every way you know to set off a reaction: {"reaction", "dish", "ingredients": [ids]}.
+## Only discovered reactions, and only ingredients you have eaten in that dish. Nothing superfluous.
+func combos() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for reaction: String in Data.reactions:
+		if not known_reactions.has(reaction):
+			continue
+		for dish: Dictionary in Data.dishes:
+			var pool: Array = Data.ingredients.keys().filter(func(id: String) -> bool: return known.has("%s/%s" % [id, dish.id]))
+			var working: Array[Array] = []
+			for size: int in [2, 3]:
+				for ids: Array in _groups(pool, size):
+					if working.any(func(smaller: Array) -> bool: return _contains(ids, smaller)):
+						continue
+					if Recipe.reacts(reaction, dish.id, _plain_items(ids)) and not _best_fit(dish.id, ids).is_empty():
+						working.append(ids)
+			for ids: Array in working:
+				found.append({"reaction": reaction, "dish": dish.id, "ingredients": ids})
+	return found
+
+
+## Ingredients there aren't enough of, counting what is already in that dish.
+func missing_for(combo: Dictionary) -> Array[String]:
+	var lacking: Array[String] = []
+	for id: String in combo.ingredients:
+		var have := _in_dish(combo.dish).count(id)
+		for quality: int in [1, 2, 3]:
+			have += count(Data.make_item(id, quality))
+		if have < combo.ingredients.count(id) and id not in lacking:
+			lacking.append(id)
+	return lacking
+
+
+func is_placed(combo: Dictionary) -> bool:
+	var inside := _in_dish(combo.dish)
+	return _contains(inside, combo.ingredients) and Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside))
+
+
+## Puts a combination in its dish, best quality first. What is already there stays, unless it's in
+## the way or would stop the reaction.
+func place_combo(combo: Dictionary) -> bool:
+	if not missing_for(combo).is_empty():
+		return false
+	var fit := _best_fit(combo.dish, combo.ingredients)
+	var blockers: Array = Data.reactions[combo.reaction].get("blocked_by", [])
+	for slot: String in slotted.keys():
+		if Data.dish_of(slot) != combo.dish:
+			continue
+		var id := slotted[slot].get_slice(":", 0)
+		var in_the_way: bool = fit[slot] != id if fit.has(slot) else (id in combo.ingredients
+				or Data.ingredients[id].food_tags.any(func(tag: String) -> bool: return tag in blockers))
+		if in_the_way:
+			_give_back(slotted[slot])
+			slotted.erase(slot)
+	for slot: String in fit:
+		if slotted.has(slot):
+			continue
+		for quality: int in [3, 2, 1]:
+			var item := Data.make_item(fit[slot], quality)
+			if count(item) > 0:
+				_take(item)
+				slotted[slot] = item
+				break
+	changed.emit()
+	return true
+
+
+## {slot: ingredient} that moves as little as possible, or empty if they don't all fit.
+func _best_fit(dish: String, ids: Array) -> Dictionary:
+	var best := {"cost": INF, "fit": {}}
+	_try_fit(Data.slots.filter(func(slot: String) -> bool: return Data.dish_of(slot) == dish), ids, 0, {}, 0, best)
+	return best.fit
+
+
+func _try_fit(open: Array, ids: Array, index: int, fit: Dictionary, cost: int, best: Dictionary) -> void:
+	if cost >= best.cost:
+		return
+	if index == ids.size():
+		best.cost = cost
+		best.fit = fit.duplicate()
+		return
+	for slot: String in open:
+		if not fit.has(slot) and Data.fits(Data.make_item(ids[index], 1), slot):
+			var there: String = slotted.get(slot, "").get_slice(":", 0)
+			fit[slot] = ids[index]
+			_try_fit(open, ids, index + 1, fit, cost + (0 if there == ids[index] else 1 if there == "" else 3), best)
+			fit.erase(slot)
+
+
+func _in_dish(dish: String) -> Array:
+	return slotted.keys().filter(func(slot: String) -> bool: return Data.dish_of(slot) == dish).map(
+			func(slot: String) -> String: return slotted[slot].get_slice(":", 0))
+
+
+static func _plain_items(ids: Array) -> Array[String]:
+	var items: Array[String] = []
+	for id: String in ids:
+		items.append(Data.make_item(id, 1))
+	return items
+
+
+## Every group of that size in which the same one may come up twice, ignoring order.
+static func _groups(pool: Array, size: int) -> Array[Array]:
+	var groups: Array[Array] = []
+	if size == 0:
+		groups.append([])
+		return groups
+	for i in pool.size():
+		for rest in _groups(pool.slice(i), size - 1):
+			groups.append([pool[i]] + rest)
+	return groups
+
+
+static func _contains(all: Array, some: Array) -> bool:
+	return some.all(func(id: String) -> bool: return all.count(id) >= some.count(id))
+
+
 func slot_hint(slot: String) -> String:
 	return hint(slotted[slot], slot)
 

@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/cooking_station.gd" id="script"]
+[ext_resource type="Texture2D" path="res://art/characters/hearth.png" id="hearth"]
+[ext_resource type="PackedScene" path="res://scenes/debug_label.tscn" id="label"]
+
+[node name="CookingStation" type="Node2D"]
+script = ExtResource("script")
+reach = 70.0
+
+[node name="Sprite" type="Sprite2D" parent="."]
+z_index = -1
+texture = ExtResource("hearth")
+
+[node name="Label" parent="." instance=ExtResource("label")]
+below = true
+always = true

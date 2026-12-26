@@ -1,5 +1,5 @@
 extends Node2D
-## One screen-sized room: 13 x 7 tiles of floor inside walls, painted on the Tiles layer.
+## One screen-sized room: 27 x 15 tiles of floor inside walls, painted on the Tiles layer.
 ## (0, 0) is the middle. Doors and the way out are added here from the floor plan, so a painted
 ## layout only needs walls all round, with the middle and the tile inside each door left free.
 
@@ -17,8 +17,8 @@ const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
 
-const HALF := Vector2i(7, 4)  # from the middle to the walls, in tiles
-const SIZE := Vector2(480, 288)  # with walls, in pixels
+const HALF := Vector2i(14, 8)  # from the middle to the walls, in tiles
+const SIZE := Vector2(928, 544)  # with walls, in pixels
 const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres and dungeon.tres
 const OPEN_DOOR := Vector2i(6, 0)
 const CLOSED_ELITE_DOOR := Vector2i(9, 0)
@@ -28,7 +28,7 @@ const WALL := Vector2i(3, 0)
 const WALL_FRONT := Vector2i(11, 0)
 const WALL_LIGHT := Vector2i(12, 0)
 const LIGHT_EVERY := 3  # tiles
-const SPAWN_DISTANCE := 4.0  # tiles
+const SPAWN_DISTANCE := 6.0  # tiles
 
 signal cleared
 signal door_used(side: Vector2i)

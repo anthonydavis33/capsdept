@@ -65,7 +65,7 @@ func _test_roll_misses() -> void:
 	key(KEY_S, false)
 	await until(tomato, Enemy.State.DIZZY)
 	check(player.vitals.health == 100.0, "stepping out of the lane dodges it")
-	check(tomato.position.x > at(5.5, 0).x and tomato.position.x < at(6.5, 0).x, "it only stops at the wall, even at an open door (%.2f)" % (tomato.position.x / TILE))
+	check(tomato.position.x > at(12.5, 0).x and tomato.position.x < at(13.5, 0).x, "it only stops at the wall, even at an open door (%.2f)" % (tomato.position.x / TILE))
 	await shot("tomato_dizzy")
 	tomato.take_hit(Hit.new(10.0))
 	check(lost(tomato) == 15.0, "dizzy, it takes half as much again (%s)" % lost(tomato))
@@ -92,17 +92,17 @@ func _test_dash_through_roll() -> void:
 func _test_crowd_at_wall() -> void:
 	var player := main.player
 	await clear_enemy()
-	player.position = at(-6, 0)
+	player.position = at(-13, 0)
 	var crowd: Array[Enemy] = []
-	for spot: Vector2 in [Vector2(-5.6, 0), Vector2(-5.8, 0.3), Vector2(-5.8, -0.3), Vector2(-5.6, 0)]:
+	for spot: Vector2 in [Vector2(-12.6, 0), Vector2(-12.8, 0.3), Vector2(-12.8, -0.3), Vector2(-12.6, 0)]:
 		crowd.append(still_enemy(at(spot.x, spot.y)))
 	await frames(60)
-	check(player.position.x > at(-6.2, 0).x, "a crowd can't shove you into a wall (%.2f)" % (player.position.x / TILE))
+	check(player.position.x > at(-13.2, 0).x, "a crowd can't shove you into a wall (%.2f)" % (player.position.x / TILE))
 	check(crowd[0].position.distance_to(crowd[3].position) > 0.5 * TILE, "and enemies spread out")
 	key(KEY_D, true)
 	await frames(30)
 	key(KEY_D, false)
-	check(player.position.x > at(-5, 0).x, "you can walk out of it")
+	check(player.position.x > at(-12, 0).x, "you can walk out of it")
 
 
 func _test_crate_in_the_way() -> void:
@@ -157,7 +157,8 @@ func _test_layers() -> void:
 	var player := main.player
 	await clear_enemy()
 	await ready_player(at(-6, 3))
-	var onion := await new_enemy(at(4, -2), "onion")
+	main._clear_shots()  # from the test before
+	var onion := await new_enemy(at(6, -1), "onion")
 	onion._cooldown = 100.0
 	var speed: float = onion._speed()
 	var size: float = onion.sprite.scale.x

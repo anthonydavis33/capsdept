@@ -24,6 +24,7 @@ func setup(cooking: Cooking, what: String, slot: String) -> void:
 	add_child(row)
 	var icon_rect := TextureRect.new()
 	icon_rect.texture = Data.icon(item)
+	icon_rect.texture_filter = TEXTURE_FILTER_NEAREST
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	icon_rect.mouse_filter = MOUSE_FILTER_IGNORE
 	row.add_child(icon_rect)
