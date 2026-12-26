@@ -1,39 +1,183 @@
 extends Node
-## Owns the run state and swaps rooms. Keeps running while the game is paused, so C always works.
+## Owns the run and moves the player between rooms: kitchen, practice and dungeon.
+## Keeps running while the game is paused, so C always works.
 
 const Data := preload("res://scripts/core/data.gd")
-const Cooking := preload("res://scripts/core/cooking.gd")
+const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
+const SaveFile := preload("res://scripts/core/save_file.gd")
+const Player := preload("res://scripts/game/player.gd")
 const Room := preload("res://scripts/game/room.gd")
 const Station := preload("res://scripts/game/station.gd")
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
-const ROOM_SCENE := preload("res://scenes/room.tscn")
+const Minimap := preload("res://scripts/game/minimap.gd")
+const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const CAMERA_OFFSET := Vector2(-35, 8)  # leaves space for the text on the left
+const SLIDE_SECONDS := 0.25
+const MESSAGE_SECONDS := 4.0
+const KEYS := "WASD move   Mouse aim   Left mouse shoot   Right mouse swing   Space dash   Q potion\n"
+
+@export var save_path := "user://save.json"
 
 var run := RunState.new()
+var plan: FloorPlan
+var here: Vector2i
 var room: Room
-var enemies_on := true
+var player: Player
+var _rng := RandomNumberGenerator.new()
+var _message_left := 0.0
+var _between_rooms := false
 
+@onready var world: Node2D = $World
+@onready var camera: Camera2D = $World/Camera
 @onready var station: Station = $StationLayer/Station
 @onready var info: Label = $Hud/Info
+@onready var keys: Label = $Hud/Keys
+@onready var message: Label = $Hud/Message
+@onready var prompt: Label = $Hud/Prompt
+@onready var minimap: Minimap = $Hud/Minimap
 
 
 func _ready() -> void:
+	SaveFile.restore(run.cooking, save_path)
 	station.setup(run.cooking)
-	_start_room()
+	run.cooking.eaten.connect(_save_in_kitchen)
+	go_to_kitchen("Cook a meal, then take the top door into the dungeon.")
+
+
+func go_to_kitchen(text: String) -> void:
+	_start_plan(FloorPlan.kitchen(), Vector2i.RIGHT)
+	say(text)
+
+
+func start_run() -> void:
+	SaveFile.store(run.cooking, save_path, false)
+	run.start()
+	_start_plan(FloorPlan.dungeon(_rng), Vector2i.ZERO)
+	say("Clear rooms, then find a way out.")
+
+
+## A fresh start: new player, full health and potions.
+func _start_plan(new_plan: FloorPlan, cell: Vector2i) -> void:
+	for node in world.get_children():
+		if node != camera:
+			world.remove_child(node)
+			node.queue_free()
+	run.refill_potions()
+	plan = new_plan
+	player = PLAYER_SCENE.instantiate()
+	player.setup(run)
+	player.died.connect(_on_player_died)
+	room = _add_room(cell)
+	player.position = room.position + Vector2(0, 2) * Data.TILE_PIXELS
+	world.add_child(player)
+	camera.position = room.position + CAMERA_OFFSET
+	_arrive(cell)
+
+
+func _add_room(cell: Vector2i) -> Room:
+	var new_room: Room = Room.scene_for(plan.rooms[cell].layout).instantiate()
+	new_room.setup(run, plan.rooms[cell])
+	new_room.position = Vector2(cell) * Room.SIZE
+	new_room.door_used.connect(_on_door_used)
+	new_room.cleared.connect(_on_room_cleared)
+	world.add_child(new_room)
+	return new_room
+
+
+func _arrive(cell: Vector2i) -> void:
+	here = cell
+	room.enter(player)
+	if room.info.kind == FloorPlan.Kind.KITCHEN:
+		player.vitals.heal(player.vitals.max_health)
+	minimap.show_floor(plan if run.in_dungeon else null, here)
+	keys.text = KEYS
+	if room.info.kind == FloorPlan.Kind.PRACTICE:
+		keys.text += "C cooking station   F1 debug text   Testing: F2 enemies on/off   F3 add one of every ingredient"
+	elif not run.in_dungeon:
+		keys.text += "C cooking station   F1 debug text"
+	else:
+		keys.text += "E leave through a way out   F1 debug text"
+
+
+func _on_door_used(side: Vector2i) -> void:
+	if room.info.kind == FloorPlan.Kind.KITCHEN and side == Vector2i.UP:
+		start_run()
+		return
+	_between_rooms = true
+	_clear_shots()
+	room.leave()
+	var old := room
+	room = _add_room(here + side)
+	player.set_physics_process(false)
+	# Just inside the opposite door.
+	var arrival := room.position - Vector2(side * (Room.HALF - Vector2i.ONE)) * Data.TILE_PIXELS
+	var slide := create_tween().set_parallel()
+	slide.tween_property(camera, "position", room.position + CAMERA_OFFSET, SLIDE_SECONDS)
+	slide.tween_property(player, "position", arrival, SLIDE_SECONDS)
+	await slide.finished
+	old.queue_free()
+	player.set_physics_process(true)
+	_between_rooms = false
+	_arrive(here + side)
+
+
+func _clear_shots() -> void:
+	for shot in get_tree().get_nodes_in_group("shots"):
+		shot.queue_free()
+
+
+func _on_room_cleared() -> void:
+	player.vitals.heal(run.stat("room_heal"))
+	if room.info.kind == FloorPlan.Kind.EXIT:
+		say("A way out! Leave now, or keep going for better ingredients.")
+
+
+func _extract() -> void:
+	var kept := run.extract()
+	SaveFile.store(run.cooking, save_path, true)
+	go_to_kitchen("You got out with %d ingredient%s." % [kept, "" if kept == 1 else "s"])
+
+
+func _on_player_died() -> void:
+	await get_tree().create_timer(Data.balance.restart_seconds, false).timeout
+	if not run.in_dungeon:
+		go_to_kitchen("Knocked out in practice. Nothing lost.")
+		return
+	var found := run.bag_size()
+	var kept := run.die(_rng)
+	SaveFile.store(run.cooking, save_path, true)
+	go_to_kitchen("Knocked out. You kept %d of the %d ingredients you found." % [kept, found])
+
+
+## A finished run saves for itself, once the bag is dealt with.
+func _save_in_kitchen() -> void:
+	if not run.in_dungeon:
+		SaveFile.store(run.cooking, save_path, true)
+
+
+func say(text: String) -> void:
+	message.text = text
+	_message_left = MESSAGE_SECONDS
 
 
 ## Uses _input, not _unhandled_input, so no control can swallow the station's key.
 func _input(event: InputEvent) -> void:
+	var practice := room.info.kind == FloorPlan.Kind.PRACTICE
 	if event.is_action_pressed("toggle_station"):
-		_show_station(not station.visible)
+		if run.in_dungeon:
+			say("You can only cook in the kitchen.")
+		elif not _between_rooms:
+			_show_station(not station.visible)
 	elif event.is_action_pressed("ui_cancel") and station.visible:
 		_show_station(false)
 	elif event.is_action_pressed("toggle_debug"):
 		DebugLabel.shown = not DebugLabel.shown
-	elif event.is_action_pressed("toggle_enemies"):
-		enemies_on = not enemies_on
-		room.set_enemies(enemies_on)
-	elif event.is_action_pressed("restock"):
+	elif event.is_action_pressed("interact") and room.is_at_way_out() and not player.vitals.is_dead():
+		_extract()
+	elif event.is_action_pressed("toggle_enemies") and practice:
+		room.set_enemies(not room.enemies_on)
+	elif event.is_action_pressed("restock") and practice:
 		_restock()
 	else:
 		return
@@ -47,8 +191,16 @@ func _restock() -> void:
 			run.cooking.add(Data.make_item(id, quality))
 
 
-func _process(_delta: float) -> void:
-	var vitals := room.player.vitals
+func _process(delta: float) -> void:
+	_message_left -= delta
+	message.visible = _message_left > 0.0
+	prompt.visible = room.is_at_way_out()
+	prompt.text = "E: leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
+	info.text = "\n".join(_info_lines())
+
+
+func _info_lines() -> Array[String]:
+	var vitals := player.vitals
 	var lines: Array[String] = []
 	if vitals.is_dead():
 		lines.append("Knocked out")
@@ -56,11 +208,32 @@ func _process(_delta: float) -> void:
 		lines.append("Health %d / %d" % [ceili(vitals.health), roundi(vitals.max_health)])
 		if vitals.shield > 0.0:
 			lines[0] += "  + %d shield" % ceili(vitals.shield)
-	lines.append("Dash ready" if room.player.dodge_wait <= 0.0 else "Dash in %.1f s" % room.player.dodge_wait)
+	if player.blocks > 0:
+		lines.append("Blocks the next hit" if player.blocks == 1 else "Blocks the next %d hits" % player.blocks)
+	lines.append("Dash ready" if player.dodge_wait <= 0.0 else "Dash in %.1f s" % player.dodge_wait)
 	lines.append("Potions %d" % run.potions + ("  (active %.0f s)" % ceilf(run.potion_left) if run.potion_left > 0.0 else ""))
-	lines.append("No meal yet" if run.cooking.meal.is_empty() else "")
+	lines.append("No meal" if run.cooking.meal.is_empty() else "")
 	lines.append_array(run.cooking.meal_lines())
-	info.text = "\n".join(lines)
+	if run.in_dungeon:
+		lines.append("")
+		lines.append("Bag: %d" % run.bag_size())
+		lines.append(_bag_summary())
+	return lines
+
+
+## Counts per ingredient, then how many are Prime, so a full bag still fits.
+func _bag_summary() -> String:
+	var counts := {}
+	var prime := 0
+	for item in run.bag:
+		var ingredient: String = Data.ingredient_of(item).name
+		counts[ingredient] = counts.get(ingredient, 0) + run.bag[item]
+		if Data.quality_of(item) == 3:
+			prime += run.bag[item]
+	var parts: Array[String] = []
+	for ingredient: String in counts:
+		parts.append("%s %d" % [ingredient, counts[ingredient]])
+	return ", ".join(parts) + (" (%d Prime)" % prime if prime > 0 else "")
 
 
 func _show_station(open: bool) -> void:
@@ -69,20 +242,3 @@ func _show_station(open: bool) -> void:
 	station.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open
-
-
-func _start_room() -> void:
-	if room != null:
-		remove_child(room)
-		room.queue_free()
-	room = ROOM_SCENE.instantiate()
-	room.process_mode = Node.PROCESS_MODE_PAUSABLE
-	room.setup(run, enemies_on)
-	room.player_died.connect(_on_player_died)
-	add_child(room)
-
-
-func _on_player_died() -> void:
-	await get_tree().create_timer(Data.balance.restart_seconds, false).timeout
-	run.refill_potions()
-	_start_room()

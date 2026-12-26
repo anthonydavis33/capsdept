@@ -87,6 +87,39 @@ func eat() -> bool:
 	return true
 
 
+## When a run ends.
+func clear_meal() -> void:
+	meal = {}
+	_active = {}
+	new_reactions.clear()
+	eaten.emit()
+	changed.emit()
+
+
+## Replaces everything with what a save holds, leaving out anything that no longer exists.
+func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_reactions_known: Array) -> void:
+	stock.clear()
+	slotted.clear()
+	meal.clear()
+	known.clear()
+	known_reactions.clear()
+	new_reactions.clear()
+	for item: String in new_stock:
+		if Data.is_item(item) and int(new_stock[item]) > 0:
+			stock[item] = int(new_stock[item])
+	for slot: String in new_meal:
+		if Data.fits(new_meal[slot], slot):
+			meal[slot] = new_meal[slot]
+	for entry: String in new_known:
+		known[entry] = true
+	for reaction: String in new_reactions_known:
+		if Data.reactions.has(reaction):
+			known_reactions[reaction] = true
+	_active = Recipe.totals(meal, Data.reactions.keys())
+	eaten.emit()
+	changed.emit()
+
+
 func bonus(stat: String) -> float:
 	var sum := 0.0
 	for dish: String in _active:

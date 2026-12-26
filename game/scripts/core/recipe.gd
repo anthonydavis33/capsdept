@@ -3,6 +3,8 @@ extends RefCounted
 
 const Data := preload("res://scripts/core/data.gd")
 
+const WHOLE := ["potion_charges", "room_block"]
+
 
 ## {dish: {"stats", "grants", "lasting", "reactions"}} for each dish with something in it.
 ## Only the listed reactions are considered, so a preview can leave out undiscovered ones.
@@ -34,9 +36,9 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 			fired.append(id)
 			amplify += Data.reactions[id].get("amplify", 0.0)
 			lasting += Data.reactions[id].get("lasting", 0.0) / 100.0
-	# Salt and Curdled scale what the ingredients add, not the reactions or whole potions.
+	# Salt and Curdled scale what the ingredients add, not the reactions or things that come whole.
 	for stat: String in stats:
-		if stat != "potion_charges":
+		if stat not in WHOLE:
 			stats[stat] *= 1.0 + amplify / 100.0
 	for id in fired:
 		var extra: Dictionary = Data.reactions[id].get("stats", {}).duplicate()

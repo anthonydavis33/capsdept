@@ -4,7 +4,8 @@
 			"max_health": 100, "armor": 0, "move_speed": 600,
 			"attack_damage": 10, "secondary_damage": 15, "crit_chance": 0,
 			"dodge_distance": 300, "dodge_cooldown": 1.0, "dodge_safety": 0.25, "dodge_heal": 0,
-			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0
+			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0,
+			"room_heal": 0, "room_block": 0
 		},
 		"attack_interval": 0.4,
 		"shot_speed": 1800,
@@ -19,18 +20,40 @@
 		"dodge_touch_radius": 90,
 		"potion_seconds": 8
 	},
-	"enemy": {
-		"stats": {"max_health": 150, "attack_damage": 15, "move_speed": 450},
-		"turn_speed": 10,
-		"notice_range": 800,
-		"attack_range": 150,
-		"attack_interval": 1.5,
-		"windup": 0.5,
-		"swing_forward": 110,
-		"swing_radius": 90,
-		"respawn_seconds": 3,
-		"drops": {"min": 1, "max": 2, "quality_weights": [50, 35, 15]}
+	"enemies": {
+		"tomato": {
+			"stats": {"max_health": 150, "attack_damage": 15, "move_speed": 450},
+			"turn_speed": 10,
+			"notice_range": 800,
+			"attack_range": 150,
+			"attack_interval": 1.5,
+			"windup": 0.5,
+			"swing_forward": 110,
+			"swing_radius": 90
+		},
+		"onion": {
+			"stats": {"max_health": 90, "attack_damage": 10, "move_speed": 250},
+			"turn_speed": 10,
+			"notice_range": 1500,
+			"attack_range": 700,
+			"too_close": 300,
+			"attack_interval": 2.0,
+			"windup": 0.6,
+			"shot_speed": 550,
+			"shot_range": 1400
+		}
 	},
+	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5},
+	"floor": {
+		"rooms": 10,
+		"exit_min_depth": 2,
+		"layouts": ["open", "crates", "pillars", "lanes", "corners", "scatter"],
+		"health_per_room": 0.2,
+		"enemies_base": 1, "enemies_per_depth": 0.5, "enemies_max": 5,
+		"onion_share": 0.35,
+		"wake_seconds": 0.6
+	},
+	"practice_respawn_seconds": 3,
 	"effects": {
 		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},
 		"poison": {"name": "Poison", "verb": "poison", "color": "#9b4dff", "damage": 1, "interval": 0.5, "ticks": 8, "max_stacks": 4},
@@ -41,7 +64,8 @@
 		"max_health": "%+d health", "armor": "%+d%% armor", "move_speed": "%+d speed",
 		"attack_damage": "%+d damage", "secondary_damage": "%+d swing", "crit_chance": "%+d%% crit",
 		"dodge_distance": "%+d dash", "dodge_cooldown": "%+.2f s dash wait", "dodge_safety": "%+.2f s dash safety", "dodge_heal": "%+d health per dash",
-		"potion_charges": "%+d potion", "potion_heal": "%+d potion heal", "potion_shield": "%+d shield"
+		"potion_charges": "%+d potion", "potion_heal": "%+d potion heal", "potion_shield": "%+d shield",
+		"room_heal": "%+d health per cleared room", "room_block": "%d blocked hit per room"
 	},
 	"starting_stock": {"quality": 2, "count": 4},
 	"dummy_reset_seconds": 3,

@@ -14,6 +14,7 @@ const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 var run: RunState
 var aim_direction := Vector2.UP
 var dodge_wait := 0.0
+var blocks := 0  # hits that will do nothing, renewed in every room
 var _pressed: Dictionary[String, float] = {}  # recent presses, so one made slightly early still counts
 var _held: Dictionary[String, bool] = {}  # only presses made during play, not on the station
 var _reload := 0.0
@@ -46,6 +47,11 @@ func _on_eaten() -> void:
 	vitals.set_max_health(run.stat("max_health"))
 	vitals.armor = run.stat("armor")
 	vitals.shield = 0.0
+	start_room()
+
+
+func start_room() -> void:
+	blocks = int(run.stat("room_block"))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -123,7 +129,8 @@ func _attack_hit(dish: String, damage: float) -> Hit:
 
 func _shoot() -> void:
 	var shot: Shot = SHOT_SCENE.instantiate()
-	shot.setup(self, aim_direction, _attack_hit("main_dish", run.stat("attack_damage")))
+	shot.setup(self, aim_direction, _attack_hit("main_dish", run.stat("attack_damage")),
+			_stats.shot_speed, _stats.shot_range, ENEMY_LAYER)
 	shot.position = position
 	get_parent().add_child(shot)
 
@@ -170,7 +177,12 @@ func _drink() -> void:
 
 
 func take_hit(hit: Hit) -> float:
-	return 0.0 if _safe_left > 0.0 else super(hit)
+	if _safe_left > 0.0:
+		return 0.0
+	if blocks > 0 and hit.damage > 0.0:
+		blocks -= 1
+		return 0.0
+	return super(hit)
 
 
 func debug_text() -> String:

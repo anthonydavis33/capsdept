@@ -1,24 +1,34 @@
 extends Node2D
 ## One screen-sized room: 13 x 7 tiles of floor inside walls, painted on the Tiles layer.
-## (0, 0) is the middle of the room. For now it holds the player, a practice dummy,
-## one enemy at a time, and what it drops.
+## (0, 0) is the middle. Doors and the way out are added here from the floor plan, so a painted
+## layout only needs walls all round, with the middle and the tile inside each door left free.
 
 const Data := preload("res://scripts/core/data.gd")
+const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
-const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
-signal player_died
+const HALF := Vector2i(7, 4)  # from the middle to the walls, in tiles
+const SIZE := Vector2(240, 144)  # with walls, in pixels
+const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres
+const OPEN_DOOR := Vector2i(6, 0)
+const WAY_OUT := Vector2i(7, 0)
+const SPAWN_DISTANCE := 4.0  # tiles
+
+signal cleared
+signal door_used(side: Vector2i)
 
 var run: RunState
+var info: FloorPlan.RoomInfo
 var player: Player
-var enemy: Enemy
-var enemies_on := true
+var enemies: Array[Enemy] = []
+var enemies_on := true  # practice only
+var _active := false
 var _respawn := 0.0
 var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
@@ -26,37 +36,147 @@ var _grid := AStarGrid2D.new()
 @onready var tiles: TileMapLayer = $Tiles
 
 
+static func scene_for(layout: String) -> PackedScene:
+	return load("res://scenes/rooms/%s.tscn" % layout)
+
+
 ## Call before adding the room to the tree.
-func setup(state: RunState, with_enemies: bool) -> void:
+func setup(state: RunState, room_info: FloorPlan.RoomInfo) -> void:
 	run = state
-	enemies_on = with_enemies
+	info = room_info
 
 
 func _ready() -> void:
+	_set_doors(info.cleared)
+	if info.kind == FloorPlan.Kind.EXIT and info.cleared:
+		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	_build_grid()
-	player = PLAYER_SCENE.instantiate()
-	player.setup(run)
-	player.position = $PlayerSpawn.position
-	player.died.connect(func() -> void: player_died.emit())
-	add_child(player)
-	if enemies_on:
-		_spawn_enemy()
+	for drop in info.drops:
+		_add_pickup(drop.item, drop.position)
+	info.drops.clear()
+
+
+## The player has arrived.
+func enter(who: Player) -> void:
+	player = who
+	info.visited = true
+	_active = true
+	player.start_room()
+	if not info.cleared:
+		_spawn_group()
+
+
+## Stops everything in here and remembers what was left on the floor.
+func leave() -> void:
+	_active = false
+	process_mode = PROCESS_MODE_DISABLED
+	for node in get_children():
+		if node is Pickup and node.count > 0:
+			info.drops.append({"item": node.item, "position": node.position})
 
 
 func _physics_process(delta: float) -> void:
-	if enemy == null and enemies_on:
+	if not _active:
+		return
+	if info.kind == FloorPlan.Kind.PRACTICE and enemies_on and enemies.is_empty():
 		_respawn -= delta
 		if _respawn <= 0.0:
-			_spawn_enemy()
+			spawn_enemy("tomato", _spawn_spots().pick_random(), 1.0)
+	if info.cleared:
+		for side in info.doors:
+			if cell_at(player.global_position) == side * HALF:
+				_active = false
+				door_used.emit(side)
+				return
 
 
-## Turning enemies off removes the current one without a drop.
+## Turning enemies off in practice removes the current ones.
 func set_enemies(on: bool) -> void:
 	enemies_on = on
 	_respawn = 0.0
-	if not on and enemy != null:
-		enemy.queue_free()
-		enemy = null
+	if not on:
+		for enemy in enemies:
+			enemy.queue_free()
+		enemies.clear()
+
+
+func is_at_way_out() -> bool:
+	return info.kind == FloorPlan.Kind.EXIT and info.cleared and _active and cell_at(player.global_position) == Vector2i.ZERO
+
+
+func _spawn_group() -> void:
+	var rules: Dictionary = Data.balance.floor
+	var amount := int(rules.enemies_base) + ceili(info.depth * rules.enemies_per_depth) + _rng.randi_range(0, 1)
+	var spots := _spawn_spots()
+	spots.shuffle()
+	for i in mini(mini(amount, int(rules.enemies_max)), spots.size()):
+		var kind := "onion" if _rng.randf() < rules.onion_share else "tomato"
+		var enemy := spawn_enemy(kind, spots[i], 1.0 + rules.health_per_room * info.depth)
+		enemy.asleep = rules.wake_seconds
+
+
+func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
+	var enemy: Enemy = ENEMY_SCENE.instantiate()
+	enemy.setup(kind, health_factor)
+	enemy.position = spot
+	enemy.target = player
+	enemy.find_way = next_step
+	enemy.died.connect(_on_enemy_died.bind(enemy))
+	add_child(enemy)
+	enemies.append(enemy)
+	return enemy
+
+
+## Free floor tiles that aren't close to the player.
+func _spawn_spots() -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	for cell in floor_cells():
+		var spot := to_local(centre_of(cell))
+		if to_global(spot).distance_to(player.global_position) >= SPAWN_DISTANCE * Data.TILE_PIXELS:
+			spots.append(spot)
+	return spots
+
+
+func _on_enemy_died(enemy: Enemy) -> void:
+	enemies.erase(enemy)
+	enemy.queue_free()
+	if info.kind == FloorPlan.Kind.PRACTICE:
+		_respawn = Data.balance.practice_respawn_seconds
+		return
+	var cell := cell_at(enemy.global_position)
+	for item in Loot.roll(_rng, info.depth):
+		_add_pickup(item, to_local(centre_of(cell)))
+		cell = _free_neighbour(cell)
+	if enemies.is_empty() and not info.cleared:
+		_clear()
+
+
+func _clear() -> void:
+	info.cleared = true
+	_set_doors(true)
+	if info.kind == FloorPlan.Kind.EXIT:
+		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
+	cleared.emit()
+
+
+func _add_pickup(item: String, spot: Vector2) -> void:
+	var pickup: Pickup = PICKUP_SCENE.instantiate()
+	pickup.setup(run, item, 1)
+	pickup.position = spot
+	add_child(pickup)
+
+
+## So two drops don't lie on top of each other or inside a wall.
+func _free_neighbour(cell: Vector2i) -> Vector2i:
+	for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		if not is_solid(cell + side) and not is_door(cell + side):
+			return cell + side
+	return cell
+
+
+func _set_doors(open: bool) -> void:
+	for side in info.doors:
+		tiles.set_cell(side * HALF, 0, OPEN_DOOR if open else CLOSED_DOOR)
 
 
 func _build_grid() -> void:
@@ -64,13 +184,21 @@ func _build_grid() -> void:
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.update()
 	for cell in tiles.get_used_cells():
-		if is_solid(cell):
+		if is_solid(cell) or is_door(cell):
 			_grid.set_point_solid(cell)
+
+
+func is_door(cell: Vector2i) -> bool:
+	return absi(cell.x) >= HALF.x or absi(cell.y) >= HALF.y
 
 
 func is_solid(cell: Vector2i) -> bool:
 	var tile := tiles.get_cell_tile_data(cell)
 	return tile == null or tile.get_collision_polygons_count(0) > 0
+
+
+func floor_cells() -> Array[Vector2i]:
+	return tiles.get_used_cells().filter(func(cell: Vector2i) -> bool: return not is_solid(cell) and not is_door(cell))
 
 
 func cell_at(point: Vector2) -> Vector2i:
@@ -85,38 +213,3 @@ func centre_of(cell: Vector2i) -> Vector2:
 func next_step(from: Vector2, to: Vector2) -> Vector2:
 	var path := _grid.get_id_path(cell_at(from), cell_at(to), true)
 	return centre_of(path[1]) if path.size() > 1 else to
-
-
-## At the spawn point farthest from the player.
-func _spawn_enemy() -> void:
-	var best: Node2D = null
-	for point: Node2D in $EnemySpawns.get_children():
-		if best == null or point.position.distance_to(player.position) > best.position.distance_to(player.position):
-			best = point
-	enemy = ENEMY_SCENE.instantiate()
-	enemy.position = best.position
-	enemy.target = player
-	enemy.find_way = next_step
-	enemy.died.connect(_on_enemy_died)
-	add_child(enemy)
-
-
-func _on_enemy_died() -> void:
-	var cell := cell_at(enemy.global_position)
-	for item in Loot.roll(_rng):
-		var pickup: Pickup = PICKUP_SCENE.instantiate()
-		pickup.setup(run.cooking, item, 1)
-		pickup.position = to_local(centre_of(cell))
-		add_child(pickup)
-		cell = _free_neighbour(cell)
-	enemy.queue_free()
-	enemy = null
-	_respawn = Data.balance.enemy.respawn_seconds
-
-
-## So two drops don't lie on top of each other or inside a wall.
-func _free_neighbour(cell: Vector2i) -> Vector2i:
-	for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
-		if not is_solid(cell + side):
-			return cell + side
-	return cell

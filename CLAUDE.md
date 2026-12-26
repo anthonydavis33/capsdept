@@ -4,26 +4,27 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-Cooking milestone done and moved from 3D to 2D: one test room with a practice dummy and one enemy type, all five actions, the first 10 ingredients and 7 reactions. The owner chose Godot for good (December 2026). The next milestone, a complete run, is described in docs/design.md; don't start it until the owner has settled its open questions. What is left out on purpose is listed in docs/design.md.
+A complete run works: kitchen, practice room, branching floor of 10 rooms, two enemy types, extraction or death, and saving. The extraction rule is temporary; the owner will set the real one. Don't build reinforcements or the boss until asked. docs/design.md lists what is decided and what is left out.
 
 ## Layout
 
 - `game/`: the Godot project.
   - `data/`: dishes, ingredients, reactions and balance numbers. Distances and speeds are in hundredths of a tile (`Data.pixels` converts). A stat list like `[60, 90, 120]` is Table, Choice, Prime.
-  - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal, discoveries), `recipe.gd` (what a set of items does, reactions included), `run_state.gd` (what outlives a room, plus player stats and potions), `vitals.gd` (health, shield, effects over time), `hit.gd`, `loot.gd`.
-  - `scripts/game/`: `main.gd` owns the run state and swaps rooms. `fighter.gd` is shared by `player.gd`, `enemy.gd` and `dummy.gd`. `station*.gd` is the cooking screen.
+  - `scripts/core/`: rules with no UI or scene code. `data.gd` (items are `"pepper:2"`, slots are `"main_dish/spice/0"`), `cooking.gd` (stock, slots, meal, discoveries), `recipe.gd` (what a set of items does, reactions included), `run_state.gd` (what outlives a room, plus player stats and potions), `vitals.gd` (health, shield, effects over time), `hit.gd`, `loot.gd`, `floor_plan.gd` (rooms, doors, exits), `save_file.gd`.
+  - `scripts/game/`: `main.gd` owns the run and moves the player between rooms. `room.gd` runs one room: doors, enemies, drops. `fighter.gd` is shared by `player.gd`, `enemy.gd` and `dummy.gd`. `station*.gd` is the cooking screen.
   - `art/`: placeholder pixel art, 16 pixels per tile. `art/ingredients/<id>.png` is found by ingredient id. `art/tiles/kitchen.tres` is the tile set, and tiles with a collision shape block movement, shots and paths.
-  - `scenes/room.tscn`: a room painted on its `Tiles` layer, with (0, 0) in the middle. Paint in the Godot editor.
+  - `scenes/rooms/`: layouts painted on a `Tiles` layer, with (0, 0) in the middle. Paint in the Godot editor. Leave the middle and the tile inside each door free; doors are added in code. A new layout must be listed in `balance.json` `floor.layouts`.
   - `tests/`: headless tests.
 
 ## Rules
 
 - Cooking rules go in `scripts/core`. The UI only calls `Cooking` and redraws on `changed`.
-- Anything that must survive a room change goes in `run_state.gd`, never in a room or the player.
+- Anything that must survive a room change goes in `run_state.gd`, never in a room or the player. What a room must remember goes in its `RoomInfo`.
 - Player numbers come from `run.stat(...)`, so meals always count. Hits go through `Fighter.deal`, and effects come from `run.attack_effects(dish)`.
 - A new stat needs a base in `balance.json` `player.stats` and a text in `stat_text`. The rules test checks this, and that every reaction can be cooked.
 - Never show an undiscovered effect or reaction in the UI.
 - Something that moves fast must check for hits along its path (see `shot.gd`), not wait for an Area2D signal, which comes late.
+- Tests must use their own save path, never `user://save.json`, which is the owner's progress.
 - Scripts reference each other with `preload` constants, not `class_name`.
 - In `.tscn` files, `script` must come before the exported values it declares, or they are silently dropped.
 
@@ -35,7 +36,8 @@ Run from `game/`. `godot` is `C:/Users/antho/Documents/Godot_v4.7.2-stable_win64
 godot --path .                                                                # play
 godot --headless --path . --script res://tests/test_rules.gd                  # must print RULES OK
 godot --headless --fixed-fps 60 --path . --script res://tests/test_game.gd    # plays the real scene; must print GAME OK
+godot --headless --fixed-fps 60 --path . --script res://tests/test_run.gd     # plays whole runs on a random floor; must print RUN OK
 godot --fixed-fps 60 --path . --script res://tests/test_game.gd -- --shots=C:/some/folder    # screenshots
 ```
 
-Run both tests after any change. They are independent, so run them at the same time. Ask before pushing.
+Run all three tests after any change. They are independent, so run them at the same time. Ask before pushing.

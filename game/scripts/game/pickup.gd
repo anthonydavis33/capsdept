@@ -1,17 +1,17 @@
 extends Area2D
-## An ingredient on the floor. Touch it to add it to stock.
+## An ingredient on the floor. Touch it to collect it.
 
 const Data := preload("res://scripts/core/data.gd")
-const Cooking := preload("res://scripts/core/cooking.gd")
+const RunState := preload("res://scripts/core/run_state.gd")
 
 var item: String
 var count: int
-var _cooking: Cooking
+var _run: RunState
 
 
 ## Call before adding the pickup to the tree.
-func setup(cooking: Cooking, what: String, amount: int) -> void:
-	_cooking = cooking
+func setup(run: RunState, what: String, amount: int) -> void:
+	_run = run
 	item = what
 	count = amount
 
@@ -27,7 +27,7 @@ func _process(_delta: float) -> void:
 
 func _on_body_entered(_body: Node2D) -> void:
 	if count > 0:
-		_cooking.add(item, count)
+		_run.collect(item, count)
 		count = 0
 		queue_free()
 

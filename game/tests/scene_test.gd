@@ -1,0 +1,132 @@
+extends SceneTree
+## Shared by the scene tests: real key and mouse events, and a save file of their own.
+## With "-- --shots=folder" and no --headless they save screenshots instead. Aiming then follows the
+## real mouse, so checks that need aim only count headless.
+
+const Main := preload("res://scripts/game/main.gd")
+const Enemy := preload("res://scripts/game/enemy.gd")
+const Hit := preload("res://scripts/core/hit.gd")
+const FloorPlan := preload("res://scripts/core/floor_plan.gd")
+const TILE := 16.0
+
+var failures := 0
+var shots := ""
+var mouse := Vector2.ZERO
+var main: Main
+
+
+func _initialize() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--shots="):
+			shots = argument.trim_prefix("--shots=")
+	_run()
+
+
+## Overridden by each test.
+func _run() -> void:
+	pass
+
+
+func start_game(save_path: String) -> void:
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.save_path = save_path
+	root.add_child(main)
+	await frames(3)
+
+
+func finish(name: String) -> void:
+	if shots != "":
+		print("SHOTS SAVED")
+	else:
+		print("%s OK" % name if failures == 0 else "%s FAILED: %d" % [name, failures])
+	quit(mini(failures, 1))
+
+
+func check(passed: bool, what: String) -> void:
+	if not passed and shots == "":
+		failures += 1
+		printerr("FAIL: ", what)
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+		await process_frame
+
+
+func key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func tap(code: Key) -> void:
+	key(code, true)
+	await frames(2)
+	key(code, false)
+	await frames(2)
+
+
+func point_at(position: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = root.get_final_transform() * position
+	event.global_position = event.position
+	event.relative = position - mouse
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0 as MouseButtonMask
+	mouse = position
+	Input.parse_input_event(event)
+	await frames(1)
+
+
+func button(pressed: bool, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = root.get_final_transform() * mouse
+	event.global_position = event.position
+	event.button_index = which
+	event.button_mask = (1 << (which - 1)) as MouseButtonMask if pressed else 0 as MouseButtonMask
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	await frames(1)
+
+
+func start_drag(from: Vector2, to: Vector2) -> void:
+	await point_at(from)
+	await button(true)
+	await point_at(from + Vector2(15, 0))
+	await point_at(from.lerp(to, 0.5))
+	await point_at(to)
+
+
+func drag(from: Vector2, to: Vector2) -> void:
+	await start_drag(from, to)
+	await button(false)
+
+
+func screen(world: Vector2) -> Vector2:
+	return root.get_canvas_transform() * world
+
+
+## A spot in the room, in tiles from the middle.
+func at(x: float, y: float) -> Vector2:
+	return main.room.position + Vector2(x, y) * TILE
+
+
+func shot(file: String) -> void:
+	if shots != "":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(shots.path_join(file + ".png"))
+
+
+## Cooks straight through the rules, for tests that aren't about the station.
+func eat(contents: Dictionary) -> void:
+	for slot: String in contents:
+		main.run.cooking.add(contents[slot])
+		check(main.run.cooking.place(contents[slot], slot), "%s in %s" % [contents[slot], slot])
+	main.run.cooking.eat()
+	await frames(1)
+
+
+func aim_at(target: Node2D) -> void:
+	await point_at(screen(target.global_position))

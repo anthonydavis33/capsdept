@@ -59,26 +59,36 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Movement is free, not tile by tile, and the mouse still aims.
 - All art is a placeholder.
 
-## Next: a complete run
+**A run**
+- Cook in the kitchen, and take the meal into the dungeon through the top door. There's no cooking in the dungeon.
+- A floor is 10 rooms that branch out like in Isaac. You can walk back through cleared rooms.
+- Doors lock until every enemy in the room is dead.
+- What you find goes in a run bag. Extracting keeps all of it. Dying keeps a random half, counted item by item and rounded up. Kitchen stock is always safe.
+- The meal ends with the run, either way.
+- Practice costs nothing, and its enemies drop nothing.
 
-Decided:
-- Cook in a hub, and take the meal into a dungeon of tile rooms. You can't cook in the dungeon.
-- What you find goes in a run bag. Dying costs half of the bag, rounded in the player's favour. Hub stock is safe.
-- Extraction happens in certain rooms. **The owner still has to set the rules for which ones.**
-- Deeper rooms drop higher quality ingredients.
-- Enemies get 20% more health per room. Meals stay as they are.
-- Doors lock until the room is cleared. A second enemy type shoots slow shots that can be dodged.
-- Stock and discoveries are saved in the hub. Quitting during a run loses the bag and the meal.
+**Extraction (temporary)**
+- Two dead ends have a way out once they're cleared: the nearest and the farthest, at least 2 rooms from the start. **The owner still has to set the real rule.** It's one function: `_place_exits` in `game/scripts/core/floor_plan.gd`.
+
+**Going deeper** (depth = rooms from the start)
+- Enemies get 20% more health per room, and groups get bigger, up to 5.
+- Drops go from 5% Prime at depth 1 to 40% at depth 5.
+
+**Enemies**
+- Tomato: runs up and swings at a marked circle.
+- Onion: keeps its distance and fires slow shots.
+
+**Saving**
+- Stock, discoveries and the current meal are saved in the kitchen. Quitting during a run loses the bag and the meal.
 
 ## Not built yet
 
-- Mushroom in Appetizer and Egg in Dessert work per room, so they wait for rooms.
+- Reinforcements, the boss and the recipe book.
 - Lemon and Vinegar in Drink should remove bad effects, but nothing puts any on the player yet. For now they only give the potion.
 - None of the first 10 ingredients fits Carb.
 
 ## Open questions
 
 1. Which rooms can you extract from?
-2. Is the dungeon a branching floor like Isaac, or a line of rooms?
-3. Is the boss door in the hub or at the end of the dungeon?
-4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
+2. Is the boss door in the hub or at the end of the dungeon?
+3. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.

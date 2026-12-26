@@ -6,6 +6,8 @@ const Cooking := preload("res://scripts/core/cooking.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Recipe := preload("res://scripts/core/recipe.gd")
 const Loot := preload("res://scripts/core/loot.gd")
+const FloorPlan := preload("res://scripts/core/floor_plan.gd")
+const SaveFile := preload("res://scripts/core/save_file.gd")
 const Vitals := preload("res://scripts/core/vitals.gd")
 
 const TABLE := "pepper:1"
@@ -29,6 +31,9 @@ func _init() -> void:
 	_test_discovery()
 	_test_potions()
 	_test_loot()
+	_test_floor()
+	_test_bag()
+	_test_save()
 	_test_vitals()
 	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
 	quit(mini(failures, 1))
@@ -278,12 +283,106 @@ func _test_loot() -> void:
 	rng.seed = 33
 	var seen := {}
 	for i in 1000:
-		var items := Loot.roll(rng)
+		var items := Loot.roll(rng, 3)
 		check(items.size() in [1, 2], "1 or 2 drops")
 		for item in items:
 			check(Data.is_item(item), "drop exists: " + item)
 			seen[item] = true
 	check(seen.size() == 30, "everything can drop in every quality")
+	var last := Loot.quality_weights(1)
+	check(last == PackedFloat32Array([65, 30, 5]), "shallow odds")
+	for depth in range(2, 6):
+		var odds := Loot.quality_weights(depth)
+		check(odds[0] < last[0] and odds[2] > last[2], "better quality at depth %d" % depth)
+		last = odds
+	check(Loot.quality_weights(9) == PackedFloat32Array([15, 45, 40]), "deep odds")
+
+
+func _test_floor() -> void:
+	var rng := RandomNumberGenerator.new()
+	var shapes := {}
+	for i in 500:
+		rng.seed = i
+		var plan: FloorPlan = FloorPlan.dungeon(rng)
+		shapes[str(plan.rooms.keys())] = true
+		check(plan.rooms.size() == 10, "ten rooms")
+		var exits := 0
+		for cell in plan.rooms:
+			var room := plan.rooms[cell]
+			for side in FloorPlan.SIDES:
+				check(plan.rooms.has(cell + side) == (side in room.doors), "doors match neighbours")
+			if room.kind == FloorPlan.Kind.EXIT:
+				exits += 1
+				check(room.depth >= 2 and room.doors.size() == 1, "exits are dead ends away from the start")
+			check(room.cleared == (cell == Vector2i.ZERO) and room.layout != "", "every room but the start has a fight")
+		check(exits == 2, "two exits")
+		var reached: Array[Vector2i] = [Vector2i.ZERO]
+		for cell in reached:
+			for side in plan.rooms[cell].doors:
+				if cell + side not in reached:
+					reached.append(cell + side)
+		check(reached.size() == 10, "every room can be reached")
+	check(shapes.size() > 400, "floors differ (%d of 500)" % shapes.size())
+
+
+func _test_bag() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	var run := RunState.new()
+	var c := run.cooking
+	eat(c, {SIDE: PRIME})
+	var stock := c.stock.duplicate()
+	run.start()
+	run.collect(PRIME, 2)
+	run.collect("egg:1", 3)
+	check(c.stock == stock and run.bag_size() == 5, "finds go in the bag, not in stock")
+	check(run.stat("move_speed") == 720.0, "the meal lasts for the run")
+	check(run.extract() == 5 and c.count(PRIME) == 2 and c.count("egg:1") == 3, "extracting keeps everything")
+	check(run.bag_size() == 0 and run.stat("move_speed") == 600.0 and not run.in_dungeon, "the run is over")
+	for size in 12:
+		run = RunState.new()
+		run.start()
+		for i in size:
+			run.collect(["egg:1", PRIME, "salt:1"][i % 3], 1)
+		var found := run.bag.duplicate()
+		var kept := run.die(rng)
+		check(kept == ceili(size / 2.0), "dying with %d keeps half, rounded up" % size)
+		var back := 0
+		for item in ["egg:1", PRIME, "salt:1"]:
+			check(run.cooking.count(item) <= found.get(item, 0), "nothing extra comes back")
+			back += run.cooking.count(item)
+		check(back == kept, "what was kept is in stock")
+		check(run.cooking.count(CHOICE) == 4, "stock is safe")
+
+
+func _test_save() -> void:
+	var path := "user://test_rules_save.json"
+	DirAccess.remove_absolute(path)
+	var c := RunState.new().cooking
+	check(not SaveFile.restore(c, path), "no save yet")
+	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:3"})
+	c.place(CHOICE, SIDE)
+	check(SaveFile.store(c, path, true), "saves")
+	var run := RunState.new()
+	check(SaveFile.restore(run.cooking, path), "loads")
+	check(run.cooking.count(CHOICE) == 4 and run.cooking.count("egg:2") == 4, "stock, with slotted items back in it")
+	check(run.stat("attack_damage") == 38.0 and "maillard" in run.cooking.known_reactions, "meal and discoveries")
+	run.cooking.place("egg:2", "main_dish/protein/0")
+	check(run.cooking.slot_hint("main_dish/protein/0") != "???", "still known")
+	SaveFile.store(c, path, false)
+	SaveFile.restore(run.cooking, path)
+	check(run.cooking.meal.is_empty(), "the meal is gone once a run has started")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string('{"version": 1, "stock": {"egg:2": 2, "gone:2": 5, "egg:9": 1}, "meal": {"side/base/0": "pepper:2"}}')
+	file.close()
+	check(SaveFile.restore(run.cooking, path) and run.cooking.stock.size() == 1 and run.cooking.meal.is_empty(), "skips what doesn't exist")
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("half a fi")
+	file.close()
+	run = RunState.new()
+	check(not SaveFile.restore(run.cooking, path) and run.cooking.count(CHOICE) == 4, "a broken save starts fresh")
+	check(FileAccess.file_exists(path + ".broken"), "and is kept")
+	DirAccess.remove_absolute(path + ".broken")
 
 
 func _test_vitals() -> void:

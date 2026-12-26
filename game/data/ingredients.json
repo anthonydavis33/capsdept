@@ -52,6 +52,7 @@
 		"fits": ["protein", "topping", "base", "flavor"],
 		"effects": {
 			"main_dish": {"stats": {"max_health": [10, 15, 20]}},
+			"appetizer": {"stats": {"room_heal": [5, 8, 12]}},
 			"dessert": {"stats": {"max_health": [15, 20, 30]}},
 			"side": {"stats": {"max_health": [7, 10, 15], "move_speed": -30}},
 			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
@@ -88,6 +89,7 @@
 		"effects": {
 			"main_dish": {"stats": {"max_health": [7, 10, 15], "attack_damage": [2, 3, 5]}},
 			"appetizer": {"stats": {"max_health": [5, 8, 12]}},
+			"dessert": {"stats": {"room_block": 1}},
 			"side": {"stats": {"max_health": [7, 10, 15]}},
 			"drink": {"stats": {"potion_heal": [10, 15, 20], "potion_shield": [10, 15, 20]}}
 		}
