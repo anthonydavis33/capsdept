@@ -598,7 +598,7 @@ func _test_everything() -> void:
 		main.run.cooking._active.main_dish.forms["burst"] = 3
 		main.run.cooking._active.main_dish.forms["claws"] = 3
 		for i in 12:
-			main.room.spawn_enemy(["tomato", "onion", "crab", "popcorn", "pea_pod", "garlic", "egg", "clam", "carrot", "chili", "rat", "pea"][i], at(-9 + i * 1.6, -5), 3.0)
+			main.room.spawn_enemy(["tomato", "onion", "crab", "popcorn", "pea_pod", "garlic", "egg", "clam", "carrot", "chili", "rat", "pea"][i], at(-9 + i * 1.6, -5) - main.room.position, 3.0)
 		await point_at(screen(at(0, -4)))
 		await button(true)
 		await button(true, MOUSE_BUTTON_RIGHT)

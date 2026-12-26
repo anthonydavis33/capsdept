@@ -88,8 +88,9 @@ There are no fixed recipes. Discovering combinations is the fun.
 - One room fills the screen: 27 x 15 floor tiles inside walls, 32 pixels per tile, drawn at 1x. It was 13 x 7 at 2x, which was too tight for interesting fights. The view is straight. A diagonal one was mocked up and turned down.
 - Movement is free, not tile by tile, and the mouse still aims.
 - The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
-- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies and furniture were made with PixelLab; tiles, weapons and ingredients are drawn by script and could still be replaced. Nothing is animated yet.
-- Safe rooms use the tavern tiles, so they feel like a bit of home.
+- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Nothing is animated yet.
+- Six mushrooms eat in the kitchen and give tips. You can't play as them.
+- Safe rooms use the kitchen tiles, so they feel like a bit of home.
 - **All of this art is a stand-in.** The final look isn't settled. Get the gameplay and combat feeling great before spending effort on art or animation.
 
 **A run**
@@ -106,7 +107,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Garden, Shore and Cellar. Each is one cluster of rooms of random size (at least 4) and shape, anywhere in the dungeon, even right at the entrance. You don't know which one you're walking into: the map only colours rooms you've been in, and you're told the first time you find each.
 - Each has its own enemies, its own pantry for extra drops, one safe room and one miniboss at its farthest dead end.
 - Garden: Tomato, Carrot, Pea Pod and Chili, with Pepper, Chili and Honey. Shore: Crab, Clam and Popcorn, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat and Egg, with Garlic, Mushroom, Egg and Vinegar.
-- For now they only differ by the tint of the tiles. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
+- Each has three or four looks for its tiles, its own things to hide behind and its own wall decorations, picked per room. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
 
 **Minibosses** (numbers are first guesses)
 - Each always drops its own ingredient, found nowhere else, plus the extras of an elite. They can't be shoved, scared or made tipsy, and honey barely holds them. At half health they get furious. They get 10% more health per room of depth, half of what others get.

@@ -8,6 +8,13 @@
 [ext_resource type="PackedScene" path="res://scenes/boss_door.tscn" id="boss"]
 [ext_resource type="Texture2D" path="res://art/characters/table.png" id="table"]
 [ext_resource type="Texture2D" path="res://art/characters/shelf.png" id="shelf"]
+[ext_resource type="PackedScene" path="res://scenes/guest.tscn" id="guest"]
+[ext_resource type="Texture2D" path="res://art/characters/shiitake.png" id="shiitake"]
+[ext_resource type="Texture2D" path="res://art/characters/morel.png" id="morel"]
+[ext_resource type="Texture2D" path="res://art/characters/chanterelle.png" id="chanterelle"]
+[ext_resource type="Texture2D" path="res://art/characters/truffle.png" id="truffle"]
+[ext_resource type="Texture2D" path="res://art/characters/fly_agaric.png" id="fly_agaric"]
+[ext_resource type="Texture2D" path="res://art/characters/oyster.png" id="oyster"]
 
 [node name="Kitchen" type="Node2D" unique_id=894669945]
 texture_filter = 1
@@ -60,6 +67,42 @@ position = Vector2(0, -240)
 
 [node name="CookingStation" parent="." instance=ExtResource("cook")]
 position = Vector2(144, -233)
+
+[node name="Shiitake" parent="." instance=ExtResource("guest")]
+position = Vector2(80, 118)
+picture = ExtResource("shiitake")
+title = "Shiitake"
+tip = "Mix flavors with forms. One tells your attack what to do, the other what happens then."
+
+[node name="Morel" parent="." instance=ExtResource("guest")]
+position = Vector2(-336, 86)
+picture = ExtResource("morel")
+title = "Morel"
+tip = "Rooms you've cleared don't stay empty. Check your map before walking back."
+
+[node name="Chanterelle" parent="." instance=ExtResource("guest")]
+position = Vector2(336, -106)
+picture = ExtResource("chanterelle")
+title = "Chanterelle"
+tip = "The baron shows you exactly where he'll roll. Be somewhere else."
+
+[node name="Truffle" parent="." instance=ExtResource("guest")]
+position = Vector2(-336, -120)
+picture = ExtResource("truffle")
+title = "Truffle"
+tip = "Put something in a stockpot early. It gets better the more rooms you clear."
+
+[node name="FlyAgaric" parent="." instance=ExtResource("guest")]
+position = Vector2(-80, 200)
+picture = ExtResource("fly_agaric")
+title = "Fly Agaric"
+tip = "Always cut the sprouts first. The beet can wait."
+
+[node name="Oyster" parent="." instance=ExtResource("guest")]
+position = Vector2(400, 40)
+picture = ExtResource("oyster")
+title = "Oyster"
+tip = "When the captain pulls, walk away from him. Then hit him while his arms are stuck."
 
 [node name="Table1" type="Sprite2D" parent="."]
 position = Vector2(80, 144)

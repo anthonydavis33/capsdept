@@ -10,7 +10,8 @@ var sprouts: Array = []
 var _turn := 0
 
 
-func _act(_to_target: Vector2, _delta: float) -> void:
+func _act(to_target: Vector2, _delta: float) -> void:
+	facing = to_target.normalized()
 	if state != State.CHASE or _cooldown > 0.0:
 		return
 	_cooldown = _stats.attack_interval + _stats.windup

@@ -16,5 +16,4 @@ shape = SubResource("body")
 [node name="Sprite" parent="." index="3"]
 texture = ExtResource("tex")
 offset = Vector2(0, -8)
-hframes = 1
-frame = 0
+frame = 2

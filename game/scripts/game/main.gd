@@ -297,6 +297,7 @@ func _process(delta: float) -> void:
 	prompt.text = _prompt_text()
 	prompt.visible = prompt.text != ""
 	info.text = "\n".join(_info_lines())
+	$Hud/Icons.chef = run.chef
 
 
 func _prompt_text() -> String:

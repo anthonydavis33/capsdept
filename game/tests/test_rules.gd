@@ -556,7 +556,15 @@ func _test_bag() -> void:
 
 
 func _test_weapons() -> void:
+	for biome: String in Data.biomes:
+		for tiles: String in Data.biomes[biome].tiles:
+			check(ResourceLoader.exists("res://art/tiles/%s.png" % tiles), tiles + " has a picture")
+		for prop: String in Data.biomes[biome].obstacles + Data.biomes[biome].decor:
+			check(ResourceLoader.exists("res://art/props/%s.png" % prop), prop + " has a picture")
+	for dish: Dictionary in Data.dishes:
+		check(ResourceLoader.exists("res://art/ui/%s.png" % dish.id), dish.id + " has a picture")
 	for chef: String in Data.chefs:
+		check(ResourceLoader.exists("res://art/portraits/%s.png" % chef), chef + " has a portrait")
 		check(Data.weapons[Data.chefs[chef].primary].slot == "primary" and Data.chef_art(chef) != null, chef + " has a primary and art")
 	var needs := {"shot": ["speed", "range"], "swing": ["forward", "radius", "push"], "charge": ["distance", "seconds", "radius", "push"],
 			"boomerang": ["speed", "range"], "bomb": ["range", "seconds", "radius", "push"]}

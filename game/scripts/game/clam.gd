@@ -7,7 +7,6 @@ const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHUT_ART := preload("res://art/characters/clam.png")
 const OPEN_ART := preload("res://art/characters/clam_open.png")
 const PEARL_RADIUS := 9.0
-const PEARL_COLOR := Color(1.3, 1.2, 1.6)
 
 
 func _is_open() -> bool:
@@ -43,7 +42,7 @@ func _spit(direction: Vector2) -> void:
 	pearl.setup(self, direction, Hit.new(_damage), _stats.pearl_speed, _stats.pearl_range, PLAYER_LAYER)
 	pearl.bounces = int(_stats.pearl_bounces)
 	pearl.radius = PEARL_RADIUS
-	pearl.modulate = PEARL_COLOR
+	pearl.texture = preload("res://art/effects/pearl.png")
 	pearl.position = position
 	get_parent().add_child(pearl)
 

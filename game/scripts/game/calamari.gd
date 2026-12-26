@@ -4,7 +4,7 @@ extends "res://scripts/game/miniboss.gd"
 
 const Shot := preload("res://scripts/game/shot.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
-const INK := Color(0.45, 0.3, 0.75)
+const INK := preload("res://art/effects/ink.png")
 const WHIRL := Color(0.25, 0.6, 0.95, 0.4)
 const SLAM := Color(1.0, 0.2, 0.15, 0.5)
 const ANGRY_PULL := 1.25
@@ -75,6 +75,6 @@ func _spray() -> void:
 		var shot: Shot = SHOT_SCENE.instantiate()
 		shot.setup(self, direction, Hit.new(_damage), _stats.ink_speed, _stats.ink_range, PLAYER_LAYER)
 		shot.radius = 8.0
-		shot.modulate = INK
+		shot.texture = INK
 		shot.position = position
 		get_parent().add_child(shot)

@@ -9,6 +9,8 @@
 
 [ext_resource type="Script" path="res://scripts/game/boss_bar.gd" id="boss_bar"]
 
+[ext_resource type="Script" path="res://scripts/game/hud_icons.gd" id="hud_icons"]
+
 [node name="Main" type="Node"]
 process_mode = 3
 script = ExtResource("script")
@@ -25,13 +27,18 @@ zoom = Vector2(1, 1)
 layer = 2
 
 [node name="Info" type="Label" parent="Hud"]
-offset_left = 16.0
+offset_left = 36.0
 offset_top = 12.0
 offset_right = 286.0
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 16
 theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+
+[node name="Icons" type="Control" parent="Hud"]
+texture_filter = 1
+mouse_filter = 2
+script = ExtResource("hud_icons")
 
 [node name="Keys" type="Label" parent="Hud"]
 anchor_top = 1.0

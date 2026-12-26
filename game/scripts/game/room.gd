@@ -9,6 +9,7 @@ const Loot := preload("res://scripts/core/loot.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
+const RoomArt := preload("res://scripts/game/room_art.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
@@ -36,10 +37,6 @@ const OPEN_DOOR := Vector2i(6, 0)
 const CLOSED_ELITE_DOOR := Vector2i(9, 0)
 const OPEN_ELITE_DOOR := Vector2i(10, 0)
 const WAY_OUT := Vector2i(7, 0)
-const WALL := Vector2i(3, 0)
-const WALL_FRONT := Vector2i(11, 0)
-const WALL_LIGHT := Vector2i(12, 0)
-const LIGHT_EVERY := 3  # tiles
 const SPAWN_DISTANCE := 6.0  # tiles
 
 signal cleared
@@ -59,6 +56,8 @@ var _practice_turn := 0
 var _miniboss_turn := 0
 var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
+var _cell: Vector2i  # on the floor plan
+var _art := RoomArt.new()
 
 @onready var tiles: TileMapLayer = $Tiles
 
@@ -71,18 +70,18 @@ static func scene_for(layout: String) -> PackedScene:
 func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 	run = state
 	info = plan.rooms[cell]
+	_cell = cell
 	for side in info.doors:
 		if plan.rooms.has(cell + side) and plan.rooms[cell + side].is_dangerous():
 			elite_doors.append(side)
 
 
 func _ready() -> void:
-	if info.biome != "" and info.kind != FloorPlan.Kind.SAFE:
-		tiles.modulate = Color(str(Data.biomes[info.biome].tint))  # until biomes have their own art
-	_dress_walls()
-	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.SAFE:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
+	_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)
+	add_child(_art)
+	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_keep_enemies_in()
 	_build_grid()
@@ -331,16 +330,8 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 	return start
 
 
-## Walls are painted as one tile. Those you can see the front of get it here, some with a light.
-func _dress_walls() -> void:
-	for cell in tiles.get_used_cells_by_id(0, WALL):
-		var below := tiles.get_cell_atlas_coords(cell + Vector2i.DOWN)
-		if below != WALL and below != -Vector2i.ONE:
-			var light := cell.x != 0 and cell.x % LIGHT_EVERY == 0
-			tiles.set_cell(cell, 0, WALL_LIGHT if light else WALL_FRONT)
-
-
 func _set_doors(open: bool) -> void:
+	_art.set_doors(open)
 	for side in info.doors:
 		var tile := OPEN_DOOR if open else CLOSED_DOOR
 		if side in elite_doors:

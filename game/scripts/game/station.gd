@@ -55,6 +55,7 @@ func _build() -> void:
 	page.add_child(top)
 	var heading := _label("Cooking station", 26)
 	heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(_picture("recipe_book"))
 	top.add_child(heading)
 	close_button.text = "Back to the kitchen  (Esc or E)"
 	close_button.custom_minimum_size = Vector2(270, 40)
@@ -129,6 +130,7 @@ func _dish_row(dish: Dictionary) -> Control:
 	title.custom_minimum_size.x = 120
 	title.add_child(_label(dish.name, 18))
 	title.add_child(_label(dish.changes, 12))
+	row.add_child(_picture(dish.id))
 	row.add_child(title)
 	for slot in Data.slots:
 		if Data.dish_of(slot) == dish.id:
@@ -138,6 +140,16 @@ func _dish_row(dish: Dictionary) -> Control:
 			slots[slot] = control
 			row.add_child(control)
 	return row
+
+
+func _picture(id: String) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = load("res://art/ui/%s.png" % id)
+	picture.texture_filter = TEXTURE_FILTER_NEAREST
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	picture.custom_minimum_size.x = 42
+	picture.mouse_filter = MOUSE_FILTER_PASS
+	return picture
 
 
 static func style_button(button: Button, color: Color) -> void:

@@ -12,7 +12,8 @@ func is_grown() -> bool:
 	return _age >= _stats.grow_seconds
 
 
-func _act(_to_target: Vector2, delta: float) -> void:
+func _act(to_target: Vector2, delta: float) -> void:
+	facing = to_target.normalized()
 	_age += delta
 	if is_grown() and is_instance_valid(mother) and not mother.vitals.is_dead():
 		mother.vitals.heal(mother.vitals.max_health * _stats.heals_percent / 100.0 * delta)

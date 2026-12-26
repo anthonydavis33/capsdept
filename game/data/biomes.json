@@ -1,18 +1,24 @@
 {
 	"garden": {
-		"name": "Garden", "color": "#5fae4a", "tint": "#b9e6a0",
+		"name": "Garden", "color": "#5fae4a",
+		"tiles": ["garden_1", "garden_2", "garden_3", "garden_4"],
+		"obstacles": ["pumpkins", "flowers", "pots"], "decor": ["scarecrow", "watering_can", "pots"],
 		"enemies": ["tomato", "carrot", "pea_pod", "chili"],
 		"pantry": ["pepper", "chili", "honey"],
 		"miniboss": "beetrice"
 	},
 	"shore": {
-		"name": "Shore", "color": "#3f9fc4", "tint": "#a6e2f5",
+		"name": "Shore", "color": "#3f9fc4",
+		"tiles": ["shore_1", "shore_2", "shore_3"],
+		"obstacles": ["coral", "shells", "buoy"], "decor": ["boat", "anchor", "buoy"],
 		"enemies": ["crab", "clam", "popcorn"],
 		"pantry": ["salt", "lemon", "butter"],
 		"miniboss": "calamari"
 	},
 	"cellar": {
-		"name": "Cellar", "color": "#a06a48", "tint": "#e8b48c",
+		"name": "Cellar", "color": "#a06a48",
+		"tiles": ["cellar_1", "cellar_2", "cellar_3"],
+		"obstacles": ["barrel", "sacks", "cheeses", "jars"], "decor": ["wine_rack", "candles", "jars"],
 		"enemies": ["onion", "garlic", "rat", "egg"],
 		"pantry": ["garlic", "mushroom", "egg", "vinegar"],
 		"miniboss": "baron"

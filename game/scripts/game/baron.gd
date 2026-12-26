@@ -6,6 +6,7 @@ extends "res://scripts/game/miniboss.gd"
 const PathLine := preload("res://scripts/game/path_line.gd")
 const Flame := preload("res://scripts/game/flame.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
+const CORK := preload("res://art/effects/cork.png")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const LOCKED_COLOR := Color(1.0, 0.15, 0.1, 0.45)
 const ROLL_RADIUS := 22.0  # pixels. A bit more than his body, so he never sticks in a wall.
@@ -127,8 +128,7 @@ func _throw_corks() -> void:
 		cork.position = (target.global_position + beside).clamp(middle - FLOOR_HALF, middle + FLOOR_HALF)
 		cork.setup(global_position + Vector2(0, -20), _stats.cork_seconds, Data.pixels(_stats.cork_radius), _cork_lands)
 		target.get_parent().add_child(cork)
-		cork.get_node("Sprite").texture = Data.icon("barons_wine")
-		cork.get_node("Sprite").scale = Vector2.ONE * 0.7
+		cork.get_node("Sprite").texture = CORK
 
 
 func _cork_lands(centre: Vector2) -> void:

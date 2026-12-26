@@ -13,6 +13,7 @@ const Lid := preload("res://scripts/game/lid.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
 const Claws := preload("res://scripts/game/claws.gd")
 const Leftover := preload("res://scripts/game/leftover.gd")
+const PUFFBALL := preload("res://art/effects/puffball.png")
 const Bloom := preload("res://scripts/game/bloom.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
@@ -331,7 +332,7 @@ func _leave_behind(dish: String, spot: Vector2, damage: float) -> void:
 		var go := func(centre: Vector2) -> void:
 			form_blast(dish, form, centre, 0.01, rules.radius, damage * rules.damage, rules.push)
 		var away := Vector2.from_angle(randf() * TAU) * 14.0
-		thing.setup(spot + away, Data.icon(rules.ingredient), rules.seconds, go, Data.pixels(rules.get("step_radius", 0.0)), rules.get("arms_after", 0.0))
+		thing.setup(spot + away, PUFFBALL if form == "puffballs" else Data.icon(rules.ingredient), rules.seconds, go, Data.pixels(rules.get("step_radius", 0.0)), rules.get("arms_after", 0.0))
 		thing.add_to_group(group)
 		add(thing)
 

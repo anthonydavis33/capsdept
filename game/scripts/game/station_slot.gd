@@ -30,7 +30,7 @@ var _hint := Label.new()
 func setup(cooking: Cooking, which: String) -> void:
 	_cooking = cooking
 	slot = which
-	custom_minimum_size = Vector2(92, 82)
+	custom_minimum_size = Vector2(84, 82)
 	_style.set_corner_radius_all(6)
 	_style.border_color = BORDER
 	_style.set_content_margin_all(4)

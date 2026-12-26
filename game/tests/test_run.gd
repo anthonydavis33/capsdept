@@ -338,16 +338,16 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 		return
 	var room := main.room
 	check(room.enemies.all(func(enemy: Node) -> bool: return Data.biomes[info.biome].enemies.any(func(kind: String) -> bool: return Data.balance.enemies[kind] == enemy._stats)), "only enemies from the " + info.biome)
-	if info.biome not in seen_biomes:
-		seen_biomes.append(info.biome)
-		await frames(50)
-		await shot("biome_" + info.biome)
 	check(room.enemies.size() >= (3 if info.elite else 2) and room.enemies.size() <= (6 if info.elite else 5), "has a group (%d)" % room.enemies.size())
 	for enemy in room.enemies:
 		var base: float = enemy._stats.stats.max_health
 		check(is_equal_approx(enemy.vitals.max_health, roundf(base * (1.0 + 0.2 * info.depth) * (1.5 if info.elite else 1.0))), "health grows with depth")
 		check(enemy._damage == roundf(enemy._stats.stats.attack_damage * (1.4 if info.elite else 1.0)), "elites hit harder")
 		check(enemy.position.distance_to(main.player.position - room.position) > 5.0 * TILE, "nobody starts on top of you")
+	if info.biome not in seen_biomes:
+		seen_biomes.append(info.biome)
+		await frames(50)
+		await shot("biome_" + info.biome)
 	var side: Vector2i = info.doors[0]
 	check(room.is_solid(side * Room.HALF), "doors lock")
 	if info.elite:

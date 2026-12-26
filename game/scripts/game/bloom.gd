@@ -3,7 +3,7 @@ extends Node2D
 
 const PETALS := Color(1.0, 0.45, 0.7)
 const LEAVES := Color(0.35, 0.65, 0.25)
-const MIDDLE := Color(1.0, 0.85, 0.3)
+const FLOWER := preload("res://art/effects/flower.png")
 const GROW_SECONDS := 0.3
 
 var _left: float
@@ -42,6 +42,5 @@ func _draw() -> void:
 	var size := minf(minf(_time, _left) / GROW_SECONDS, 1.0)
 	var head := Vector2(2.0 * sin(_time * 4.0), -16.0) * size
 	draw_line(Vector2.ZERO, head, LEAVES, 3.0)
-	for i in 5:
-		draw_circle(head + Vector2.from_angle(TAU * i / 5.0 + _time) * 5.0 * size, 3.5 * size, PETALS)
-	draw_circle(head, 3.0 * size, MIDDLE)
+	draw_set_transform(head, sin(_time * 2.0) * 0.3, Vector2.ONE * size)
+	draw_texture(FLOWER, -FLOWER.get_size() / 2.0)
