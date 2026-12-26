@@ -3,7 +3,7 @@ extends Node2D
 ## This node sits at the spot the whole time. Only the sprite moves.
 
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
-const ARC := 26.0  # pixels
+const ARC := 52.0  # pixels
 const BLAST_SHOWN := 0.18
 const TARGET_COLOR := Color(1.0, 0.85, 0.4, 0.25)
 const BLAST_COLOR := Color(1.0, 0.5, 0.15, 0.75)

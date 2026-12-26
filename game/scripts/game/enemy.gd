@@ -8,7 +8,7 @@ const SHOT_SCENE := preload("res://scenes/shot.tscn")
 
 enum State { IDLE, CHASE, WINDUP }
 
-const BODY_RADIUS := 6.0
+const BODY_RADIUS := 12.0
 const ELITE_SIZE := 1.35
 const SWING_SHOWN := 0.15
 const WARN_COLOR := Color(1.0, 0.6, 0.1, 0.35)
@@ -36,6 +36,8 @@ func setup(kind: String, health_factor: float, elite: bool = false) -> void:
 		_max_health *= Data.balance.floor.elite_health
 		_damage *= Data.balance.floor.elite_damage
 		$Sprite.scale = Vector2.ONE * ELITE_SIZE
+		$Shadow.scale = Vector2.ONE * ELITE_SIZE
+		$DebugLabel.above *= ELITE_SIZE
 	_max_health = roundf(_max_health)
 	_damage = roundf(_damage)
 	$Sprite.texture = load("res://art/characters/%s.png" % kind)

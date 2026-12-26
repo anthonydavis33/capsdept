@@ -4,9 +4,9 @@ extends Node2D
 
 const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
-const RADIUS := 6.0
-const STEP := 3.0  # pixels between checks, so it can't skip past anything
-const CATCH_DISTANCE := 8.0
+const RADIUS := 12.0
+const STEP := 6.0  # pixels between checks, so it can't skip past anything
+const CATCH_DISTANCE := 16.0
 const SPIN := 18.0
 
 var _thrower: Fighter

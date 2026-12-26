@@ -25,7 +25,7 @@ func use() -> String:
 
 
 func _process(_delta: float) -> void:
-	$Weapon.position.y = -2.0 + roundf(sin(Time.get_ticks_msec() / 250.0))
+	$Weapon.position.y = -4.0 + roundf(2.0 * sin(Time.get_ticks_msec() / 250.0))
 
 
 func debug_text() -> String:

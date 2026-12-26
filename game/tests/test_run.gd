@@ -100,7 +100,7 @@ func _test_chefs() -> void:
 	check(main.run.chef == "button", "E does nothing there")
 	for seat: Node2D in seats.slice(1) + [seats[0]]:
 		# Walk up to them with the keys, from below.
-		main.player.position = seat.position + main.room.position + Vector2(0, 36)
+		main.player.position = seat.position + main.room.position + Vector2(0, 64)
 		key(KEY_W, true)
 		await frames(20)
 		key(KEY_W, false)
@@ -120,7 +120,7 @@ func _test_stands() -> void:
 	var stands := places("weapon_stand.gd")
 	check(stands.map(func(stand: Node) -> String: return stand.weapon) == Data.weapons.keys().filter(Data.is_secondary), "a stand for every secondary")
 	for stand: Node2D in stands:
-		main.player.position = main.room.position + stand.position + Vector2(0, 12)
+		main.player.position = main.room.position + stand.position + Vector2(0, 26)
 		await frames(3)
 		await tap(KEY_E)
 		var owned: bool = stand.weapon in main.run.unlocked
@@ -133,7 +133,7 @@ func _test_stands() -> void:
 
 
 func _test_weapon_drop() -> void:
-	main.room.add_weapon("pot_lid", Vector2(48, 0))
+	main.room.add_weapon("pot_lid", Vector2(96, 0))
 	main.player.position = at(3, 0)
 	await frames(2)
 	await shot("weapon_drop")

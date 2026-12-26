@@ -15,6 +15,7 @@ const SECONDARY := "appetizer"
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
 const FLOOR_HALF := Vector2(6.4, 3.4)  # tiles from the middle of the room that a bomb can reach
+const CHEST := Vector2(0, -12)  # where shots seem to come from. Positions are at the feet.
 const SWING_SHOWN := 0.12
 const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
@@ -147,7 +148,7 @@ func _wants(action: String) -> bool:
 
 
 func _aim() -> void:
-	var to_mouse := get_global_mouse_position() - global_position
+	var to_mouse := get_global_mouse_position() - global_position - CHEST
 	if to_mouse.length() > 1.0:
 		aim_direction = to_mouse.normalized()
 
@@ -156,9 +157,10 @@ func _aim() -> void:
 func _show_weapon() -> void:
 	var dish := SECONDARY if _secondary_shown > 0.0 or _charge_left > 0.0 else PRIMARY
 	held.texture = Data.weapon_art(run.weapon_id(dish))
-	held.offset.x = held.texture.get_width() / 2.0 + 5.0
+	held.offset.x = held.texture.get_width() / 2.0 + 9.0
 	held.visible = dish == PRIMARY or run.weapon(dish).kind in ["swing", "charge"]
 	held.rotation = aim_direction.angle()
+	held.show_behind_parent = aim_direction.y < -0.4
 	if _swing_shown > 0.0 and run.weapon(dish).kind == "swing":
 		held.rotation += lerpf(SWING_ARC, -SWING_ARC, _swing_shown / SWING_SHOWN)
 
@@ -237,7 +239,7 @@ func _throw_bomb(dish: String, weapon: Dictionary) -> void:
 	var edge := FLOOR_HALF * Data.TILE_PIXELS
 	bomb.position = target.clamp(room_centre - edge, room_centre + edge)
 	var radius := Data.pixels(weapon.radius)
-	bomb.setup(position, weapon.seconds, radius, func(centre: Vector2) -> void:
+	bomb.setup(position + CHEST, weapon.seconds, radius, func(centre: Vector2) -> void:
 		for enemy in _fighters_seen_from(centre, centre, radius, ENEMY_LAYER):
 			_push_hit(dish, weapon, enemy, centre.direction_to(enemy.global_position)))
 	get_parent().add_child(bomb)

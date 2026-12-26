@@ -8,4 +8,5 @@ z_index = 1
 script = ExtResource("script")
 
 [node name="Sprite" type="Sprite2D" parent="."]
+position = Vector2(0, -12)
 texture = ExtResource("tex")

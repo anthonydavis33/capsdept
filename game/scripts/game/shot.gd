@@ -1,11 +1,12 @@
 extends Node2D
 ## Hits the first wall or fighter on the target layer that it touches.
+## The sprite is drawn at chest height, above the spot on the floor that counts.
 
 const Data := preload("res://scripts/core/data.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
-const RADIUS := 3.0
-const STEP := 3.0  # pixels between checks, so fast shots can't skip into or past anything
+const RADIUS := 6.0
+const STEP := 6.0  # pixels between checks, so fast shots can't skip into or past anything
 
 var texture: Texture2D  # optional, drawn pointing right
 var _shooter: Fighter
@@ -32,7 +33,7 @@ func _ready() -> void:
 	$Sprite.modulate = Fighter.effect_color(_hit.effects, Color.WHITE)
 	if texture != null:
 		$Sprite.texture = texture
-		rotation = _direction.angle()
+		$Sprite.rotation = _direction.angle()
 	var shape := CircleShape2D.new()
 	shape.radius = RADIUS
 	_query.shape = shape

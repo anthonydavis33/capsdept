@@ -22,7 +22,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	$Sprite.position.y = roundf(sin(Time.get_ticks_msec() / 250.0))
+	$Sprite.position.y = roundf(2.0 * sin(Time.get_ticks_msec() / 250.0))
 
 
 func _on_body_entered(_body: Node2D) -> void:

@@ -2,11 +2,13 @@ extends "res://scripts/game/usable.gd"
 ## A chef passing the time in the kitchen. Use one to play as them. Whoever you were goes back to
 ## their own place, and the place of the chef you're playing is empty.
 
+const Fighter := preload("res://scripts/game/fighter.gd")
+
 enum Pastime { DRINK, FLIP_PAN, JUGGLE }
 
-const FRAME_SECONDS := 0.55
-const BLINK_EVERY := 3.4
-const BLINK_SECONDS := 0.13
+const BREATH_SECONDS := 0.55
+const LOOKS: Array[Vector2] = [Vector2(0, 1), Vector2(0, 1), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1)]
+const LOOK_SECONDS := 1.3
 
 @export var chef := "button"
 @export var pastime := Pastime.DRINK
@@ -32,6 +34,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	var here := run.chef != chef
 	$Sprite.visible = here
+	$Shadow.visible = here
 	$Prop.visible = here
 	$SecondProp.visible = here and pastime == Pastime.JUGGLE
 	$Body/Shape.set_deferred("disabled", not here)
@@ -48,15 +51,16 @@ func use() -> String:
 
 func _process(delta: float) -> void:
 	_time += delta
-	sprite.frame = 2 if fmod(_time, BLINK_EVERY) < BLINK_SECONDS else int(_time / FRAME_SECONDS) % 2
+	sprite.position.y = int(_time / BREATH_SECONDS) % 2
+	sprite.frame = Fighter.direction_frame(LOOKS[int(_time / LOOK_SECONDS) % LOOKS.size()])
 	match pastime:
 		Pastime.DRINK:
 			# On the table most of the time, then up for a sip.
 			var sip := clampf(sin(_time * 1.3) * 3.0 - 1.6, 0.0, 1.0)
-			prop.position = Vector2(8, 7).lerp(Vector2(3, 1), sip)
+			prop.position = Vector2(17, 10).lerp(Vector2(7, -5), sip)
 			prop.rotation = -0.7 * sip
 		Pastime.FLIP_PAN:
-			prop.position = Vector2(12, 2 - 2.5 * maxf(sin(_time * 4.0), 0.0))
+			prop.position = Vector2(29, -4 - 5.0 * maxf(sin(_time * 4.0), 0.0))
 			prop.rotation = -0.35 * maxf(sin(_time * 4.0 + 0.6), 0.0)
 		Pastime.JUGGLE:
 			_toss(prop, _time)
@@ -66,5 +70,5 @@ func _process(delta: float) -> void:
 ## Hand to hand in front of the chef, over the head.
 func _toss(what: Sprite2D, time: float) -> void:
 	var share := pingpong(time, 1.0)
-	what.position = Vector2(lerpf(-9.0, 9.0, share), 2.0 - 20.0 * sin(share * PI))
+	what.position = Vector2(lerpf(-20.0, 20.0, share), -4.0 - 40.0 * sin(share * PI))
 	what.rotation = time * 9.0

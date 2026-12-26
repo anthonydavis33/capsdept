@@ -402,7 +402,7 @@ func _test_rolling_pin() -> void:
 	await point_at(screen(at(3, 0)))
 	await click(MOUSE_BUTTON_RIGHT)
 	await frames(30)
-	check(absf(player.position.x - at(0.8, 0).x) < 3.0, "it covers 3.8 tiles (%.2f)" % (player.position.x / TILE + 3.0))
+	check(absf(player.position.x - at(0.8, 0).x) < 6.0, "it covers 3.8 tiles (%.2f)" % (player.position.x / TILE + 3.0))
 
 
 func _test_pot_lid() -> void:

@@ -18,12 +18,16 @@ const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
 
 const HALF := Vector2i(7, 4)  # from the middle to the walls, in tiles
-const SIZE := Vector2(240, 144)  # with walls, in pixels
-const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres
+const SIZE := Vector2(480, 288)  # with walls, in pixels
+const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres and dungeon.tres
 const OPEN_DOOR := Vector2i(6, 0)
 const CLOSED_ELITE_DOOR := Vector2i(9, 0)
 const OPEN_ELITE_DOOR := Vector2i(10, 0)
 const WAY_OUT := Vector2i(7, 0)
+const WALL := Vector2i(3, 0)
+const WALL_FRONT := Vector2i(11, 0)
+const WALL_LIGHT := Vector2i(12, 0)
+const LIGHT_EVERY := 3  # tiles
 const SPAWN_DISTANCE := 4.0  # tiles
 
 signal cleared
@@ -57,6 +61,7 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 
 
 func _ready() -> void:
+	_dress_walls()
 	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.EXIT and info.cleared:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
@@ -230,6 +235,15 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 			if cell + side not in queue and not is_door(cell + side) and not is_solid(cell + side):
 				queue.append(cell + side)
 	return start
+
+
+## Walls are painted as one tile. Those you can see the front of get it here, some with a light.
+func _dress_walls() -> void:
+	for cell in tiles.get_used_cells_by_id(0, WALL):
+		var below := tiles.get_cell_atlas_coords(cell + Vector2i.DOWN)
+		if below != WALL and below != -Vector2i.ONE:
+			var light := cell.x != 0 and cell.x % LIGHT_EVERY == 0
+			tiles.set_cell(cell, 0, WALL_LIGHT if light else WALL_FRONT)
 
 
 func _set_doors(open: bool) -> void:

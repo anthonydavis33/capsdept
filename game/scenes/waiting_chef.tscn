@@ -1,32 +1,40 @@
 [gd_scene format=3]
 
+[ext_resource type="Texture2D" path="res://art/characters/shadow.png" id="shadow"]
 [ext_resource type="Script" path="res://scripts/game/waiting_chef.gd" id="script"]
 [ext_resource type="Texture2D" path="res://art/characters/button.png" id="chef"]
 [ext_resource type="Texture2D" path="res://art/characters/table.png" id="table"]
 [ext_resource type="Texture2D" path="res://art/characters/mug.png" id="mug"]
 
 [sub_resource type="CircleShape2D" id="body"]
-radius = 6.0
+radius = 12.0
 
 [sub_resource type="RectangleShape2D" id="table_shape"]
-size = Vector2(24, 11)
+size = Vector2(50, 24)
 
 [node name="WaitingChef" type="Node2D"]
 script = ExtResource("script")
-reach = 34.0
+reach = 74.0
+
+[node name="Shadow" type="Sprite2D" parent="."]
+position = Vector2(0, 9)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="Sprite2D" parent="."]
 texture = ExtResource("chef")
-hframes = 3
+offset = Vector2(0, -11)
+hframes = 8
+frame = 2
 
 [node name="Table" type="Sprite2D" parent="."]
-position = Vector2(0, 13)
+position = Vector2(0, 26)
 texture = ExtResource("table")
 
 [node name="TableBody" type="StaticBody2D" parent="Table"]
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape2D" parent="Table/TableBody"]
+position = Vector2(0, 6)
 shape = SubResource("table_shape")
 
 [node name="Prop" type="Sprite2D" parent="."]

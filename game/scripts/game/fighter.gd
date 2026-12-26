@@ -9,6 +9,7 @@ const WORLD_LAYER := 1
 const PLAYER_LAYER := 2
 const ENEMY_LAYER := 4
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
+const DIRECTIONS := 8
 const FLASH := Color(3.0, 3.0, 3.0)
 const FLASH_SECONDS := 0.1
 const PUSH_SECONDS := 0.15
@@ -57,9 +58,16 @@ func _update_vitals(delta: float) -> void:
 	sprite.modulate = FLASH if _flash > 0.0 else effect_color(vitals.active_effects(), Color.WHITE)
 	# A small hop while walking, until there are real animations.
 	_step = _step + delta if velocity != Vector2.ZERO else 0.0
-	sprite.position.y = -absf(sin(_step * 14.0)) * 1.5
-	if absf(facing.x) > 0.1:
+	sprite.position.y = -absf(sin(_step * 14.0)) * 3.0
+	if sprite.hframes == DIRECTIONS:
+		sprite.frame = direction_frame(facing)
+	elif absf(facing.x) > 0.1:
 		sprite.flip_h = facing.x < 0.0
+
+
+## Character sheets hold 8 directions, clockwise from right.
+static func direction_frame(direction: Vector2) -> int:
+	return posmod(roundi(direction.angle() / TAU * DIRECTIONS), DIRECTIONS)
 
 
 ## The newest effect's colour.

@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/debug_label.tscn" id="label"]
 
 [sub_resource type="CircleShape2D" id="shape"]
-radius = 9.0
+radius = 18.0
 
 [node name="Pickup" type="Area2D"]
 collision_layer = 0

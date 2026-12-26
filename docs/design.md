@@ -65,9 +65,10 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Look**
 - 2D, top-down, tile-based pixel art, similar to Binding of Isaac. This replaced the 3D version in December 2026.
-- One room fills the screen: 13 x 7 floor tiles inside walls, 16 pixels per tile, drawn at 4x.
+- One room fills the screen: 13 x 7 floor tiles inside walls, 32 pixels per tile, drawn at 2x. The view is straight. A diagonal one was mocked up and turned down.
 - Movement is free, not tile by tile, and the mouse still aims.
-- All art in the game is a placeholder. The agreed direction is a warm fantasy tavern for the kitchen and a lush green forest for the dungeon, made with PixelLab at 32 pixels per tile. Characters are drawn empty-handed, with weapons as separate pictures.
+- The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
+- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies and furniture were made with PixelLab; tiles, weapons and ingredients are drawn by script and could still be replaced. Nothing is animated yet.
 
 **A run**
 - Cook in the kitchen, and take the meal into the dungeon through the top door. There's no cooking in the dungeon.

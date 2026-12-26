@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Distances and speeds in the data are in hundredths of a tile.
 const UNITS_PER_TILE := 100.0
-const TILE_PIXELS := 16.0
+const TILE_PIXELS := 32.0
 const QUALITY_PREFIX: Array[String] = ["", "Table ", "", "Prime "]
 
 static var dishes: Array = _read("dishes")

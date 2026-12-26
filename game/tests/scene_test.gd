@@ -7,7 +7,7 @@ const Main := preload("res://scripts/game/main.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
-const TILE := 16.0
+const TILE := 32.0
 
 var failures := 0
 var shots := ""
@@ -104,8 +104,9 @@ func drag(from: Vector2, to: Vector2) -> void:
 	await button(false)
 
 
+## Where to point to aim at a spot on the floor: chest height above it.
 func screen(world: Vector2) -> Vector2:
-	return root.get_canvas_transform() * world
+	return root.get_canvas_transform() * (world + Vector2(0, -12))
 
 
 ## A spot in the room, in tiles from the middle.

@@ -4,7 +4,7 @@ extends Node2D
 const Data := preload("res://scripts/core/data.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 
-@export var reach := 18.0  # pixels
+@export var reach := 36.0  # pixels
 
 var run: RunState
 
