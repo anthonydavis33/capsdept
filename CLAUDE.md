@@ -4,7 +4,7 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-A complete run works: kitchen, practice room, branching floor of 10 rooms, two enemy types, three chefs, four swappable secondary weapons, extraction or death, and saving. Ways out are spaced by walking distance, and the nearer one is behind an elite room. Don't build reinforcements or the boss until asked. docs/design.md lists what is decided and what is left out.
+A complete run works: kitchen, practice room, branching floor of 10 rooms, two enemy types, three chefs, four swappable secondary weapons, extraction or death, and saving. Ways out are spaced by walking distance, and the nearer one is behind an elite room. The current focus is making combat feel great. All art is a stand-in, so don't propose art or animation work until the owner brings it up. Don't build reinforcements or the boss until asked. docs/design.md lists what is decided and what is left out.
 
 ## Layout
 

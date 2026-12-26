@@ -69,6 +69,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Movement is free, not tile by tile, and the mouse still aims.
 - The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
 - Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies and furniture were made with PixelLab; tiles, weapons and ingredients are drawn by script and could still be replaced. Nothing is animated yet.
+- **All of this art is a stand-in.** The final look isn't settled. Get the gameplay and combat feeling great before spending effort on art or animation.
 
 **A run**
 - Cook in the kitchen, and take the meal into the dungeon through the top door. There's no cooking in the dungeon.
