@@ -306,16 +306,17 @@ func _test_floor() -> void:
 		var plan: FloorPlan = FloorPlan.dungeon(rng)
 		shapes[str(plan.rooms.keys())] = true
 		check(plan.rooms.size() == 10, "ten rooms")
-		var exits := 0
+		var exits: Array[Vector2i] = []
 		for cell in plan.rooms:
 			var room := plan.rooms[cell]
 			for side in FloorPlan.SIDES:
 				check(plan.rooms.has(cell + side) == (side in room.doors), "doors match neighbours")
 			if room.kind == FloorPlan.Kind.EXIT:
-				exits += 1
+				exits.append(cell)
 				check(room.depth >= 2 and room.doors.size() == 1, "exits are dead ends away from the start")
 			check(room.cleared == (cell == Vector2i.ZERO) and room.layout != "", "every room but the start has a fight")
-		check(exits == 2, "two exits")
+		check(exits.size() == 2 and plan.rooms_between(exits[0], exits[1]) >= 5, "two exits, at least 5 rooms apart")
+		check(plan.rooms_between(Vector2i.ZERO, exits[0]) == plan.rooms[exits[0]].depth, "distance follows the doors")
 		var reached: Array[Vector2i] = [Vector2i.ZERO]
 		for cell in reached:
 			for side in plan.rooms[cell].doors:

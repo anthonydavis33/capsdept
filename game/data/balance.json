@@ -46,6 +46,8 @@
 	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5},
 	"floor": {
 		"rooms": 10,
+		"exits": 2,
+		"exits_apart": 5,
 		"exit_min_depth": 2,
 		"layouts": ["open", "crates", "pillars", "lanes", "corners", "scatter"],
 		"health_per_room": 0.2,

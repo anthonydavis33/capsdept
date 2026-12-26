@@ -40,7 +40,7 @@ static func dungeon(rng: RandomNumberGenerator) -> RefCounted:
 	while true:
 		var plan := new()
 		plan._grow(rng)
-		if plan.rooms.size() == int(Data.balance.floor.rooms) and plan._place_exits():
+		if plan.rooms.size() == int(Data.balance.floor.rooms) and plan._place_exits(rng):
 			plan._pick_layouts(rng)
 			return plan
 	return null
@@ -69,19 +69,38 @@ func _neighbours(cell: Vector2i) -> int:
 	return SIDES.filter(func(side: Vector2i) -> bool: return rooms.has(cell + side)).size()
 
 
-## TEMPORARY RULE, until the owner decides which rooms you can extract from:
-## the nearest and the farthest dead end, neither right next to the start.
-func _place_exits() -> bool:
-	var ends: Array[RoomInfo] = []
-	for room: RoomInfo in rooms.values():
-		if room.doors.size() == 1 and room.depth >= int(Data.balance.floor.exit_min_depth):
-			ends.append(room)
-	ends.sort_custom(func(a: RoomInfo, b: RoomInfo) -> bool: return a.depth < b.depth)
-	if ends.size() < 2 or ends[0].depth == ends[-1].depth:
-		return false
-	ends[0].kind = Kind.EXIT
-	ends[-1].kind = Kind.EXIT
-	return true
+## Picks dead ends at random that are all at least exits_apart rooms from each other.
+## Still to come from the owner: favouring dead ends near harder rooms.
+func _place_exits(rng: RandomNumberGenerator) -> bool:
+	var rules: Dictionary = Data.balance.floor
+	var ends: Array[Vector2i] = []
+	for cell in rooms:
+		if rooms[cell].doors.size() == 1 and rooms[cell].depth >= int(rules.exit_min_depth):
+			ends.insert(rng.randi_range(0, ends.size()), cell)
+	for first in ends:
+		var picked: Array[Vector2i] = [first]
+		for cell in ends:
+			if picked.size() < int(rules.exits) and picked.all(func(other: Vector2i) -> bool: return rooms_between(cell, other) >= int(rules.exits_apart)):
+				picked.append(cell)
+		if picked.size() == int(rules.exits):
+			for cell in picked:
+				rooms[cell].kind = Kind.EXIT
+			return true
+	return false
+
+
+## How many rooms you walk to get from one to the other, through doors.
+func rooms_between(from: Vector2i, to: Vector2i) -> int:
+	var steps: Dictionary[Vector2i, int] = {from: 0}
+	var queue: Array[Vector2i] = [from]
+	for cell in queue:
+		if cell == to:
+			break
+		for side in rooms[cell].doors:
+			if not steps.has(cell + side):
+				steps[cell + side] = steps[cell] + 1
+				queue.append(cell + side)
+	return steps.get(to, -1)
 
 
 ## Uses every layout once before repeating any.
