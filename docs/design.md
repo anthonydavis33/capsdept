@@ -55,9 +55,9 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Forms and flavors** (all in `twists.json`, all first guesses)
 - They change how you fight, not how much damage you do. They are the main reason to pick an ingredient, and its numbers are a small extra.
-- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 6 forms and 12 flavors are 72 attack pairs.
-- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), and Mushroom leaves puffballs that pop when an enemy steps on them (each pop).
-- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself.
+- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 7 forms and 14 flavors are 98 attack pairs.
+- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), Mushroom leaves puffballs that pop when an enemy steps on them (each pop), and Beetrice's Heart grows flowers that shoot (each of their hits).
+- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking.
 - A form alone works plainly. In an attack, a flavor without a form only has its simple effect, such as burning.
 - In Dessert the moment is each dash, and in Side it is every few steps, so flavors always work there. Pepper in Dessert fires your primary instead. Egg in Dessert leaves a ghost that copies your attacks at half power, and flavors happen again when it fades.
 - Special mixes do something extra: Sticky Shell (Clam, Honey), Popcorn (Corn, Butter), Crab Melt (Crab, Cheese), Deviled Egg (Egg, Chili), Stink Garden (Mushroom, Garlic) and Chowder (Clam, Corn, Lemon).
@@ -69,7 +69,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Need all their tags in one dish, nothing that blocks them, and at least two slotted items that take part. Two Garlics count, one doesn't.
 - Curdled needs Dairy plus either Acid or Citrus.
 - Pickle can only be made in Dessert, or in Drink with Vinegar and Tomato. Everywhere else, what it needs shares a single slot.
-- Oxidized, Fortified and Bitter Finish wait for an ingredient that is Alcohol or Bitter.
+- Oxidized (Alcohol and Acid, no Fat) halves the dish, and Fortified (Alcohol and Fat) gives health and healing hits. Only Baron's Wine is Alcohol. Bitter Finish waits for a Bitter ingredient.
 
 **Discovery**
 - The station shows "???" until you've eaten that ingredient in that dish. Any quality counts.
@@ -95,35 +95,48 @@ There are no fixed recipes. Discovering combinations is the fun.
 **A run**
 - The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the boss door is at the top, locked for now.
 - Cook in the kitchen, and take the meal with you. The only cooking in the dungeon is the stockpot in safe rooms.
-- The dungeon is new each run: 14 rooms that branch out from the kitchen, always to its left.
+- The dungeon is new each run: 18 rooms that branch out from the kitchen, always to its left.
 - Walking back into the kitchen ends the run and keeps everything, like a safe room does.
 - Doors lock until every enemy in the room is dead.
 - What you find goes in a run bag. Extracting keeps all of it. Dying keeps a random half, counted item by item and rounded up. Kitchen stock is always safe.
 - The meal ends with the run, either way.
 - Practice costs nothing, and its enemies drop nothing.
 
+**Biomes**
+- Garden, Shore and Cellar. Each is one cluster of rooms of random size (at least 4) and shape, anywhere in the dungeon, even right at the entrance. You don't know which one you're walking into: the map only colours rooms you've been in, and you're told the first time you find each.
+- Each has its own enemies, its own pantry for extra drops, one safe room and one miniboss at its farthest dead end.
+- Garden: Tomato, Carrot, Pea Pod and Chili, with Pepper, Chili and Honey. Shore: Crab, Clam and Popcorn, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat and Egg, with Garlic, Mushroom, Egg and Vinegar.
+- For now they only differ by the tint of the tiles. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
+
+**Minibosses** (numbers are first guesses)
+- Each always drops its own ingredient, found nowhere else, plus the extras of an elite. They can't be shoved, scared or made tipsy, and honey barely holds them. At half health they get furious. They get 10% more health per room of depth, half of what others get.
+- Beetrice, Queen of the Garden: rooted. Roots burst from every other row or column, so stand in between. When furious, the rows in between follow right after. Her sprouts heal her until you cut them down.
+- Captain Calamari, Scourge of the Shore: fans out ink, then drags you in for 1.9 seconds and slams everything close. Walk or dash away. After a slam he is stuck for 1.6 seconds and takes 50% more damage.
+- Baron Barrel, Lord of the Cellar: throws corks at marked spots, and shows his whole way, bounces included, before he rolls it. Then he's dizzy for 1.9 seconds and takes 50% more damage. When furious he bounces more and spills burning wine at each bounce.
+- F7 brings them in practice.
+
 **Rooms fill again** (amounts are first guesses)
-- Each time you open a new room, one room you already cleared fills with enemies again, or two once you're 4 or more rooms deep. It's never the room you just left or a safe room.
+- Each time you open a new room, one room you already cleared fills with enemies again, or two once you're 4 or more rooms deep. It's never the room you just left, a safe room or a miniboss's.
 - Its doors lock like in any fight. Those enemies drop their own ingredient 40% of the time and nothing else, so clearing rooms again doesn't pay.
 
 **The map**
 - The small map stays centred on you, and Tab opens a big one. The game doesn't pause.
 - It shows rooms you've been in, doors you haven't taken, and all safe rooms from the start, but not the way to them.
-- A red dot means enemies, red all over is an elite room, and a white dot is a stockpot with something in it.
+- Rooms you've been in have the colour of their biome. A red dot means enemies, a red frame an elite room or a miniboss, a skull a miniboss, and a white dot is a stockpot with something in it.
 
 **Elite rooms**
 - Two per floor. One more enemy than usual, and every enemy has 50% more health and hits 40% harder.
 - Each enemy drops one more ingredient, with the quality odds of a room 3 deeper.
-- Their doors are red with a skull, and they show red on the map, so going in is always a choice.
+- Their doors are red with a skull, and they have a red frame on the map, so going in is always a choice.
 
 **Safe rooms**
-- Three per dungeon, without enemies. Leave there with everything, or go deeper.
+- Three per dungeon, one in each biome, without enemies. Leave there with everything, or go deeper.
 - They are dead ends, at least 4 rooms' walk from each other and 3 from the kitchen.
 - The nearest one is right behind an elite room. The others are a longer walk, but no elite is on the way. The other elite room is an optional detour.
 - Each has a stockpot for up to three ingredients from your bag. Eaten right away they only heal. Once you've cleared a room, eating them also adds them to your Main Dish for the rest of the run, where they bring their forms and flavors and mix with what's there.
 - They start at Table quality, and get better the more rooms you clear, up to Prime. Better ingredients have a head start. Refilled rooms count too.
 - What you leave in a pot is lost if the run ends.
-- Numbers: `safe_rooms`, `elites`, `refills` and `stew` in `balance.json`. Code: `_place_safe_rooms`, `_place_elites` and `refill` in `floor_plan.gd`, and `stew.gd`.
+- Numbers: `rooms`, `elites`, `refills` and `stew` in `balance.json`. Code: `_place_ends`, `_place_elites` and `refill` in `floor_plan.gd`, and `stew.gd`.
 
 **Hits**
 - Every weapon has a weight from 0 to 1. Heavier hits freeze the game for a moment, shake the screen more and sound deeper. Knives do none of that, on purpose.
@@ -136,7 +149,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Going deeper** (depth = rooms from the kitchen)
 - Enemies get 20% more health per room, and groups get bigger, up to 5.
-- Every enemy drops 1 or 2 ingredients, and elites one more. The first is always its own: the one it is named after, except Peas from the Pea Pod, Corn from Popcorn and Cheese from the Rat. The rest come from the pantry.
+- Every enemy drops 1 or 2 ingredients, and elites one more. The first is always its own: the one it is named after, except Peas from the Pea Pod, Corn from Popcorn and Cheese from the Rat. The rest come from the biome's pantry.
 - The pantry is the first ten ingredients, which you start with. Tomato, Onion, Crab, Peas, Corn, Clam, Carrot and Cheese only come from their enemy, so you go looking for it.
 - Drops go from 5% Prime at depth 1 to 40% at depth 5.
 
@@ -154,16 +167,12 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Chili, the trail: runs rings around you and leaves fire for 4 seconds. Only the fire hurts. It stops for breath every 4 seconds, and its fire goes out when it dies.
 - Rat, the thief: bites, takes a random ingredient from your run bag and runs for a hole on the far side of the room. Caught, it drops that and its own. If it escapes, both are gone. A dodged or blocked bite takes nothing. In practice it only pretends.
 - A room has at most three kinds, with one each of Garlic, Pea Pod, Chili and Rat, two each of Crab, Egg, Clam and Carrot, and three Popcorns at most. Tomato, Onion, Crab and Popcorn start at depth 1, Chili at 3 and the rest at 2. The numbers are with each enemy in `balance.json`.
-- In practice they take turns, and F6 brings the next one.
+- Rooms only pick from the kinds of their biome. In practice they take turns, and F6 brings the next one.
 - [enemy-ideas.md](enemy-ideas.md) has ideas for more.
 - Standing in an enemy never shoves you: you can walk out of it, and overlapping enemies drift apart.
 
 **Saving**
 - Stock, discoveries, the current meal, the chef and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
-
-## Decided, but not built yet
-
-- Biomes with their own drops, each with a miniboss that drops an ingredient named after it with a form or flavor found nowhere else.
 
 ## Not built yet
 
@@ -176,5 +185,4 @@ There are no fixed recipes. Discovering combinations is the fun.
 2. Should chefs also differ in health or speed?
 3. Should the Mushroom ingredient be renamed, now that the chefs are mushrooms?
 4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
-5. Are biomes branches to choose from, or layers? Suggested: branches, starting with Garden, Shore and Cellar.
-6. Do the stockpot and the refill amounts feel right? Both were suggestions, built without a firm yes.
+5. Do the stockpot and the refill amounts feel right? Both were suggestions, built without a firm yes.

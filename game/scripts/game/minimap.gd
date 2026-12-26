@@ -1,18 +1,21 @@
 extends Control
 ## Rooms you've been in, and the doors you haven't taken yet. Safe rooms always show, but not the
-## way there. Rooms with enemies have a red dot, and elite rooms are red all over. The small one
-## stays centred on you and points at safe rooms that don't fit. The big one shows everything.
+## way there. Rooms take the colour of their biome once you've been in one. Rooms with enemies have a
+## red dot, elite rooms and minibosses a red frame, and a miniboss a skull too. The small one stays
+## centred on you and points at safe rooms that don't fit. The big one shows everything.
 
+const Data := preload("res://scripts/core/data.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const PLAIN := Color(0.45, 0.43, 0.5)
-const ELITE := Color(0.62, 0.2, 0.3)
+const ELITE := Color(0.9, 0.15, 0.25)
 const SAFE := Color(0.97, 0.84, 0.29)
 const KITCHEN := Color(0.85, 0.55, 0.3)
 const YOU := Color(0.3, 0.75, 1.0)
 const ENEMIES := Color(1.0, 0.25, 0.2)
 const BACK := Color(0.05, 0.05, 0.07, 0.93)
 const TEXT := Color(0.9, 0.9, 0.9)
-const LEGEND := [[YOU, "You"], [KITCHEN, "Kitchen"], [SAFE, "Safe room"], [ENEMIES, "Enemies"], [ELITE, "Elite room"]]
+const BONE := Color(0.95, 0.92, 0.82)
+const LEGEND := [[YOU, "You"], [KITCHEN, "Kitchen"], [SAFE, "Safe room"], [ENEMIES, "Enemies"], [ELITE, "Dangerous"]]
 
 @export var big := false
 
@@ -73,25 +76,51 @@ func _draw_room(cell: Vector2i, spot: Vector2) -> void:
 		color = SAFE
 	elif room.kind == FloorPlan.Kind.KITCHEN:
 		color = KITCHEN
-	elif room.elite:
-		color = ELITE
+	elif room.visited and room.biome != "":
+		color = Color(str(Data.biomes[room.biome].color))
 	draw_rect(box, color if room.visited else BACK)
-	draw_rect(box, color, false, 2.0)
+	draw_rect(box, ELITE if room.is_dangerous() else color, false, 2.0 if not room.is_dangerous() else maxf(_cell.y * 0.09, 2.0))
 	if cell == here:
 		draw_rect(box.grow(-_cell.y * 0.2), YOU)
-	if not room.cleared:
+	if room.kind == FloorPlan.Kind.MINIBOSS:
+		_draw_skull(spot, _cell.y * 0.2)
+	elif not room.cleared:
 		draw_circle(spot, _cell.y * 0.17, ENEMIES)
 	if room.stew != null and not room.stew.parts.is_empty():
 		draw_circle(spot + Vector2(_cell.x * 0.27, 0), _cell.y * 0.12, Color.WHITE)  # something is simmering
 
 
+func _draw_skull(spot: Vector2, radius: float) -> void:
+	draw_circle(spot, radius, BONE)
+	draw_rect(Rect2(spot + Vector2(-0.55, 0.5) * radius, Vector2(1.1, 0.9) * radius), BONE)
+	for side: float in [-0.4, 0.4]:
+		draw_circle(spot + Vector2(side, 0.1) * radius, radius * 0.25, BACK)
+
+
+## Biomes you've found, by name.
+func found_biomes() -> Array[String]:
+	var found: Array[String] = []
+	for biome: String in Data.biomes:
+		if plan.biome_cells(biome).any(func(cell: Vector2i) -> bool: return plan.rooms[cell].visited):
+			found.append(biome)
+	return found
+
+
 func _draw_legend() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(20, 30), "Map   (Tab to close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT)
-	var x := 20.0
+	var x := 260.0
+	for biome in found_biomes():
+		draw_rect(Rect2(x, 16, 14, 14), Color(str(Data.biomes[biome].color)))
+		draw_string(font, Vector2(x + 20, 29), Data.biomes[biome].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT)
+		x += 100.0
+	x = 20.0
 	for entry: Array in LEGEND:
 		draw_rect(Rect2(x, size.y - 30, 14, 14), entry[0])
 		draw_string(font, Vector2(x + 20, size.y - 17), entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT)
 		x += 32.0 + font.get_string_size(entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	draw_circle(Vector2(x + 7, size.y - 23), 5.0, Color.WHITE)
 	draw_string(font, Vector2(x + 20, size.y - 17), "Something is simmering", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT)
+	x += 40.0 + font.get_string_size("Something is simmering", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	_draw_skull(Vector2(x, size.y - 24), 6.0)
+	draw_string(font, Vector2(x + 12, size.y - 17), "Miniboss", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT)

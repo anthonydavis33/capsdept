@@ -13,6 +13,7 @@ const Lid := preload("res://scripts/game/lid.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
 const Claws := preload("res://scripts/game/claws.gd")
 const Leftover := preload("res://scripts/game/leftover.gd")
+const Bloom := preload("res://scripts/game/bloom.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
@@ -108,6 +109,7 @@ func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = Fro
 		_jump(dish, hit, victim, spot, jumps, been + ([victim.get_instance_id()] as Array[int]))
 	if from != From.AFTER:
 		_leave_behind(dish, spot, hit.damage)
+		_grow_bloom(dish, spot, hit.damage)
 
 
 func ricochets(dish: String) -> int:
@@ -332,6 +334,31 @@ func _leave_behind(dish: String, spot: Vector2, damage: float) -> void:
 		thing.setup(spot + away, Data.icon(rules.ingredient), rules.seconds, go, Data.pixels(rules.get("step_radius", 0.0)), rules.get("arms_after", 0.0))
 		thing.add_to_group(group)
 		add(thing)
+
+
+## A flower that shoots at the nearest enemy for a while. Its shots leave nothing behind.
+func _grow_bloom(dish: String, spot: Vector2, damage: float) -> void:
+	var group := "blooms/" + dish
+	if get_tree().get_nodes_in_group(group).size() >= int(run.twist(dish, "blooms")):
+		return
+	var rules: Dictionary = Data.twists.forms.blooms
+	var bloom := Bloom.new()
+	bloom.setup(spot + Vector2.from_angle(randf() * TAU) * 18.0, rules.seconds, rules.interval, func(from: Vector2) -> void:
+		var target := nearest(from, [], Data.pixels(rules.reach))
+		if target == null:
+			return
+		var way := from.direction_to(target.global_position)
+		var hit := Hit.new(damage * rules.damage)
+		hit.push = way * 4.0
+		var shot := _shot(dish, from, way, hit, rules.speed, rules.reach, 0, From.AFTER)
+		shot.tint = Bloom.PETALS
+		shot.on_hit = func(victim: Node2D) -> void:
+			var where := victim.global_position
+			strike(dish, hit, victim, 0, From.AFTER)
+			flavors.moment(dish, "blooms", where, way, [victim], hit.damage)
+		add(shot))
+	bloom.add_to_group(group)
+	add(bloom)
 
 
 ## They meet where you aim, or as far that way as the weapon reaches.

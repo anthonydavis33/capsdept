@@ -21,6 +21,11 @@ var spokes := 0:
 		spokes = value
 		queue_redraw()
 
+var fan := TAU:  # the spokes only cover this much, around the right
+	set(value):
+		fan = value
+		queue_redraw()
+
 
 func _draw() -> void:
 	if lane > 0.0:
@@ -28,5 +33,5 @@ func _draw() -> void:
 		return
 	draw_circle(Vector2.ZERO, radius, color)
 	for i in spokes:
-		var direction := Vector2.from_angle(TAU * i / spokes)
+		var direction := Vector2.from_angle(TAU * i / spokes if fan >= TAU else fan * (i / (spokes - 1.0) - 0.5))
 		draw_line(direction * radius, direction * (radius + SPOKE_LENGTH), color, SPOKE_WIDTH)

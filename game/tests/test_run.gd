@@ -82,6 +82,7 @@ func _test_kitchen() -> void:
 	await tap(KEY_TAB)
 	check(main.big_map.visible, "Tab opens the big map")
 	await shot("map_kitchen")
+	check(main.big_map.found_biomes().is_empty(), "biomes are a secret at first")
 	await tap(KEY_TAB)
 	check(not main.big_map.visible, "and closes it")
 	main.player.position = at(0, -5.5)
@@ -179,8 +180,9 @@ func _test_whole_floor() -> void:
 	var stock_before: Dictionary = main.run.cooking.stock.duplicate()
 	var fought := [0]
 	await _explore(main.here, fought)
-	check(fought[0] == 9, "fought in the other nine rooms (%d)" % fought[0])
+	check(fought[0] == 13, "fought in the other thirteen rooms (%d)" % fought[0])
 	check(main.plan.rooms.keys().all(func(cell: Vector2i) -> bool: return main.plan.rooms[cell].visited or cell == FloorPlan.PRACTICE_CELL), "saw everything")
+	check(main.big_map.found_biomes().size() == 3 and biomes_told == 3, "found every biome, and was told (%d)" % biomes_told)
 	check(refills_met > 0, "and met enemies on the way back (%d times)" % refills_met)
 	await tap(KEY_TAB)
 	await shot("floor_done")
@@ -208,7 +210,9 @@ func _test_whole_floor() -> void:
 
 
 var refills_met := 0
+var seen_biomes: Array[String] = []
 var tried_pot := false
+var biomes_told := 1  # the first one came before the tour
 
 
 func _explore(cell: Vector2i, fought: Array) -> void:
@@ -224,11 +228,14 @@ func _explore(cell: Vector2i, fought: Array) -> void:
 			await _test_stockpot()
 	for side in info.doors:
 		var next := cell + side
-		check((side in main.room.elite_doors) == main.plan.rooms[next].elite, "elite doors are marked")
+		check((side in main.room.elite_doors) == main.plan.rooms[next].is_dangerous(), "dangerous doors are marked")
 		if main.plan.rooms[next].elite and not main.plan.rooms[next].visited:
 			await shot("elite_door")
 		if not main.plan.rooms[next].visited:
+			var is_new: bool = not main.plan.biome_cells(main.plan.rooms[next].biome).any(func(other: Vector2i) -> bool: return main.plan.rooms[other].visited)
 			await walk(side)
+			check(("found the" in main.message.text) == is_new, "says when you find a biome (%s)" % main.message.text)
+			biomes_told += int(is_new)
 			await _explore(next, fought)
 			await _clear_way()
 			await walk(-side)
@@ -308,8 +315,33 @@ func _test_walk_home() -> void:
 	await frames(3)
 
 
+func _check_miniboss(info: FloorPlan.RoomInfo) -> void:
+	var rules: Dictionary = Data.biomes[info.biome]
+	var boss := main.room.enemies[0]
+	check(main.room.enemies.size() == 1 and boss._stats.name == Data.balance.enemies[rules.miniboss].name, "the miniboss is there, alone")
+	check(boss.vitals.max_health == roundf(boss._stats.stats.max_health * (1.0 + 0.1 * info.depth)), "tougher the deeper it is")
+	check(main.room.is_solid(info.doors[0] * Room.HALF) and main.boss_bar.visible and boss._stats.name in main.message.text, "doors lock, and it's announced")
+	await frames(100)
+	await shot("lair_" + info.biome)
+	await defeat_all()
+	check(info.cleared and pickups().any(func(pickup: Node) -> bool: return pickup.item.begins_with(boss_drop(info))), "it drops its own ingredient")
+	await _collect()
+
+
+func boss_drop(info: FloorPlan.RoomInfo) -> String:
+	return Data.balance.enemies[Data.biomes[info.biome].miniboss].ingredient
+
+
 func _check_fight(info: FloorPlan.RoomInfo) -> void:
+	if info.kind == FloorPlan.Kind.MINIBOSS:
+		await _check_miniboss(info)
+		return
 	var room := main.room
+	check(room.enemies.all(func(enemy: Node) -> bool: return Data.biomes[info.biome].enemies.any(func(kind: String) -> bool: return Data.balance.enemies[kind] == enemy._stats)), "only enemies from the " + info.biome)
+	if info.biome not in seen_biomes:
+		seen_biomes.append(info.biome)
+		await frames(50)
+		await shot("biome_" + info.biome)
 	check(room.enemies.size() >= (3 if info.elite else 2) and room.enemies.size() <= (6 if info.elite else 5), "has a group (%d)" % room.enemies.size())
 	for enemy in room.enemies:
 		var base: float = enemy._stats.stats.max_health

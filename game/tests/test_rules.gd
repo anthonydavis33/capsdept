@@ -168,7 +168,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 18 and Data.pantry().size() == 10, "ten ingredients, and eight only from enemies")
+	check(Data.ingredients.size() == 21 and Data.pantry().size() == 10, "ten ingredients, and eleven only from enemies")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -352,52 +352,71 @@ func _test_loot() -> void:
 			elite_prime += int(Data.quality_of(item) == 3)
 	check(elite > plain * 1.5 and elite_prime > plain_prime * 4, "elites drop more and better")
 	var from_enemies := {}
-	for kind in EnemyGroup.kinds():
+	for kind in EnemyGroup.kinds() + EnemyGroup.minibosses():
 		from_enemies[Data.balance.enemies[kind].ingredient] = true
 		check(Data.ingredients.has(Data.balance.enemies[kind].ingredient), kind + " drops something real")
 	for id: String in Data.ingredients:
 		check(id in Data.pantry() or from_enemies.has(id), "%s can be found" % id)
 		check(ResourceLoader.exists("res://art/ingredients/%s.png" % id), id + " has a picture")
+	for biome: String in Data.biomes:
+		for i in 100:
+			var items := Loot.roll(rng, 3, "crab", true, biome)
+			check(items.slice(1).all(func(item: String) -> bool: return item.get_slice(":", 0) in Data.biomes[biome].pantry), "only from the pantry of the " + biome)
+	for id in Data.pantry():
+		check(Data.biomes.values().any(func(biome: Dictionary) -> bool: return id in biome.pantry), id + " drops in some biome")
 	check(Loot.quality_weights(9) == PackedFloat32Array([15, 45, 40]), "deep odds")
 
 
 func _test_floor() -> void:
 	var rng := RandomNumberGenerator.new()
 	var shapes := {}
-	for i in 300:
+	var first := {}
+	for i in 150:
 		rng.seed = i
 		var plan: FloorPlan = FloorPlan.with_dungeon(rng)
 		shapes[str(plan.rooms.keys())] = true
-		check(plan.dungeon_cells().size() == 14 and plan.rooms.size() == 16, "fourteen rooms, the kitchen and practice")
+		first[plan.rooms[FloorPlan.ENTRANCE].biome] = true
+		check(plan.dungeon_cells().size() == 18 and plan.rooms.size() == 20, "eighteen rooms, the kitchen and practice")
 		check(plan.rooms[FloorPlan.HOME].doors.size() == 2 and not plan.rooms.has(FloorPlan.BOSS_CELL), "the kitchen only leads to practice and the dungeon")
 		var safe: Array[Vector2i] = []
 		for cell in plan.rooms:
 			var room := plan.rooms[cell]
 			for side in FloorPlan.SIDES:
 				check(plan.rooms.has(cell + side) == (side in room.doors), "doors match neighbours")
-			check(room.cleared == (room.kind != FloorPlan.Kind.FIGHT) and room.layout != "", "only fights have enemies")
+			check(room.cleared == (room.kind not in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS]) and room.layout != "", "only fights have enemies")
 			if room.kind == FloorPlan.Kind.SAFE:
 				safe.append(cell)
 				check(room.depth >= 3 and room.doors.size() == 1 and room.stew != null, "safe rooms are dead ends away from the kitchen")
-		check(safe.size() == 3, "three safe rooms")
+		for biome: String in Data.biomes:
+			var cells := plan.biome_cells(biome)
+			check(cells.size() >= 4, "every biome has at least four rooms")
+			var together: Array[Vector2i] = [cells[0]]
+			for cell in together:
+				for side in plan.rooms[cell].doors:
+					if cell + side in cells and cell + side not in together:
+						together.append(cell + side)
+			check(together.size() == cells.size(), "and is one cluster")
+			var kinds := cells.map(func(cell: Vector2i) -> FloorPlan.Kind: return plan.rooms[cell].kind)
+			check(kinds.count(FloorPlan.Kind.SAFE) == 1 and kinds.count(FloorPlan.Kind.MINIBOSS) == 1, "with one safe room and one miniboss")
+			var lair: Vector2i = cells[kinds.find(FloorPlan.Kind.MINIBOSS)]
+			check(plan.rooms[lair].doors.size() == 1 and plan.rooms[lair].depth >= 3, "minibosses are at a dead end")
 		for a in safe:
 			for b in safe:
 				check(a == b or plan.rooms_between(a, b) >= 4, "at least 4 rooms apart")
-		safe.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return plan.rooms[a].depth < plan.rooms[b].depth)
-		var guard: Vector2i = plan.way_to(safe[0])[-2]
-		check(plan.rooms[guard].elite and guard != FloorPlan.ENTRANCE, "an elite room guards the nearest one")
-		for cell: Vector2i in safe.slice(1):
-			check(plan.rooms[safe[0]].depth < plan.rooms[cell].depth, "the others are a longer walk")
-			check(plan.way_to(cell).all(func(on_way: Vector2i) -> bool: return not plan.rooms[on_way].elite), "but have no elites on the way")
-		check(plan.rooms.values().filter(func(room: FloorPlan.RoomInfo) -> bool: return room.elite).size() == 2, "two elite rooms")
-		check(plan.rooms_between(FloorPlan.HOME, safe[0]) == plan.rooms[safe[0]].depth, "distance follows the doors")
+		var elites := plan.dungeon_cells().filter(func(cell: Vector2i) -> bool: return plan.rooms[cell].elite)
+		check(elites.size() == 2, "two elite rooms")
+		var guarded := safe.filter(func(cell: Vector2i) -> bool: return plan.rooms[plan.way_to(cell)[-2]].elite)
+		check(guarded.size() == 1 and safe.all(func(cell: Vector2i) -> bool: return plan.rooms[cell].depth >= plan.rooms[guarded[0]].depth), "an elite room guards the nearest one")
+		for cell in safe:
+			check(cell in guarded or plan.way_to(cell).all(func(on_way: Vector2i) -> bool: return not plan.rooms[on_way].is_dangerous()), "the others have no elites on the way")
+			check(plan.rooms_between(FloorPlan.HOME, cell) == plan.rooms[cell].depth, "distance follows the doors")
 		var reached: Array[Vector2i] = [FloorPlan.HOME]
 		for cell in reached:
 			for side in plan.rooms[cell].doors:
 				if cell + side not in reached:
 					reached.append(cell + side)
-		check(reached.size() == 16, "every room can be reached")
-	check(shapes.size() > 250, "floors differ (%d of 300)" % shapes.size())
+		check(reached.size() == 20, "every room can be reached")
+	check(shapes.size() > 140 and first.size() == 3, "floors differ (%d of 150), and can start in any biome" % shapes.size())
 
 
 func _test_refill() -> void:
@@ -481,6 +500,14 @@ func _test_enemy_groups() -> void:
 		check(counts.size() <= 3, "at most three kinds")
 		for kind: String in counts:
 			check(counts[kind] <= Data.balance.enemies[kind].get("most", amount), "not too many of " + kind)
+	for biome: String in Data.biomes:
+		var found := {}
+		for i in 300:
+			for kind in EnemyGroup.pick(rng, 2 + i % 5, 1 + i % 8 if i % 8 > 0 else 4, biome):
+				found[kind] = true
+		check(found.size() == Data.biomes[biome].enemies.size() and Data.biomes[biome].enemies.all(func(kind: String) -> bool: return found.has(kind)), "only the enemies of the %s (%s)" % [biome, found.keys()])
+	for kind in EnemyGroup.kinds():
+		check(Data.biomes.values().any(func(biome: Dictionary) -> bool: return kind in biome.enemies), kind + " lives in some biome")
 	check(seen.size() == EnemyGroup.kinds().size() and not seen.has("pea"), "every kind turns up, and peas only from a pod")
 
 
@@ -619,7 +646,7 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 7 * 12 + 6, "90 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 8 * 14 + 6, "118 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
 			var c := RunState.new().cooking

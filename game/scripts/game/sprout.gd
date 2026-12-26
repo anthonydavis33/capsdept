@@ -1,0 +1,36 @@
+extends "res://scripts/game/enemy.gd"
+## Beetrice's sprout. Once it has grown, it heals her until it's cut down.
+
+const DROP := Color(0.5, 1.0, 0.4, 0.9)
+const DROPS := 5
+
+var mother: Node2D
+var _age := 0.0
+
+
+func is_grown() -> bool:
+	return _age >= _stats.grow_seconds
+
+
+func _act(_to_target: Vector2, delta: float) -> void:
+	_age += delta
+	if is_grown() and is_instance_valid(mother) and not mother.vitals.is_dead():
+		mother.vitals.heal(mother.vitals.max_health * _stats.heals_percent / 100.0 * delta)
+
+
+func _make_room() -> void:
+	velocity = Vector2.ZERO
+
+
+func _update_vitals(delta: float) -> void:
+	super(delta)
+	sprite.scale = Vector2.ONE * lerpf(0.5, 1.0, minf(_age / _stats.grow_seconds, 1.0))
+	queue_redraw()
+
+
+## Drops run along to her.
+func _draw() -> void:
+	if not is_grown() or not is_instance_valid(mother):
+		return
+	for i in DROPS:
+		draw_circle(to_local(mother.global_position) * fmod(_age * 0.7 + float(i) / DROPS, 1.0), 3.0, DROP)

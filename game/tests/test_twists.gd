@@ -37,6 +37,7 @@ func _run() -> void:
 		await _test_burst()
 		await _test_leftovers()
 		await _test_claws()
+		await _test_blooms()
 		await _test_dash_shot()
 		await _test_ghost()
 		await _test_ghost_weapons()
@@ -47,6 +48,8 @@ func _run() -> void:
 		await _test_pushes()
 		await _test_small_attacks()
 		await _test_strings()
+		await _test_whirlpool()
+		await _test_tipsy()
 		await _test_echo()
 		await _test_specials()
 		await _test_dash_and_steps()
@@ -187,6 +190,25 @@ func _test_claws() -> void:
 	await shot("form_claws")
 	await frames(30)
 	check(lost(enemy) >= 13.0 * 1.5, "claws snap shut where you aim (%s)" % lost(enemy))
+
+
+func _test_blooms() -> void:
+	await ready(at(-6, 4), {"main_dish/carb/0": "beet_heart:2"})
+	var enemy := still_enemy(at(-2, 4))
+	var other := still_enemy(at(1, 4))
+	await aim_at(enemy)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(20)
+	check(lost(enemy) == 10.0 and get_nodes_in_group("blooms/main_dish").size() == 1, "a hit grows a flower (%s)" % lost(enemy))
+	await frames(40)
+	await shot("form_blooms")
+	check(is_equal_approx(lost(enemy), 13.5), "which shoots (%s)" % lost(enemy))
+	enemy.take_hit(Hit.new(1000.0))
+	await frames(60)
+	check(lost(other) >= 3.5, "at whoever is nearest (%s)" % lost(other))
+	check(get_nodes_in_group("blooms/main_dish").size() == 1, "and its shots grow no more")
+	await frames(260)
+	check(get_nodes_in_group("blooms/main_dish").is_empty(), "then it wilts")
 
 
 func _test_dash_shot() -> void:
@@ -379,6 +401,33 @@ func _test_strings() -> void:
 	check(lost(enemies[2]) == 20.0, "then it breaks")
 
 
+func _test_whirlpool() -> void:
+	await ready(at(-10, 5), {})
+	var around := [still_enemy(at(-1.7, 4)), still_enemy(at(1.7, 4)), still_enemy(at(0, 5.6))]
+	var far := still_enemy(at(5, 4))
+	moment(at(0, 4), ["whirlpool"])
+	await frames(35)
+	await shot("flavor_whirlpool")
+	check(around.all(func(enemy: Enemy) -> bool: return enemy.global_position.distance_to(at(0, 4)) < 1.0 * TILE), "calamari pulls everyone in (%s)" % [around.map(func(enemy: Enemy) -> float: return enemy.global_position.distance_to(at(0, 4)) / TILE)])
+	check(far.global_position == at(5, 4), "if they're near")
+
+
+func _test_tipsy() -> void:
+	await ready(at(-10, 5), {})
+	var enemy := await new_enemy(at(0, 4))
+	var other := still_enemy(at(3, 4))
+	enemy._cooldown = 100.0
+	await frames(3)
+	moment(enemy.global_position, ["tipsy"], [enemy])
+	await frames(20)
+	await shot("flavor_tipsy")
+	check(enemy.is_tipsy() and not other.is_tipsy(), "wine makes it tipsy")
+	await frames(50)
+	check(lost(other) >= 6.0, "so it bumps into others (%s)" % lost(other))
+	await frames(100)
+	check(not enemy.is_tipsy() and enemy.sprite.skew == 0.0, "until it sobers up")
+
+
 func _test_echo() -> void:
 	await ready(at(-10, 5), {})
 	var enemy := still_enemy(at(3, 4))
@@ -492,7 +541,7 @@ func _test_every_pair() -> void:
 			count += 1
 			await _attack_with(form, [flavor], "main_dish", MOUSE_BUTTON_LEFT)
 			check(form in acted, "%s with %s had its moment (%s)" % [form, flavor, acted])
-	check(count == 72, "72 pairs (%d)" % count)
+	check(count == 98, "98 pairs (%d)" % count)
 
 
 ## Every form with all flavors at once, so every pair is tried with every weapon.

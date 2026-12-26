@@ -28,6 +28,7 @@ var _reload := 0.0
 var _secondary_wait := 0.0
 var _swing_shown := 0.0
 var _secondary_shown := 0.0  # it's in hand for a moment after using it
+var _pulled := Vector2.ZERO
 var _charge_left := 0.0
 var _charge_velocity := Vector2.ZERO
 var _charge_touched: Array[Node2D] = []
@@ -59,6 +60,11 @@ func _ready() -> void:
 	run.cooking.improved.connect(_apply_meal)
 	run.loadout_changed.connect(_on_loadout_changed)
 	_on_loadout_changed()
+
+
+## Something drags the player along for this frame. Dashes are stronger.
+func pull(way: Vector2) -> void:
+	_pulled = way
 
 
 func _on_loadout_changed() -> void:
@@ -106,7 +112,8 @@ func _physics_process(delta: float) -> void:
 	facing = aim_direction
 	if _pressed.has("dodge") and dodge_wait <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
-	velocity = direction * Data.pixels(run.stat("move_speed"))
+	velocity = direction * Data.pixels(run.stat("move_speed")) + _pulled
+	_pulled = Vector2.ZERO
 	if _charge_left > 0.0:
 		velocity = _charge_velocity
 	if _dash_left > 0.0:

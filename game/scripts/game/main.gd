@@ -15,6 +15,7 @@ const CookingStation := preload("res://scripts/game/cooking_station.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
 const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
 const Stew := preload("res://scripts/core/stew.gd")
+const BossBar := preload("res://scripts/game/boss_bar.gd")
 const Minimap := preload("res://scripts/game/minimap.gd")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const CAMERA_OFFSET := Vector2(-124, 40)  # leaves space for the text on the left
@@ -43,6 +44,7 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var message: Label = $Hud/Message
 @onready var prompt: Label = $Hud/Prompt
 @onready var minimap: Minimap = $Hud/Minimap
+@onready var boss_bar: BossBar = $Hud/BossBar
 @onready var big_map: Minimap = $Hud/BigMap
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var feel: Feel = $Feel
@@ -99,6 +101,7 @@ func _add_room(cell: Vector2i) -> Room:
 	new_room.door_used.connect(_on_door_used)
 	new_room.cleared.connect(_on_room_cleared)
 	new_room.announced.connect(say)
+	new_room.boss_came.connect(boss_bar.show_boss)
 	world.add_child(new_room)
 	for node in new_room.get_children():
 		if node is CookingStation:
@@ -115,16 +118,17 @@ func _arrive(cell: Vector2i) -> void:
 		_extract("You made it home", true)
 		return
 	var is_new := not room.info.visited
+	var new_biome := is_new and room.info.biome != "" and not plan.biome_cells(room.info.biome).any(func(other: Vector2i) -> bool: return plan.rooms[other].visited)
 	room.enter(player)
 	if run.in_dungeon and is_new:
-		_open_new_room(came_from)
+		_open_new_room(came_from, new_biome)
 	if room.info.kind == FloorPlan.Kind.KITCHEN:
 		player.vitals.heal(player.vitals.max_health)
 		run.hold(run.home_secondary)  # puts back what was only tried in practice
 	_show_map()
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "E use what you're next to   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off   F6 next enemy"
+		keys.text += "E use   F1 debug text   F2 enemies on/off   F3 add ingredients   F4 next secondary   F5 hit effects on/off   F6 next enemy   F7 next miniboss"
 	elif not run.in_dungeon:
 		keys.text += "E cook, switch chef or take a weapon   F1 debug text"
 	else:
@@ -137,16 +141,23 @@ func _show_map() -> void:
 
 
 ## Some cleared rooms fill up again. The map shows which.
-func _open_new_room(came_from: Vector2i) -> void:
+func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 	var filled := plan.refill(_rng, here, came_from)
+	var lines: Array[String] = []
+	if new_biome:
+		lines.append("You've found the %s." % Data.biomes[room.info.biome].name)
 	if room.info.kind == FloorPlan.Kind.SAFE:
-		say("A safe room. Leave with everything, or use the stockpot and go deeper.")
+		lines.append("A safe room. Leave with everything, or use the stockpot and go deeper.")
+	elif room.info.kind == FloorPlan.Kind.MINIBOSS:
+		var boss: Dictionary = Data.balance.enemies[Data.biomes[room.info.biome].miniboss]
+		lines.append("%s, %s!" % [boss.name, boss.title])
 	elif room.info.elite:
-		say("Elite room: tougher enemies, better ingredients.")
+		lines.append("Elite room: tougher enemies, better ingredients.")
 	elif not filled.is_empty():
-		say("Something is moving again in %s." % ("a room behind you" if filled.size() == 1 else "rooms behind you"))
+		lines.append("Something is moving again in %s." % ("a room behind you" if filled.size() == 1 else "rooms behind you"))
 	elif here == FloorPlan.ENTRANCE:
-		say("Find a safe room, or fight your way back home.")
+		lines.append("Find a safe room, or fight your way back home.")
+	say(" ".join(lines))
 
 
 func _on_door_used(side: Vector2i) -> void:
@@ -246,6 +257,8 @@ func _input(event: InputEvent) -> void:
 		say("Hit effects and sounds are %s." % ("on" if Feel.on else "off"))
 	elif event.is_action_pressed("next_enemy") and practice:
 		say("Now fighting: %s." % room.next_practice_enemy())
+	elif event.is_action_pressed("next_miniboss") and practice:
+		say("Now fighting: %s." % room.next_practice_miniboss())
 	elif event.is_action_pressed("restock") and practice:
 		_restock()
 	else:

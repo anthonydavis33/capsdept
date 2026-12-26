@@ -25,6 +25,8 @@ const HONEY := Color(1.0, 0.65, 0.05, 0.7)
 const STINK := Color(0.65, 0.75, 0.35, 0.35)
 const DIRT := Color(0.36, 0.23, 0.15, 0.9)
 const SNEEZE := Color(0.9, 0.9, 0.9, 0.45)
+const WHIRL := Color(0.25, 0.65, 0.95, 0.4)
+const WINE := Color(0.6, 0.12, 0.3, 0.45)
 const ECHO := Color(1.0, 1.0, 1.0, 0.4)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
@@ -118,6 +120,8 @@ func _do(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vec
 			"stink": _stink(dish, form, rules, level, spot, amount)
 			"dig": _dig(dish, rules, level, spot, victims, amount)
 			"roll": _roll(dish, rules, level, spot, way, victims, amount)
+			"whirlpool": _whirlpool(form, rules, level, spot)
+			"tipsy": _tipsy(dish, rules, level, spot, victims, amount)
 
 
 ## Along the way it's heading, or one bigger puddle if it isn't heading anywhere.
@@ -307,6 +311,25 @@ func _roll(dish: String, rules: Dictionary, tiles: float, spot: Vector2, way: Ve
 	_attacks.add(shot)
 	shot.get_node("Sprite").scale = Vector2.ONE * 0.8
 	shot.create_tween().set_loops().tween_property(shot.get_node("Sprite"), "rotation", TAU, 0.35).as_relative()
+
+
+## Drags everyone near to the middle of it.
+func _whirlpool(form: String, rules: Dictionary, seconds: float, spot: Vector2) -> void:
+	_patch(spot, seconds, _size(rules, form), WHIRL, func(enemy: Node2D) -> void:
+		if enemy.has_method("slide"):
+			var speed := minf(Data.pixels(rules.speed), enemy.global_position.distance_to(spot) / 0.1)
+			enemy.slide(enemy.global_position.direction_to(spot) * speed, 0.12, func(_enemy: Node2D) -> void: pass), 0.1)
+
+
+func _tipsy(dish: String, rules: Dictionary, seconds: float, spot: Vector2, victims: Array[Node2D], amount: float) -> void:
+	_flash(spot, Data.pixels(rules.radius), WINE)
+	var bump := func(enemy: Node2D) -> void:
+		var hit := Hit.new(amount * rules.damage)
+		hit.push = spot.direction_to(enemy.global_position) * Data.pixels(rules.push)
+		_hurt(dish, hit, enemy)
+	for enemy in _near(spot, rules.radius) + victims:
+		if enemy.has_method("make_tipsy"):
+			enemy.make_tipsy(seconds, rules, bump)
 
 
 # What the flavors above are made of.

@@ -504,7 +504,7 @@ func _test_dummy() -> void:
 	check(main.room.enemies.is_empty(), "no enemies while they're off")
 	var size := stock_size()
 	await tap(KEY_F3)
-	check(stock_size() == size + 54, "F3 adds one of everything")
+	check(stock_size() == size + 63, "F3 adds one of everything")
 
 
 func _test_new_reaction() -> void:
@@ -530,7 +530,7 @@ func _test_new_reaction() -> void:
 	await shot("station_known")
 	main.run.cooking.eat()
 	await click_at(main.station.combo_tab.get_global_rect().get_center())
-	check(" of 7 reactions" in main.station._choice_title.text and main.station.showing_combos, "a tab lists known combos")
+	check(" of 9 reactions" in main.station._choice_title.text and main.station.showing_combos, "a tab lists known combos")
 	await shot("station_combos")
 	var cards := main.station.choice_list.get_children().filter(func(node: Node) -> bool: return node is Button and not node.disabled)
 	check(not cards.is_empty(), "some can be placed")

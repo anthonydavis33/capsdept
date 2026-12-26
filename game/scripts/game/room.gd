@@ -21,7 +21,10 @@ const ENEMY_SCENES := {
 	"garlic": preload("res://scenes/garlic.tscn"), "egg": preload("res://scenes/egg.tscn"),
 	"clam": preload("res://scenes/clam.tscn"), "carrot": preload("res://scenes/carrot.tscn"),
 	"chili": preload("res://scenes/chili.tscn"), "rat": preload("res://scenes/rat.tscn"),
+	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
+	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
 }
+const Miniboss := preload("res://scripts/game/miniboss.gd")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
@@ -42,16 +45,18 @@ const SPAWN_DISTANCE := 6.0  # tiles
 signal cleared
 signal announced(text: String)
 signal door_used(side: Vector2i)
+signal boss_came(boss: Miniboss)
 
 var run: RunState
 var info: FloorPlan.RoomInfo
-var elite_doors: Array[Vector2i] = []  # sides that lead to an elite room
+var elite_doors: Array[Vector2i] = []  # sides that lead to an elite room or a miniboss
 var player: Player
 var enemies: Array[Enemy] = []
 var enemies_on := true  # practice only
 var _active := false
 var _respawn := 0.0
 var _practice_turn := 0
+var _miniboss_turn := 0
 var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
 
@@ -67,11 +72,13 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 	run = state
 	info = plan.rooms[cell]
 	for side in info.doors:
-		if plan.rooms.has(cell + side) and plan.rooms[cell + side].elite:
+		if plan.rooms.has(cell + side) and plan.rooms[cell + side].is_dangerous():
 			elite_doors.append(side)
 
 
 func _ready() -> void:
+	if info.biome != "" and info.kind != FloorPlan.Kind.SAFE:
+		tiles.modulate = Color(str(Data.biomes[info.biome].tint))  # until biomes have their own art
 	_dress_walls()
 	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.SAFE:
@@ -99,7 +106,10 @@ func enter(who: Player) -> void:
 	_active = true
 	player.start_room()
 	player.room_centre = global_position
-	if not info.cleared:
+	if info.kind == FloorPlan.Kind.MINIBOSS and not info.cleared:
+		var boss := spawn_enemy(Data.biomes[info.biome].miniboss, Vector2.ZERO, _health_factor())
+		boss.asleep = Data.balance.floor.miniboss_wakes
+	elif not info.cleared:
 		_spawn_group()
 
 
@@ -143,6 +153,17 @@ func next_practice_enemy() -> String:
 	return rules.name
 
 
+## Minibosses take turns too. Returns the name.
+func next_practice_miniboss() -> String:
+	set_enemies(false)
+	enemies_on = true
+	var kinds := EnemyGroup.minibosses()
+	var kind := kinds[_miniboss_turn % kinds.size()]
+	_miniboss_turn += 1
+	spawn_enemy(kind, Vector2(6, 3) * Data.TILE_PIXELS, 1.0).asleep = Data.balance.floor.miniboss_wakes
+	return Data.balance.enemies[kind].name
+
+
 ## Turning enemies off in practice removes the current ones.
 func set_enemies(on: bool) -> void:
 	enemies_on = on
@@ -180,10 +201,15 @@ func _spawn_group() -> void:
 		amount += int(rules.elite_extra_enemies)
 	var spots := _spawn_spots()
 	spots.shuffle()
-	var group := EnemyGroup.pick(_rng, amount, info.depth)
+	var group := EnemyGroup.pick(_rng, amount, info.depth, info.biome)
 	for i in mini(amount, spots.size()):
-		var enemy := spawn_enemy(group[i], spots[i], 1.0 + rules.health_per_room * info.depth)
+		var enemy := spawn_enemy(group[i], spots[i], _health_factor())
 		enemy.asleep = rules.wake_seconds
+
+
+func _health_factor() -> float:
+	var rules: Dictionary = Data.balance.floor
+	return 1.0 + info.depth * (rules.miniboss_health_per_room if info.kind == FloorPlan.Kind.MINIBOSS else rules.health_per_room)
 
 
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
@@ -200,6 +226,8 @@ func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	enemy.announced.connect(announced.emit)
 	add_child(enemy)
 	enemies.append(enemy)
+	if enemy is Miniboss:
+		boss_came.emit(enemy)
 	return enemy
 
 
@@ -253,12 +281,12 @@ func _on_enemy_died(enemy: Enemy) -> void:
 
 
 func _drop_loot(cell: Vector2i, own: String) -> void:
-	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if info.refilled else Loot.roll(_rng, info.depth, own, info.elite)
+	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if info.refilled else Loot.roll(_rng, info.depth, own, info.is_dangerous(), info.biome)
 	for item in items:
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
 	if info.refilled:
 		return
-	var weapon := Loot.roll_weapon(_rng, info.elite, run.secondary, run.unlocked)
+	var weapon := Loot.roll_weapon(_rng, info.is_dangerous(), run.secondary, run.unlocked)
 	if weapon != "":
 		add_weapon(weapon, to_local(centre_of(_free_tile_near(cell))))
 

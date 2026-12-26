@@ -143,6 +143,48 @@
 			"attack_range": 170, "too_close": 0,
 			"attack_interval": 1.0,
 			"windup": 0.4, "hop_speed": 900, "hop_seconds": 0.25, "hop_radius": 40
+		},
+		"beetrice": {
+			"name": "Beetrice", "title": "Queen of the Garden", "ingredient": "beet_heart",
+			"color": "#b0265e",
+			"stats": {"max_health": 480, "attack_damage": 20, "move_speed": 0},
+			"notice_range": 4000,
+			"attack_interval": 1.1,
+			"windup": 0.9, "row_width": 250, "again_after": 0.55,
+			"plant_every": 3, "sprouts": 3
+		},
+		"sprout": {
+			"name": "Sprout", "always_same": true,
+			"color": "#7cc04a",
+			"stats": {"max_health": 30, "attack_damage": 0, "move_speed": 0},
+			"notice_range": 4000,
+			"attack_interval": 1,
+			"grow_seconds": 2.5, "heals_percent": 0.7
+		},
+		"calamari": {
+			"name": "Captain Calamari", "title": "Scourge of the Shore", "ingredient": "calamari",
+			"color": "#d86f8f",
+			"stats": {"max_health": 500, "attack_damage": 14, "move_speed": 260},
+			"turn_speed": 8,
+			"notice_range": 4000,
+			"attack_range": 750, "too_close": 250,
+			"attack_interval": 1.0,
+			"windup": 0.6, "ink_shots": 5, "ink_degrees": 80, "ink_speed": 480, "ink_range": 2500,
+			"pull_seconds": 1.9, "pull_speed": 330, "slam_radius": 330, "slam_damage": 2,
+			"dizzy_seconds": 1.6, "dizzy_damage_taken": 1.5
+		},
+		"baron": {
+			"name": "Baron Barrel", "title": "Lord of the Cellar", "ingredient": "barons_wine",
+			"color": "#8a4a2a",
+			"stats": {"max_health": 520, "attack_damage": 22, "move_speed": 240},
+			"turn_speed": 8,
+			"notice_range": 4000,
+			"attack_range": 1100, "too_close": 0,
+			"attack_interval": 0.9,
+			"windup": 1.0, "locked_seconds": 0.45, "bounces": 2, "roll_speed": 1700, "roll_radius": 85,
+			"corks": 3, "cork_seconds": 0.9, "cork_radius": 130, "cork_spread": 260, "cork_damage": 0.6,
+			"flame_radius": 75, "flame_grows": 0.4, "flame_seconds": 5,
+			"dizzy_seconds": 1.9, "dizzy_damage_taken": 1.5
 		}
 	},
 	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5,
@@ -150,8 +192,8 @@
 	"starting_chef": "button",
 	"starting_secondaries": ["big_ladle", "rolling_pin"],
 	"floor": {
-		"rooms": 14,
-		"safe_rooms": 3,
+		"rooms": 18,
+		"biome_min_rooms": 4,
 		"safe_rooms_apart": 4,
 		"safe_room_min_depth": 3,
 		"refills": 1, "refills_deep": 2, "refills_deep_from": 4,
@@ -167,7 +209,7 @@
 		"health_per_room": 0.2,
 		"enemies_base": 1, "enemies_per_depth": 0.5, "enemies_max": 5,
 		"most_kinds": 3,
-		"wake_seconds": 0.6
+		"wake_seconds": 0.6, "miniboss_wakes": 1.2, "miniboss_health_per_room": 0.1
 	},
 	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},
 	"practice_respawn_seconds": 3,

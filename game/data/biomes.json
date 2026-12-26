@@ -1,0 +1,20 @@
+{
+	"garden": {
+		"name": "Garden", "color": "#5fae4a", "tint": "#b9e6a0",
+		"enemies": ["tomato", "carrot", "pea_pod", "chili"],
+		"pantry": ["pepper", "chili", "honey"],
+		"miniboss": "beetrice"
+	},
+	"shore": {
+		"name": "Shore", "color": "#3f9fc4", "tint": "#a6e2f5",
+		"enemies": ["crab", "clam", "popcorn"],
+		"pantry": ["salt", "lemon", "butter"],
+		"miniboss": "calamari"
+	},
+	"cellar": {
+		"name": "Cellar", "color": "#a06a48", "tint": "#e8b48c",
+		"enemies": ["onion", "garlic", "rat", "egg"],
+		"pantry": ["garlic", "mushroom", "egg", "vinegar"],
+		"miniboss": "baron"
+	}
+}

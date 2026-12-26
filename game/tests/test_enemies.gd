@@ -34,6 +34,10 @@ func _run() -> void:
 	await _test_carrot()
 	await _test_chili()
 	await _test_rat()
+	await _test_beetrice()
+	await _test_calamari()
+	await _test_baron()
+	await _test_big()
 	await _test_practice_turns()
 	await _test_debug_text()
 	DirAccess.remove_absolute(SAVE)
@@ -623,6 +627,194 @@ func _test_rat() -> void:
 	main.run.bag.clear()
 	main.run.in_dungeon = false
 	await frames(2)
+
+
+func _test_beetrice() -> void:
+	var player := main.player
+	await ready_player(at(-8, 1))
+	var queen: Node2D = await new_enemy(at(6, 3), "beetrice")
+	queen._cooldown = 0.0
+	await frames(6)
+	check(queen.sprouts.size() == 3 and main.room.enemies.size() == 4, "plants three sprouts")
+	queen._cooldown = 1000.0
+	queen.vitals.health = 300.0
+	await frames(120)
+	check(queen.vitals.health == 300.0, "which take a while to grow")
+	await frames(100)
+	await shot("beetrice_sprouts")
+	check(queen.vitals.health > 303.0, "then they heal her (%s)" % queen.vitals.health)
+	for sprout: Enemy in queen.sprouts:
+		sprout.take_hit(Hit.new(30.0))
+	await frames(3)
+	var left: float = queen.vitals.health
+	await frames(60)
+	check(queen.vitals.health == left and main.room.enemies.size() == 1, "until you cut them down")
+	# Roots hit whoever stands in a marked row, and nobody in between.
+	for inside: bool in [true, false]:
+		await ready_player(at(-8, 1))
+		queen._send_roots(true)
+		await frames(20)
+		var roots := roots_shown()
+		check(roots.size() == 1, "one set of rows")
+		for x in range(-10, 10):
+			if roots[0].covers(at(x, 1)) == inside and roots[0].covers(at(x + 0.4, 1)) == inside and roots[0].covers(at(x - 0.4, 1)) == inside:
+				player.global_position = at(x, 1)
+				break
+		if inside:
+			await shot("beetrice_rows")
+		await frames(20)
+		check(player.vitals.health == 100.0, "marks don't hurt")
+		await frames(24)
+		if inside:
+			await shot("beetrice_roots")
+		check(player.vitals.health == (80.0 if inside else 100.0), "roots hit %s (%s)" % ["whoever is in a row" if inside else "nobody in between", player.vitals.health])
+		await frames(20)
+	queen.vitals.health = 200.0
+	await frames(2)
+	check(queen.angry and "furious" in main.message.text, "furious at half health")
+	queen._send_roots(false)
+	await frames(2)
+	var both := roots_shown()
+	check(both.size() == 2 and both[0].covers(at(-8, 1)) != both[1].covers(at(-8, 1)), "then the rows in between follow")
+	queen._plant()
+	await frames(2)
+	queen.take_hit(Hit.new(1000.0))
+	await frames(4)
+	check(main.room.enemies.is_empty() and roots_shown().is_empty(), "everything goes with her (%d)" % main.room.enemies.size())
+
+
+func roots_shown() -> Array:
+	return get_nodes_in_group("shots").filter(func(node: Node) -> bool: return node.has_method("covers") and not node.is_queued_for_deletion())
+
+
+func _test_calamari() -> void:
+	var player := main.player
+	await ready_player(at(-4, 4))
+	var captain: Node2D = await new_enemy(at(3, 4), "calamari")
+	captain._cooldown = 0.0
+	await until(captain, Enemy.State.WINDUP)
+	await shot("calamari_aims")
+	await until(captain, Enemy.State.CHASE)
+	check(get_nodes_in_group("shots").size() == 5, "a fan of ink (%d)" % get_nodes_in_group("shots").size())
+	captain._cooldown = 1000.0
+	await frames(110)
+	check(player.vitals.health == 86.0, "standing still costs 14 (%s)" % player.vitals.health)
+	# Standing still, you get pulled in and slammed.
+	await ready_player(at(-4, 4))
+	captain._cooldown = 0.0
+	await until(captain, Enemy.State.WINDUP)
+	var from := player.global_position.distance_to(captain.global_position)
+	await frames(80)
+	await shot("calamari_pull")
+	await until(captain, Enemy.State.DIZZY)
+	check(player.global_position.distance_to(captain.global_position) < from - 3.0 * TILE, "pulls you in")
+	check(player.vitals.health == 72.0, "and slams (%s)" % player.vitals.health)
+	var before := lost(captain)
+	captain.take_hit(Hit.new(10.0))
+	check(is_equal_approx(lost(captain) - before, 15.0), "then he takes extra damage")
+	# Walking away beats it.
+	await until(captain, Enemy.State.CHASE)
+	await ready_player(at(-4, 4))
+	captain._turn = 1
+	captain._cooldown = 0.0
+	captain.global_position = at(1, 4)
+	await until(captain, Enemy.State.WINDUP)
+	main._clear_shots()
+	key(KEY_A, true)
+	await until(captain, Enemy.State.DIZZY)
+	key(KEY_A, false)
+	check(player.vitals.health == 100.0, "walking away beats the pull (%s)" % player.vitals.health)
+	captain.vitals.health = 200.0
+	await frames(2)
+	check(captain._shots() == 7, "more ink when he's furious")
+	await clear_enemy()
+
+
+func _test_baron() -> void:
+	var player := main.player
+	await ready_player(at(-6, 4))
+	var baron: Node2D = await new_enemy(at(4, 4), "baron")
+	baron._cooldown = 0.0
+	await frames(10)
+	check(get_nodes_in_group("shots").size() == 3, "throws three corks (%d)" % get_nodes_in_group("shots").size())
+	await shot("baron_corks")
+	await frames(60)
+	check(player.vitals.health == 87.0, "standing still costs 13 (%s)" % player.vitals.health)
+	await ready_player(at(-6, 4))
+	await until(baron, Enemy.State.WINDUP)
+	await frames(40)
+	await shot("baron_aims")
+	check(player.vitals.health == 100.0, "the line doesn't hurt")
+	await until(baron, Enemy.State.ROLL)
+	var way: PackedVector2Array = baron._way.duplicate()
+	check(way.size() == 4, "two bounces (%d)" % way.size())
+	for corner in way:
+		check(absf(corner.x - at(0, 0).x) < 13.5 * TILE and absf(corner.y - at(0, 0).y) < 7.5 * TILE, "the whole way is in the room")
+	await until(baron, Enemy.State.DIZZY)
+	check(baron.global_position.distance_to(way[3]) < 6.0, "he ends up where the line did (%.1f)" % baron.global_position.distance_to(way[3]))
+	check(player.vitals.health <= 78.0, "standing on the line costs 22 (%s)" % player.vitals.health)
+	# Off the line, nothing happens. Also the furious kind, with fire.
+	baron.vitals.health = 200.0
+	await until(baron, Enemy.State.CHASE)
+	baron._cooldown = 1000.0
+	await ready_player(at(-6, 4))
+	baron._turn = 1
+	baron._cooldown = 0.0
+	await until(baron, Enemy.State.WINDUP)
+	await frames(40)  # the line no longer follows you
+	way = baron._way.duplicate()
+	check(way.size() == 6, "four bounces when he's furious (%d)" % way.size())
+	var safest := Vector2.ZERO
+	var best := 0.0
+	for cell in main.room.floor_cells():
+		var spot: Vector2 = main.room.centre_of(cell)
+		var nearest := INF
+		for i in way.size() - 1:
+			nearest = minf(nearest, spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, way[i], way[i + 1])))
+		if nearest > best:
+			best = nearest
+			safest = spot
+	check(best > 2.0 * TILE, "there's always somewhere to go (%.1f)" % (best / TILE))
+	player.global_position = safest
+	await until(baron, Enemy.State.DIZZY)
+	check(player.vitals.health == 100.0, "off the line, you're safe (%s)" % player.vitals.health)
+	await frames(10)
+	await shot("baron_dizzy")
+	check(get_nodes_in_group("shots").size() >= 3, "burning wine at every bounce")
+	baron.take_hit(Hit.new(1000.0))
+	await frames(40)
+	check(get_nodes_in_group("shots").is_empty(), "it goes out with him")
+
+
+## What works on others hardly works on them.
+func _test_big() -> void:
+	for kind: String in ["beetrice", "calamari", "baron"]:
+		await ready_player(at(-10, 5))
+		var boss := await new_enemy(at(4, 3), kind)
+		boss.asleep = 100.0
+		var spot := boss.global_position
+		var hit := Hit.new(1.0)
+		hit.push = Vector2(100, 0)
+		hit.weight = 1.0
+		boss.take_hit(hit)
+		boss.slide(Vector2(500, 0), 1.0, func(_enemy: Node2D) -> void: pass)
+		boss.make_tipsy(3.0, {}, Callable())
+		boss.stick(1.0)
+		await frames(10)
+		check(boss.global_position == spot and not boss.is_tipsy() and boss.is_stuck(), kind + " can't be shoved around")
+		check(main.boss_bar.visible and main.boss_bar.boss == boss, "has a health bar")
+		await frames(15)
+		check(not boss.is_stuck(), "honey doesn't hold long")
+	await clear_enemy()
+	await frames(2)
+	check(not main.boss_bar.visible, "the bar goes away")
+	var names: Array[String] = []
+	for i in 3:
+		await tap(KEY_F7)
+		names.append(main.message.text)
+	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel.", "F7 brings them (%s)" % [names])
+	await clear_enemy()
+	main._clear_shots()
 
 
 func _test_practice_turns() -> void:

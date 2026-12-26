@@ -1,13 +1,15 @@
 extends RefCounted
-## What an enemy drops: always its own ingredient, sometimes more from the pantry, with better
-## quality the deeper the room. Now and then a secondary weapon.
+## What an enemy drops: always its own ingredient, sometimes more from its biome's pantry, with
+## better quality the deeper the room. Now and then a secondary weapon.
 
 const Data := preload("res://scripts/core/data.gd")
 
 
-static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: bool = false) -> Array[String]:
+static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: bool = false, biome: String = "") -> Array[String]:
 	var drops: Dictionary = Data.balance.drops
 	var pantry := Data.pantry()
+	if biome != "":
+		pantry.assign(Data.biomes[biome].pantry)
 	var items: Array[String] = []
 	var amount := rng.randi_range(int(drops.min), int(drops.max))
 	if elite:

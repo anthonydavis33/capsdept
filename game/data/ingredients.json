@@ -212,5 +212,41 @@
 			"side": {"stats": {"max_health": [10, 15, 20]}},
 			"drink": {"grants": ["heal"]}
 		}
+	},
+	"beet_heart": {
+		"name": "Beetrice's Heart", "color": "#b0265e", "found_only": true,
+		"food_tags": ["sweet", "herb"],
+		"fits": ["carb", "base", "flavor"],
+		"effects": {
+			"main_dish": {"form": "blooms", "stats": {"max_health": [10, 15, 20]}},
+			"appetizer": {"form": "blooms", "stats": {"room_heal": [5, 8, 12]}},
+			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
+			"side": {"stats": {"max_health": [15, 20, 30]}},
+			"drink": {"stats": {"potion_heal": [25, 35, 50]}}
+		}
+	},
+	"calamari": {
+		"name": "Captain's Calamari", "color": "#d86f8f", "found_only": true,
+		"food_tags": ["protein", "umami"],
+		"flavor": "whirlpool", "fits": ["topping", "base", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"attack_damage": [5, 8, 12]}},
+			"appetizer": {"stats": {"secondary_damage": [5, 8, 12]}},
+			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
+			"side": {"stats": {"armor": [5, 8, 12]}},
+			"drink": {"stats": {"potion_shield": [25, 35, 50]}}
+		}
+	},
+	"barons_wine": {
+		"name": "Baron's Wine", "color": "#7a1f3d", "found_only": true,
+		"food_tags": ["alcohol", "fruit"],
+		"flavor": "tipsy", "fits": ["topping", "base", "garnish", "liquid"],
+		"effects": {
+			"main_dish": {"stats": {"crit_chance": [6, 10, 15]}},
+			"appetizer": {"stats": {"crit_chance": [6, 10, 15]}},
+			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
+			"side": {"stats": {"move_speed": [80, 120, 160]}},
+			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20]}}
+		}
 	}
 }

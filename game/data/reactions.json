@@ -33,5 +33,15 @@
 		"name": "Smoke & Char", "text": "hits burn and poison",
 		"tags": ["heat", "protein", "fat"], "dishes": ["main_dish", "appetizer"],
 		"grants": ["fire", "poison"]
+	},
+	"oxidized": {
+		"name": "Oxidized", "text": "the rest of this dish is 50% weaker",
+		"tags": ["alcohol", "acid"], "blocked_by": ["fat"],
+		"amplify": -50
+	},
+	"fortified": {
+		"name": "Fortified", "text": "more health, and hits heal you",
+		"tags": ["alcohol", "fat"], "dishes": ["main_dish", "appetizer", "dessert", "drink"],
+		"grants": ["heal"], "stats": {"max_health": 25}
 	}
 }

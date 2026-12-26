@@ -35,6 +35,10 @@ var _fleeing := Vector2.ZERO
 var _stuck_left := 0.0  # seconds. It can still attack.
 var _scared_left := 0.0
 var _scared_of := Vector2.ZERO
+var _tipsy_left := 0.0
+var _tipsy_rules: Dictionary
+var _bump: Callable  # (enemy)
+var _bump_wait := 0.0
 var _slide_left := 0.0
 var _slide_velocity := Vector2.ZERO
 var _slide_crash: Callable  # (enemy), when it slides into a wall
@@ -102,6 +106,18 @@ func scare(spot: Vector2, seconds: float) -> void:
 		_scared_left = maxf(_scared_left, seconds)
 
 
+## Staggers at the nearest other enemy instead of attacking, and bumps into it.
+func make_tipsy(seconds: float, rules: Dictionary, bump: Callable) -> void:
+	if _speed() > 0.0 and collision_layer & ENEMY_LAYER:
+		_tipsy_left = maxf(_tipsy_left, seconds)
+		_tipsy_rules = rules
+		_bump = bump
+
+
+func is_tipsy() -> bool:
+	return _tipsy_left > 0.0
+
+
 ## Slides on until it hits a wall or the time is up.
 func slide(slip: Vector2, seconds: float, crash: Callable) -> void:
 	_slide_velocity = slip
@@ -150,7 +166,10 @@ func _physics_process(delta: float) -> void:
 		_state_left = maxf(_state_left - delta, 0.0)
 		if state == State.CHASE:
 			_cooldown = maxf(_cooldown - delta, 0.0)
-		if _scared_left > 0.0 and state in [State.IDLE, State.CHASE]:
+		if _tipsy_left > 0.0 and state in [State.IDLE, State.CHASE]:
+			state = State.CHASE
+			_stagger(delta)
+		elif _scared_left > 0.0 and state in [State.IDLE, State.CHASE]:
 			state = State.CHASE
 			velocity = _way_from(_scared_of) * _speed()
 			_turn_towards(velocity, _stats.turn_speed if _stats.has("turn_speed") else 8.0, delta)
@@ -162,6 +181,8 @@ func _physics_process(delta: float) -> void:
 		velocity = _push_velocity + (Vector2.ZERO if _staggered else velocity)
 	_stuck_left = maxf(_stuck_left - delta, 0.0)
 	_scared_left = maxf(_scared_left - delta, 0.0)
+	_tipsy_left = maxf(_tipsy_left - delta, 0.0)
+	sprite.skew = 0.4 * sin(_tipsy_left * 8.0)
 	_slide_left = maxf(_slide_left - delta, 0.0)
 	if collision_layer & ENEMY_LAYER:  # nothing on the floor holds it underground
 		if _stuck_left > 0.0:
@@ -173,6 +194,21 @@ func _physics_process(delta: float) -> void:
 	if _slide_left > 0.0:
 		_check_slide()
 	marker.visible = state == State.WINDUP
+
+
+func _stagger(delta: float) -> void:
+	_bump_wait = maxf(_bump_wait - delta, 0.0)
+	var nearest: Node2D = null
+	for other: Node2D in get_tree().get_nodes_in_group(ENEMIES):
+		if other == self or not other.collision_layer & ENEMY_LAYER or other.vitals.is_dead():
+			continue
+		if nearest == null or global_position.distance_to(other.global_position) < global_position.distance_to(nearest.global_position):
+			nearest = other
+	var way := facing if nearest == null else global_position.direction_to(nearest.global_position)
+	velocity = way.rotated(0.9 * sin(_tipsy_left * 6.0)) * _speed()
+	if nearest != null and _bump_wait <= 0.0 and global_position.distance_to(nearest.global_position) <= Data.pixels(_tipsy_rules.touch):
+		_bump_wait = _tipsy_rules.wait
+		_bump.call(nearest)
 
 
 func _check_slide() -> void:

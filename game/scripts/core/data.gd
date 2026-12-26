@@ -16,6 +16,7 @@ static var chefs: Dictionary = _read("chefs")
 static var weapons: Dictionary = _read("weapons")
 static var feel: Dictionary = _read("feel")
 static var twists: Dictionary = _read("twists")
+static var biomes: Dictionary = _read("biomes")
 static var slots: Array[String] = _all_slots()
 
 
