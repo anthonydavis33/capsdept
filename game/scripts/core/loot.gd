@@ -1,5 +1,6 @@
 extends RefCounted
-## What an enemy drops: any ingredient, with better quality the deeper the room.
+## What an enemy drops: any ingredient, with better quality the deeper the room, and now and
+## then a secondary weapon.
 
 const Data := preload("res://scripts/core/data.gd")
 
@@ -16,6 +17,20 @@ static func roll(rng: RandomNumberGenerator, depth: int, elite: bool = false) ->
 		var quality := rng.rand_weighted(quality_weights(depth)) + 1
 		items.append(Data.make_item(ids[rng.randi() % ids.size()], quality))
 	return items
+
+
+## A secondary other than the one in hand, or "" most of the time. Favours ones you don't own yet.
+static func roll_weapon(rng: RandomNumberGenerator, elite: bool, held: String, unlocked: Array[String]) -> String:
+	var drops: Dictionary = Data.balance.drops
+	if rng.randf() * 100.0 >= (drops.elite_weapon_percent if elite else drops.weapon_percent):
+		return ""
+	var ids: Array[String] = []
+	var weights := PackedFloat32Array()
+	for id: String in Data.weapons:
+		if Data.is_secondary(id) and id != held:
+			ids.append(id)
+			weights.append(1.0 if id in unlocked else drops.new_weapon_weight)
+	return ids[rng.rand_weighted(weights)]
 
 
 ## Slides from the shallow odds to the deep ones.

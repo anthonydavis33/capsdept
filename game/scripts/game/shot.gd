@@ -7,6 +7,7 @@ const Fighter := preload("res://scripts/game/fighter.gd")
 const RADIUS := 3.0
 const STEP := 3.0  # pixels between checks, so fast shots can't skip into or past anything
 
+var texture: Texture2D  # optional, drawn pointing right
 var _shooter: Fighter
 var _hit: Hit
 var _direction: Vector2
@@ -29,6 +30,9 @@ func setup(shooter: Fighter, direction: Vector2, hit: Hit, speed: float, reach: 
 func _ready() -> void:
 	add_to_group("shots")
 	$Sprite.modulate = Fighter.effect_color(_hit.effects, Color.WHITE)
+	if texture != null:
+		$Sprite.texture = texture
+		rotation = _direction.angle()
 	var shape := CircleShape2D.new()
 	shape.radius = RADIUS
 	_query.shape = shape

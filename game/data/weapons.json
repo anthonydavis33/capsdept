@@ -1,0 +1,17 @@
+{
+	"ladle": {"name": "Ladle", "about": "flings steady shots", "slot": "primary", "kind": "shot",
+		"damage": 1.0, "interval": 0.4, "speed": 1800, "range": 900},
+	"frying_pan": {"name": "Frying Pan", "about": "slow, close and strong", "slot": "primary", "kind": "swing",
+		"damage": 2.5, "interval": 0.8, "forward": 130, "radius": 130, "push": 150},
+	"knives": {"name": "Throwing Knives", "about": "very fast, weak and short-ranged", "slot": "primary", "kind": "shot",
+		"damage": 0.5, "interval": 0.2, "speed": 2000, "range": 650, "art": "knives"},
+
+	"big_ladle": {"name": "Big Ladle", "about": "a swing that pushes everything back", "slot": "secondary", "kind": "swing",
+		"damage": 1.0, "interval": 0.9, "forward": 120, "radius": 120, "push": 250},
+	"rolling_pin": {"name": "Rolling Pin", "about": "charge forward through enemies", "slot": "secondary", "kind": "charge",
+		"damage": 1.4, "interval": 1.6, "distance": 380, "seconds": 0.3, "radius": 100, "push": 200},
+	"pot_lid": {"name": "Pot Lid", "about": "hits on the way out and on the way back", "slot": "secondary", "kind": "boomerang",
+		"damage": 0.8, "interval": 0.3, "speed": 1300, "range": 600},
+	"pepper_bomb": {"name": "Pepper Bomb", "about": "lands where you point, then explodes", "slot": "secondary", "kind": "bomb",
+		"damage": 2.0, "interval": 2.2, "range": 700, "seconds": 0.5, "radius": 170, "push": 150}
+}

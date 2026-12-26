@@ -1,19 +1,28 @@
 extends RefCounted
-## Everything that must outlive a room: stock, slots, meal, discoveries, run bag, potions and
-## player stats.
+## Everything that must outlive a room: stock, slots, meal, discoveries, run bag, potions,
+## player stats, the chosen chef and their weapons.
 ## main.gd owns it and hands it to each room.
 
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
+
+signal loadout_changed
 
 var cooking := Cooking.new()
 var in_dungeon := false
 var bag: Dictionary[String, int] = {}  # found this run, not safe yet
 var potions := 0
 var potion_left := 0.0  # seconds the last potion's effects still last
+var chef: String = Data.balance.starting_chef
+var secondary: String  # the one in hand
+var home_secondary: String  # chosen in the kitchen, and safe
+var unlocked: Array[String] = []  # secondaries
 
 
 func _init() -> void:
+	unlocked.assign(Data.balance.starting_secondaries)
+	home_secondary = unlocked[0]
+	secondary = home_secondary
 	var start: Dictionary = Data.balance.starting_stock
 	for id: String in Data.ingredients:
 		cooking.add(Data.make_item(id, int(start.quality)), int(start.count))
@@ -41,13 +50,62 @@ func bag_size() -> int:
 	return size
 
 
-## Keeps the whole bag. Returns how many that was.
+func choose_chef(id: String) -> void:
+	chef = id
+	loadout_changed.emit()
+
+
+## In the kitchen, from the ones you own.
+func choose_secondary(id: String) -> bool:
+	if id not in unlocked:
+		return false
+	home_secondary = id
+	hold(id)
+	return true
+
+
+## Found in the dungeon, or tried in practice. It's only yours once you extract with it.
+func hold(id: String) -> void:
+	secondary = id
+	loadout_changed.emit()
+
+
+func weapon_id(dish: String) -> String:
+	return secondary if dish == "appetizer" else str(Data.chefs[chef].primary)
+
+
+## Main Dish goes with the primary weapon, and Appetizer with the secondary.
+func weapon(dish: String) -> Dictionary:
+	return Data.weapons[weapon_id(dish)]
+
+
+func weapon_damage(dish: String) -> float:
+	return stat("secondary_damage" if dish == "appetizer" else "attack_damage") * weapon(dish).damage
+
+
+## Skips whatever no longer exists.
+func restore_loadout(new_chef: String, new_secondary: String, new_unlocked: Array) -> void:
+	if Data.chefs.has(new_chef):
+		chef = new_chef
+	for id: String in new_unlocked:
+		if Data.is_secondary(id) and id not in unlocked:
+			unlocked.append(id)
+	if not choose_secondary(new_secondary):
+		loadout_changed.emit()
+
+
+## Keeps the whole bag, and unlocks the secondary in hand. Returns how many ingredients that was.
 func extract() -> int:
+	if secondary not in unlocked:
+		unlocked.append(secondary)
+	choose_secondary(secondary)
 	return _finish(bag_size(), null)
 
 
 ## Keeps a random half of the bag, counted item by item and rounded up. Stock is safe.
+## A secondary found on the way is lost.
 func die(rng: RandomNumberGenerator) -> int:
+	hold(home_secondary)
 	return _finish(ceili(bag_size() / 2.0), rng)
 
 

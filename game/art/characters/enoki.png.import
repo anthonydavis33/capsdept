@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4xhu3861ngoe"
-path="res://.godot/imported/chef.png-38418f88595fdf52cbca4ac06f50f91c.ctex"
+uid="uid://dghyaceql6xug"
+path="res://.godot/imported/enoki.png-1caafd6debc21c60efb755cd3b62365d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/characters/chef.png"
-dest_files=["res://.godot/imported/chef.png-38418f88595fdf52cbca4ac06f50f91c.ctex"]
+source_file="res://art/characters/enoki.png"
+dest_files=["res://.godot/imported/enoki.png-1caafd6debc21c60efb755cd3b62365d.ctex"]
 
 [params]
 

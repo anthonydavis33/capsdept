@@ -7,13 +7,6 @@
 			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0,
 			"room_heal": 0, "room_block": 0
 		},
-		"attack_interval": 0.4,
-		"shot_speed": 1800,
-		"shot_range": 900,
-		"secondary_interval": 0.9,
-		"swing_forward": 120,
-		"swing_radius": 120,
-		"swing_push": 250,
 		"crit_multiplier": 2,
 		"dodge_seconds": 0.2,
 		"dodge_min_cooldown": 0.3,
@@ -43,7 +36,10 @@
 			"shot_range": 1400
 		}
 	},
-	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5},
+	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5,
+		"weapon_percent": 4, "elite_weapon_percent": 15, "new_weapon_weight": 3},
+	"starting_chef": "button",
+	"starting_secondaries": ["big_ladle", "rolling_pin"],
 	"floor": {
 		"rooms": 10,
 		"exits": 2,
@@ -71,7 +67,7 @@
 	},
 	"stat_text": {
 		"max_health": "%+d health", "armor": "%+d%% armor", "move_speed": "%+d speed",
-		"attack_damage": "%+d damage", "secondary_damage": "%+d swing", "crit_chance": "%+d%% crit",
+		"attack_damage": "%+d damage", "secondary_damage": "%+d secondary damage", "crit_chance": "%+d%% crit",
 		"dodge_distance": "%+d dash", "dodge_cooldown": "%+.2f s dash wait", "dodge_safety": "%+.2f s dash safety", "dodge_heal": "%+d health per dash",
 		"potion_charges": "%+d potion", "potion_heal": "%+d potion heal", "potion_shield": "%+d shield",
 		"room_heal": "%+d health per cleared room", "room_block": "%d blocked hit per room"

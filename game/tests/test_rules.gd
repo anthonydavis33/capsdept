@@ -34,6 +34,7 @@ func _init() -> void:
 	_test_floor()
 	_test_bag()
 	_test_save()
+	_test_weapons()
 	_test_vitals()
 	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
 	quit(mini(failures, 1))
@@ -155,7 +156,7 @@ func _test_meals() -> void:
 	check(run.stat("move_speed") == 600.0 and run.stat("attack_damage") == 10.0, "old speed is gone")
 	c.place(CHOICE, MAIN)
 	c.place(CHOICE, MAIN_2)
-	check(c.slot_hint(MAIN) == "Shots burn" and c.slot_hint(MAIN_2) == "Adds nothing", "slot hints")
+	check(c.slot_hint(MAIN) == "Primary attacks burn" and c.slot_hint(MAIN_2) == "Adds nothing", "slot hints")
 
 
 func _test_ingredients() -> void:
@@ -205,7 +206,7 @@ func _test_reactions() -> void:
 	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
 	check(near(run.stat("attack_damage"), 36.0), "maillard damage")
 	eat(c, {"appetizer/protein/0": "egg:2", "appetizer/spice/0": "chili:2"})
-	check(near(run.stat("secondary_damage"), 35.0) and near(run.stat("attack_damage"), 10.0), "appetizer maillard is for swings")
+	check(near(run.stat("secondary_damage"), 35.0) and near(run.stat("attack_damage"), 10.0), "appetizer maillard is for the secondary")
 	eat(c, {"main_dish/extra/0": "butter:2", "main_dish/topping/0": "lemon:2"})
 	check(near(run.stat("attack_damage"), 17.0) and near(c.lasting("main_dish"), 1.25), "curdled and emulsified together")
 	eat(c, {SIDE: "garlic:2", SIDE_2: "garlic:2"})
@@ -244,7 +245,7 @@ func _test_discovery() -> void:
 	c.eat()
 	check(c.new_reactions == (["maillard"] as Array[String]), "reaction announced")
 	c.place("chili:2", MAIN)
-	check(c.slot_hint(MAIN) == "Shots burn, +3 damage", "known after eating")
+	check(c.slot_hint(MAIN) == "Primary attacks burn, +3 damage", "known after eating")
 	c.place("chili:2", "appetizer/spice/0")
 	check(c.slot_hint("appetizer/spice/0") == "???", "still unknown in another dish")
 	c.take_out("appetizer/spice/0")
@@ -374,32 +375,79 @@ func _test_bag() -> void:
 		check(run.cooking.count(CHOICE) == 4, "stock is safe")
 
 
+func _test_weapons() -> void:
+	for chef: String in Data.chefs:
+		check(Data.weapons[Data.chefs[chef].primary].slot == "primary" and Data.chef_art(chef) != null, chef + " has a primary and art")
+	var needs := {"shot": ["speed", "range"], "swing": ["forward", "radius", "push"], "charge": ["distance", "seconds", "radius", "push"],
+			"boomerang": ["speed", "range"], "bomb": ["range", "seconds", "radius", "push"]}
+	for id: String in Data.weapons:
+		check(Data.weapon_art(id) != null and Data.weapons[id].has_all(needs[Data.weapons[id].kind] + ["name", "about", "damage", "interval"]), id + " is complete")
+	var run := RunState.new()
+	check(run.weapon_id("main_dish") == "ladle" and run.weapon_id("appetizer") == "big_ladle", "starts as Button")
+	eat(run.cooking, {MAIN: "chili:2", "appetizer/protein/0": "mushroom:2"})
+	var primary := run.stat("attack_damage")
+	run.choose_chef("portobello")
+	check(run.weapon_damage("main_dish") == primary * 2.5 and primary > 10.0, "Main Dish boosts whatever primary you have")
+	check(not run.choose_secondary("pot_lid") and run.secondary == "big_ladle", "can't choose what you don't own")
+	run.start()
+	run.hold("pot_lid")
+	check(near(run.weapon_damage("appetizer"), run.stat("secondary_damage") * 0.8), "Appetizer boosts a found secondary")
+	run.die(RandomNumberGenerator.new())
+	check(run.secondary == "big_ladle" and "pot_lid" not in run.unlocked, "dying loses it")
+	run.start()
+	run.hold("pot_lid")
+	run.hold("pepper_bomb")
+	run.extract()
+	check(run.unlocked == (["big_ladle", "rolling_pin", "pepper_bomb"] as Array[String]) and run.home_secondary == "pepper_bomb", "getting out unlocks the one in hand")
+	var path := "user://test_rules_loadout.json"
+	SaveFile.store(run, path, true)
+	var again := RunState.new()
+	SaveFile.restore(again, path)
+	check(again.chef == "portobello" and again.secondary == "pepper_bomb" and again.unlocked == run.unlocked, "chef and weapons are saved")
+	again.restore_loadout("nobody", "ladle", ["gone", "ladle"])
+	check(again.chef == "portobello" and again.secondary == "pepper_bomb" and again.unlocked.size() == 3, "skips weapons that don't exist")
+	DirAccess.remove_absolute(path)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var found := {false: 0, true: 0}
+	var which := {}
+	for elite: bool in found:
+		for i in 5000:
+			var id := Loot.roll_weapon(rng, elite, "big_ladle", ["big_ladle", "rolling_pin"])
+			if id != "":
+				found[elite] += 1
+				which[id] = which.get(id, 0) + 1
+	check(absi(found[false] - 200) < 60 and absi(found[true] - 750) < 110, "weapon odds %s" % found)
+	check(not which.has("big_ladle") and which.size() == 3 and which.pot_lid > which.rolling_pin * 2, "favours new ones")
+
+
 func _test_save() -> void:
 	var path := "user://test_rules_save.json"
 	DirAccess.remove_absolute(path)
-	var c := RunState.new().cooking
-	check(not SaveFile.restore(c, path), "no save yet")
+	var saved := RunState.new()
+	var c := saved.cooking
+	check(not SaveFile.restore(saved, path), "no save yet")
 	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:3"})
 	c.place(CHOICE, SIDE)
-	check(SaveFile.store(c, path, true), "saves")
+	check(SaveFile.store(saved, path, true), "saves")
 	var run := RunState.new()
-	check(SaveFile.restore(run.cooking, path), "loads")
+	check(SaveFile.restore(run, path), "loads")
 	check(run.cooking.count(CHOICE) == 4 and run.cooking.count("egg:2") == 4, "stock, with slotted items back in it")
 	check(run.stat("attack_damage") == 38.0 and "maillard" in run.cooking.known_reactions, "meal and discoveries")
 	run.cooking.place("egg:2", "main_dish/protein/0")
 	check(run.cooking.slot_hint("main_dish/protein/0") != "???", "still known")
-	SaveFile.store(c, path, false)
-	SaveFile.restore(run.cooking, path)
+	SaveFile.store(saved, path, false)
+	SaveFile.restore(run, path)
 	check(run.cooking.meal.is_empty(), "the meal is gone once a run has started")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string('{"version": 1, "stock": {"egg:2": 2, "gone:2": 5, "egg:9": 1}, "meal": {"side/base/0": "pepper:2"}}')
 	file.close()
-	check(SaveFile.restore(run.cooking, path) and run.cooking.stock.size() == 1 and run.cooking.meal.is_empty(), "skips what doesn't exist")
+	check(SaveFile.restore(run, path) and run.cooking.stock.size() == 1 and run.cooking.meal.is_empty(), "skips what doesn't exist")
 	file = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string("half a fi")
 	file.close()
 	run = RunState.new()
-	check(not SaveFile.restore(run.cooking, path) and run.cooking.count(CHOICE) == 4, "a broken save starts fresh")
+	check(not SaveFile.restore(run, path) and run.cooking.count(CHOICE) == 4, "a broken save starts fresh")
 	check(FileAccess.file_exists(path + ".broken"), "and is kept")
 	DirAccess.remove_absolute(path + ".broken")
 

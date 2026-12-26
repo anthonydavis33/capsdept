@@ -26,6 +26,10 @@ func _run() -> void:
 	await _test_blocked_hit()
 	await _test_dodge()
 	await _test_secondary()
+	await _test_primaries()
+	await _test_rolling_pin()
+	await _test_pot_lid()
+	await _test_pepper_bomb()
 	await _test_potion()
 	await _test_dessert_dash()
 	await _test_dummy()
@@ -335,6 +339,120 @@ func _test_secondary() -> void:
 	check(player._swing_shown > 0.0, "swung again")
 	await button(false, MOUSE_BUTTON_RIGHT)
 	check(lost(enemy) == 18.0, "a swing can miss")
+
+
+func still_enemy(spot: Vector2) -> Enemy:
+	var enemy := main.room.spawn_enemy("tomato", spot, 1.0)
+	enemy.asleep = 1000.0
+	return enemy
+
+
+func click(which: MouseButton) -> void:
+	await button(true, which)
+	await button(false, which)
+
+
+func _test_primaries() -> void:
+	await clear_enemy()
+	main.run.cooking.clear_meal()
+	var player := main.player
+	player.position = at(-2, 0)
+	main.run.choose_chef("portobello")
+	var near := still_enemy(at(-0.8, 0))
+	var far := still_enemy(at(3, 0))
+	await frames(30)
+	await aim_at(near)
+	await button(true)
+	check(player.held.texture.resource_path.ends_with("frying_pan.png"), "holds the pan")
+	await shot("frying_pan")
+	await button(false)
+	check(lost(near) == 25.0 and lost(far) == 0.0, "the pan hits hard, but only close by (%s)" % lost(near))
+	await clear_enemy()
+	main.run.choose_chef("enoki")
+	near = still_enemy(at(2, 0))
+	await frames(50)
+	await aim_at(near)
+	await button(true)
+	await frames(20)
+	await shot("knives")
+	await frames(40)
+	await button(false)
+	await frames(15)
+	check(lost(near) >= 20.0 and fmod(lost(near), 5.0) == 0.0, "knives are quick and weak (%s)" % lost(near))
+	main.run.choose_chef("button")
+
+
+func _test_rolling_pin() -> void:
+	await clear_enemy()
+	var player := main.player
+	main.run.hold("rolling_pin")
+	player.position = at(-3, 0)
+	var enemy := still_enemy(at(-1, 0))
+	await frames(60)
+	await aim_at(enemy)
+	await click(MOUSE_BUTTON_RIGHT)
+	await frames(5)
+	await shot("rolling_pin")
+	await frames(25)
+	check(lost(enemy) == 21.0, "a charge hits once (%s)" % lost(enemy))
+	check(player.collision_mask == 5, "then enemies block the way again")
+	await clear_enemy()
+	player.position = at(-3, 0)
+	await frames(90)
+	await point_at(screen(at(3, 0)))
+	await click(MOUSE_BUTTON_RIGHT)
+	await frames(30)
+	check(absf(player.position.x - at(0.8, 0).x) < 3.0, "it covers 3.8 tiles (%.2f)" % (player.position.x / TILE + 3.0))
+
+
+func _test_pot_lid() -> void:
+	await clear_enemy()
+	var player := main.player
+	main.run.hold("pot_lid")
+	player.position = at(-4, 0)
+	var first := still_enemy(at(-2, 0))
+	var second := still_enemy(at(0, 0))
+	await frames(100)
+	await aim_at(second)
+	await click(MOUSE_BUTTON_RIGHT)
+	var lid: Node2D = player._lid
+	await frames(12)
+	await shot("pot_lid")
+	check(lost(first) == 12.0, "hits on the way out")
+	await click(MOUSE_BUTTON_RIGHT)
+	check(player._lid == lid, "can't throw another while it's away")
+	await frames(70)
+	check(lost(first) == 24.0 and lost(second) == 24.0, "and again on the way back (%s, %s)" % [lost(first), lost(second)])
+	check(not is_instance_valid(player._lid), "then it's caught")
+	await clear_enemy()
+	player.position = at(5, 1)
+	await frames(30)
+	await point_at(screen(at(7, 1)))
+	await click(MOUSE_BUTTON_RIGHT)
+	await frames(30)
+	check(not is_instance_valid(player._lid), "a wall sends it back too")
+
+
+func _test_pepper_bomb() -> void:
+	await clear_enemy()
+	var player := main.player
+	main.run.hold("pepper_bomb")
+	player.position = at(-5, 2)  # a crate is in the way at (-3, 2)
+	var first := still_enemy(at(-1, 2))
+	var second := still_enemy(at(0, 1))
+	var far := still_enemy(at(3, -2))
+	await frames(60)
+	await point_at(screen(at(-0.6, 1.6)))
+	await click(MOUSE_BUTTON_RIGHT)
+	await frames(18)
+	check(lost(first) == 0.0, "nothing until it lands")
+	await shot("bomb_flying")
+	await frames(16)
+	await shot("bomb")
+	check(lost(first) == 30.0 and lost(second) == 30.0 and lost(far) == 0.0, "it blasts a group, over a crate (%s, %s)" % [lost(first), lost(second)])
+	await clear_enemy()
+	await tap(KEY_F4)
+	check(main.run.secondary == "big_ladle" and main.run.unlocked.size() == 2, "F4 tries the next one without unlocking it")
 
 
 func _test_potion() -> void:

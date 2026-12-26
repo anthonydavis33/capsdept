@@ -12,6 +12,8 @@ static var dishes: Array = _read("dishes")
 static var ingredients: Dictionary = _read("ingredients")
 static var reactions: Dictionary = _read("reactions")
 static var balance: Dictionary = _read("balance")
+static var chefs: Dictionary = _read("chefs")
+static var weapons: Dictionary = _read("weapons")
 static var slots: Array[String] = _all_slots()
 
 
@@ -36,6 +38,18 @@ static func pixels(units: float) -> float:
 
 static func icon(item: String) -> Texture2D:
 	return load("res://art/ingredients/%s.png" % item.get_slice(":", 0))
+
+
+static func weapon_art(id: String) -> Texture2D:
+	return load("res://art/weapons/%s.png" % id)
+
+
+static func chef_art(id: String) -> Texture2D:
+	return load("res://art/characters/%s.png" % id)
+
+
+static func is_secondary(id: String) -> bool:
+	return weapons.has(id) and weapons[id].slot == "secondary"
 
 
 static func make_item(id: String, quality: int) -> String:

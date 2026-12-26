@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/bomb.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/game/swing_marker.gd" id="marker"]
+[ext_resource type="Texture2D" path="res://art/weapons/pepper_bomb.png" id="tex"]
+
+[node name="Bomb" type="Node2D"]
+script = ExtResource("script")
+
+[node name="Marker" type="Node2D" parent="."]
+z_index = -1
+script = ExtResource("marker")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+z_index = 1
+texture = ExtResource("tex")

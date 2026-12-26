@@ -74,6 +74,10 @@ func _turn_towards(direction: Vector2, speed: float, delta: float) -> void:
 
 ## Everyone on a layer inside a circle, except behind walls and crates.
 func _fighters_in(centre: Vector2, radius: float, layer: int) -> Array[Node2D]:
+	return _fighters_seen_from(global_position, centre, radius, layer)
+
+
+func _fighters_seen_from(eyes: Vector2, centre: Vector2, radius: float, layer: int) -> Array[Node2D]:
 	var shape := CircleShape2D.new()
 	shape.radius = radius
 	var query := PhysicsShapeQueryParameters2D.new()
@@ -84,7 +88,7 @@ func _fighters_in(centre: Vector2, radius: float, layer: int) -> Array[Node2D]:
 	var found: Array[Node2D] = []
 	for result in space.intersect_shape(query):
 		var other: Node2D = result.collider
-		var sight := PhysicsRayQueryParameters2D.create(global_position, other.global_position, WORLD_LAYER)
+		var sight := PhysicsRayQueryParameters2D.create(eyes, other.global_position, WORLD_LAYER)
 		if space.intersect_ray(sight).is_empty():
 			found.append(other)
 	return found

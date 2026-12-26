@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/weapon_stand.gd" id="script"]
+[ext_resource type="Texture2D" path="res://art/weapons/stand.png" id="stand"]
+[ext_resource type="Texture2D" path="res://art/weapons/big_ladle.png" id="weapon"]
+
+[node name="WeaponStand" type="Node2D"]
+z_index = -1
+script = ExtResource("script")
+
+[node name="Stand" type="Sprite2D" parent="."]
+texture = ExtResource("stand")
+
+[node name="Weapon" type="Sprite2D" parent="."]
+rotation = -0.785398
+texture = ExtResource("weapon")

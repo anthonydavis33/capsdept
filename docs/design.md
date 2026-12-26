@@ -24,15 +24,25 @@ There are no fixed recipes. Discovering combinations is the fun.
 ## Decided
 
 **Actions**
-- Primary attack (left mouse): a shot. Secondary (right mouse): a close swing that pushes enemies back.
+- Primary attack (left mouse) and secondary (right mouse): whatever weapons you have, see below.
 - Dodge (Space): a dash of about 3 tiles through enemies that nothing can hit at first, then a cooldown.
 - Potion (Q): heals 30. Any Drink gives one, and Butter and Salt add one each.
 
 **Each dish only changes its own action**
-- Main Dish effects go on shots, and Appetizer effects on swings. Its damage bonuses work the same way.
+- Main Dish effects go on the primary weapon, and Appetizer effects on whichever secondary you hold. Its damage bonuses work the same way.
 - Dessert effects land on enemies you dash through.
 - Drink effects work on both attacks for 8 seconds after drinking.
 - Plain stats such as health and speed always count.
+
+**Chefs**
+- Each chef is a mushroom whose cap is their chef hat, and has their own primary weapon that never changes: Button (Ladle, steady shots), Portobello (Frying Pan, slow, close and strong) and Enoki (Throwing Knives, fast and weak). Everything else about them is the same for now.
+- Chefs you aren't playing pass the time in the kitchen, some at tables. Walk up and press E to play as one.
+
+**Secondary weapons**
+- Any chef can use any of them: Big Ladle (swing that pushes), Rolling Pin (charge), Pot Lid (comes back) and Pepper Bomb (thrown over crates). You start with the first two.
+- Choose one from the stands in the kitchen. Ones you don't own are a dark shape with "???".
+- Enemies sometimes drop one: 4% each, or 15% in elite rooms, more often one you don't own. Taking it leaves your old one on the floor.
+- Getting out unlocks the one in your hand for good. Dying or quitting loses it, and you go back to the one you brought.
 
 **Effects**
 - Fire: 12 damage over 3 seconds. Doesn't stack.
@@ -57,7 +67,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - 2D, top-down, tile-based pixel art, similar to Binding of Isaac. This replaced the 3D version in December 2026.
 - One room fills the screen: 13 x 7 floor tiles inside walls, 16 pixels per tile, drawn at 4x.
 - Movement is free, not tile by tile, and the mouse still aims.
-- All art is a placeholder.
+- All art in the game is a placeholder. The agreed direction is a warm fantasy tavern for the kitchen and a lush green forest for the dungeon, made with PixelLab at 32 pixels per tile. Characters are drawn empty-handed, with weapons as separate pictures.
 
 **A run**
 - Cook in the kitchen, and take the meal into the dungeon through the top door. There's no cooking in the dungeon.
@@ -87,7 +97,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Onion: keeps its distance and fires slow shots.
 
 **Saving**
-- Stock, discoveries and the current meal are saved in the kitchen. Quitting during a run loses the bag and the meal.
+- Stock, discoveries, the current meal, the chef and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
 
 ## Not built yet
 
@@ -98,4 +108,6 @@ There are no fixed recipes. Discovering combinations is the fun.
 ## Open questions
 
 1. Is the boss door in the hub or at the end of the dungeon?
-2. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.
+2. Should chefs also differ in health or speed?
+3. Should the Mushroom ingredient be renamed, now that the chefs are mushrooms?
+4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.

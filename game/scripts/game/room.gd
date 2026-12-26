@@ -10,8 +10,12 @@ const RunState := preload("res://scripts/core/run_state.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
+const Usable := preload("res://scripts/game/usable.gd")
+const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
+
+const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
 
 const HALF := Vector2i(7, 4)  # from the middle to the walls, in tiles
 const SIZE := Vector2(240, 144)  # with walls, in pixels
@@ -57,8 +61,14 @@ func _ready() -> void:
 	if info.kind == FloorPlan.Kind.EXIT and info.cleared:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	_build_grid()
+	for node in get_children():
+		if node is Usable:
+			node.setup(run)
 	for drop in info.drops:
-		_add_pickup(drop.item, drop.position)
+		if drop.has("weapon"):
+			add_weapon(drop.weapon, drop.position)
+		else:
+			_add_pickup(drop.item, drop.position)
 	info.drops.clear()
 
 
@@ -68,6 +78,7 @@ func enter(who: Player) -> void:
 	info.visited = true
 	_active = true
 	player.start_room()
+	player.room_centre = global_position
 	if not info.cleared:
 		_spawn_group()
 
@@ -79,6 +90,8 @@ func leave() -> void:
 	for node in get_children():
 		if node is Pickup and node.count > 0:
 			info.drops.append({"item": node.item, "position": node.position})
+		elif node is WeaponDrop:
+			info.drops.append({"weapon": node.weapon, "position": node.position})
 
 
 func _physics_process(delta: float) -> void:
@@ -108,6 +121,21 @@ func set_enemies(on: bool) -> void:
 
 func is_at_way_out() -> bool:
 	return info.kind == FloorPlan.Kind.EXIT and info.cleared and _active and cell_at(player.global_position) == Vector2i.ZERO
+
+
+## The nearest thing in reach that E would do something with, or null.
+func usable_nearby() -> Usable:
+	if not _active or is_at_way_out():
+		return null
+	var nearest: Usable = null
+	var best := INF
+	for node in get_children():
+		if node is Usable and node.prompt() != "":
+			var distance: float = node.global_position.distance_to(player.global_position)
+			if distance <= node.reach and distance < best:
+				nearest = node
+				best = distance
+	return nearest
 
 
 func _spawn_group() -> void:
@@ -155,6 +183,9 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	var cell := cell_at(enemy.global_position)
 	for item in Loot.roll(_rng, info.depth, info.elite):
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
+	var weapon := Loot.roll_weapon(_rng, info.elite, run.secondary, run.unlocked)
+	if weapon != "":
+		add_weapon(weapon, to_local(centre_of(_free_tile_near(cell))))
 	if enemies.is_empty() and not info.cleared:
 		_clear()
 
@@ -174,11 +205,22 @@ func _add_pickup(item: String, spot: Vector2) -> void:
 	add_child(pickup)
 
 
+func add_weapon(id: String, spot: Vector2) -> void:
+	var drop: WeaponDrop = WEAPON_DROP_SCENE.instantiate()
+	drop.holding(id)
+	drop.setup(run)
+	drop.position = spot
+	add_child(drop)
+
+
 ## The nearest floor tile without a drop on it, so none of them hide each other.
+## Never the way out, where E would be needed twice.
 func _free_tile_near(start: Vector2i) -> Vector2i:
 	var taken: Array[Vector2i] = []
+	if info.kind == FloorPlan.Kind.EXIT:
+		taken.append(Vector2i.ZERO)
 	for node in get_children():
-		if node is Pickup and node.count > 0:
+		if node is WeaponDrop or (node is Pickup and node.count > 0):
 			taken.append(cell_at(node.global_position))
 	var queue: Array[Vector2i] = [start]
 	for cell in queue:

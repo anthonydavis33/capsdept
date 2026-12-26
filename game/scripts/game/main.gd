@@ -15,7 +15,7 @@ const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const CAMERA_OFFSET := Vector2(-35, 8)  # leaves space for the text on the left
 const SLIDE_SECONDS := 0.25
 const MESSAGE_SECONDS := 4.0
-const KEYS := "WASD move   Mouse aim   Left mouse shoot   Right mouse swing   Space dash   Q potion\n"
+const KEYS := "WASD move   Mouse aim   Left mouse primary   Right mouse secondary   Space dash   Q potion\n"
 
 @export var save_path := "user://save.json"
 
@@ -39,9 +39,10 @@ var _between_rooms := false
 
 
 func _ready() -> void:
-	SaveFile.restore(run.cooking, save_path)
+	SaveFile.restore(run, save_path)
 	station.setup(run.cooking)
 	run.cooking.eaten.connect(_save_in_kitchen)
+	run.loadout_changed.connect(_save_in_kitchen)
 	go_to_kitchen("Cook a meal, then take the top door into the dungeon.")
 
 
@@ -51,7 +52,7 @@ func go_to_kitchen(text: String) -> void:
 
 
 func start_run() -> void:
-	SaveFile.store(run.cooking, save_path, false)
+	SaveFile.store(run, save_path, false)
 	run.start()
 	_start_plan(FloorPlan.dungeon(_rng), Vector2i.ZERO)
 	say("Clear rooms, then find a way out.")
@@ -92,14 +93,15 @@ func _arrive(cell: Vector2i) -> void:
 		say("Elite room: tougher enemies, better ingredients.")
 	if room.info.kind == FloorPlan.Kind.KITCHEN:
 		player.vitals.heal(player.vitals.max_health)
+		run.hold(run.home_secondary)  # puts back what was only tried in practice
 	minimap.show_floor(plan if run.in_dungeon else null, here)
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "C cooking station   F1 debug text   Testing: F2 enemies on/off   F3 add one of every ingredient"
+		keys.text += "C cooking station   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary"
 	elif not run.in_dungeon:
-		keys.text += "C cooking station   F1 debug text"
+		keys.text += "C cooking station   E switch chef or weapon   F1 debug text"
 	else:
-		keys.text += "E leave through a way out   F1 debug text"
+		keys.text += "E swap weapon, or leave through a way out   F1 debug text"
 
 
 func _on_door_used(side: Vector2i) -> void:
@@ -136,9 +138,13 @@ func _on_room_cleared() -> void:
 
 
 func _extract() -> void:
+	var is_new := run.secondary not in run.unlocked
 	var kept := run.extract()
-	SaveFile.store(run.cooking, save_path, true)
-	go_to_kitchen("You got out with %d ingredient%s." % [kept, "" if kept == 1 else "s"])
+	SaveFile.store(run, save_path, true)
+	var text := "You got out with %d ingredient%s." % [kept, "" if kept == 1 else "s"]
+	if is_new:
+		text += " The %s is yours now." % run.weapon("appetizer").name
+	go_to_kitchen(text)
 
 
 func _on_player_died() -> void:
@@ -147,15 +153,19 @@ func _on_player_died() -> void:
 		go_to_kitchen("Knocked out in practice. Nothing lost.")
 		return
 	var found := run.bag_size()
+	var lost := run.secondary
 	var kept := run.die(_rng)
-	SaveFile.store(run.cooking, save_path, true)
-	go_to_kitchen("Knocked out. You kept %d of the %d ingredients you found." % [kept, found])
+	SaveFile.store(run, save_path, true)
+	var text := "Knocked out. You kept %d of the %d ingredients you found." % [kept, found]
+	if lost not in run.unlocked:
+		text += " You lost the %s." % Data.weapons[lost].name
+	go_to_kitchen(text)
 
 
 ## A finished run saves for itself, once the bag is dealt with.
 func _save_in_kitchen() -> void:
 	if not run.in_dungeon:
-		SaveFile.store(run.cooking, save_path, true)
+		SaveFile.store(run, save_path, true)
 
 
 func say(text: String) -> void:
@@ -175,8 +185,10 @@ func _input(event: InputEvent) -> void:
 		_show_station(false)
 	elif event.is_action_pressed("toggle_debug"):
 		DebugLabel.shown = not DebugLabel.shown
-	elif event.is_action_pressed("interact") and room.is_at_way_out() and not player.vitals.is_dead():
-		_extract()
+	elif event.is_action_pressed("interact") and not station.visible and not _between_rooms and not player.vitals.is_dead():
+		_interact()
+	elif event.is_action_pressed("next_weapon") and practice:
+		_try_next_weapon()
 	elif event.is_action_pressed("toggle_enemies") and practice:
 		room.set_enemies(not room.enemies_on)
 	elif event.is_action_pressed("restock") and practice:
@@ -184,6 +196,24 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _interact() -> void:
+	if room.is_at_way_out():
+		_extract()
+		return
+	var usable := room.usable_nearby()
+	if usable != null:
+		var text := usable.use()
+		if text != "":
+			say(text)
+
+
+## For testing: any secondary, found or not. The kitchen puts it back.
+func _try_next_weapon() -> void:
+	var ids: Array = Data.weapons.keys().filter(Data.is_secondary)
+	run.hold(ids[(ids.find(run.secondary) + 1) % ids.size()])
+	say("Trying the %s, in practice only." % run.weapon("appetizer").name)
 
 
 ## For testing: one of every ingredient in every quality.
@@ -196,9 +226,16 @@ func _restock() -> void:
 func _process(delta: float) -> void:
 	_message_left -= delta
 	message.visible = _message_left > 0.0
-	prompt.visible = room.is_at_way_out()
-	prompt.text = "E: leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
+	prompt.text = _prompt_text()
+	prompt.visible = prompt.text != ""
 	info.text = "\n".join(_info_lines())
+
+
+func _prompt_text() -> String:
+	if room.is_at_way_out():
+		return "E: leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
+	var usable := room.usable_nearby()
+	return "" if usable == null else usable.prompt()
 
 
 func _info_lines() -> Array[String]:
@@ -210,6 +247,7 @@ func _info_lines() -> Array[String]:
 		lines.append("Health %d / %d" % [ceili(vitals.health), roundi(vitals.max_health)])
 		if vitals.shield > 0.0:
 			lines[0] += "  + %d shield" % ceili(vitals.shield)
+	lines.append("%s + %s" % [run.weapon("main_dish").name, run.weapon("appetizer").name])
 	if player.blocks > 0:
 		lines.append("Blocks the next hit" if player.blocks == 1 else "Blocks the next %d hits" % player.blocks)
 	lines.append("Dash ready" if player.dodge_wait <= 0.0 else "Dash in %.1f s" % player.dodge_wait)

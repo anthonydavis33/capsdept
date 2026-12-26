@@ -1,13 +1,15 @@
 extends RefCounted
-## Saves stock, discoveries and an uneaten-up meal as JSON.
-## Never saves the run bag: quitting during a run loses it.
+## Saves stock, discoveries, the current meal, the chef and unlocked weapons as JSON.
+## Never saves the run bag or a weapon found on the way: quitting during a run loses them.
 
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
+const RunState := preload("res://scripts/core/run_state.gd")
 
 
 ## At the start of a run the meal is saved as gone, so quitting can't bring it back.
-static func store(cooking: Cooking, path: String, with_meal: bool) -> bool:
+static func store(run: RunState, path: String, with_meal: bool) -> bool:
+	var cooking: Cooking = run.cooking
 	var stock := cooking.stock.duplicate()
 	for item: String in cooking.slotted.values():
 		stock[item] = stock.get(item, 0) + 1
@@ -17,6 +19,9 @@ static func store(cooking: Cooking, path: String, with_meal: bool) -> bool:
 		"meal": cooking.meal if with_meal else {},
 		"known": cooking.known.keys(),
 		"known_reactions": cooking.known_reactions.keys(),
+		"chef": run.chef,
+		"secondary": run.home_secondary,
+		"unlocked": run.unlocked,
 	}
 	# Written beside the old save first, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
@@ -29,7 +34,7 @@ static func store(cooking: Cooking, path: String, with_meal: bool) -> bool:
 
 
 ## False if there is no usable save. An unreadable one is kept as .broken.
-static func restore(cooking: Cooking, path: String) -> bool:
+static func restore(run: RunState, path: String) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
 	var json := JSON.new()
@@ -39,5 +44,6 @@ static func restore(cooking: Cooking, path: String) -> bool:
 		DirAccess.rename_absolute(path, path + ".broken")
 		return false
 	var content: Dictionary = json.data
-	cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []))
+	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
+	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []))
 	return true

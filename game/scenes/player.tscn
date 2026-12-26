@@ -1,8 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/game/player.gd" id="script"]
-[ext_resource type="Texture2D" path="res://art/characters/chef.png" id="tex"]
-[ext_resource type="Texture2D" path="res://art/characters/ladle.png" id="ladle"]
+[ext_resource type="Texture2D" path="res://art/characters/button.png" id="tex"]
 [ext_resource type="Script" path="res://scripts/game/swing_marker.gd" id="marker"]
 [ext_resource type="PackedScene" path="res://scenes/debug_label.tscn" id="label"]
 
@@ -24,10 +23,9 @@ shape = SubResource("shape")
 
 [node name="Sprite" type="Sprite2D" parent="."]
 texture = ExtResource("tex")
+hframes = 3
 
-[node name="Ladle" type="Sprite2D" parent="."]
-texture = ExtResource("ladle")
-offset = Vector2(11, 0)
+[node name="Weapon" type="Sprite2D" parent="."]
 
 [node name="DebugLabel" parent="." instance=ExtResource("label")]
 below = true

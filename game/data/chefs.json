@@ -1,0 +1,5 @@
+{
+	"button": {"name": "Button", "primary": "ladle"},
+	"portobello": {"name": "Portobello", "primary": "frying_pan"},
+	"enoki": {"name": "Enoki", "primary": "knives"}
+}

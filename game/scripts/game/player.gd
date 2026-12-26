@@ -1,10 +1,20 @@
 extends "res://scripts/game/fighter.gd"
 ## WASD moves, the mouse aims, and neither affects the other.
-## Each action reads its numbers from the run, and its effects from its own dish.
+## Each action reads its numbers from the run, and its effects from its own dish. What an attack
+## does comes from its weapon in weapons.json: one function here per "kind".
 
 const RunState := preload("res://scripts/core/run_state.gd")
 const Shot := preload("res://scripts/game/shot.gd")
+const Lid := preload("res://scripts/game/lid.gd")
+const Bomb := preload("res://scripts/game/bomb.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
+const LID_SCENE := preload("res://scenes/lid.tscn")
+const BOMB_SCENE := preload("res://scenes/bomb.tscn")
+const PRIMARY := "main_dish"
+const SECONDARY := "appetizer"
+const SWING_ARC := 1.2  # radians to each side
+const SECONDARY_SHOWN := 0.25
+const FLOOR_HALF := Vector2(6.4, 3.4)  # tiles from the middle of the room that a bomb can reach
 const SWING_SHOWN := 0.12
 const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
@@ -14,19 +24,25 @@ const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 var run: RunState
 var aim_direction := Vector2.UP
 var dodge_wait := 0.0
+var room_centre := Vector2.ZERO
 var blocks := 0  # hits that will do nothing, renewed in every room
 var _pressed: Dictionary[String, float] = {}  # recent presses, so one made slightly early still counts
 var _held: Dictionary[String, bool] = {}  # only presses made during play, not on the station
 var _reload := 0.0
-var _swing_wait := 0.0
+var _secondary_wait := 0.0
 var _swing_shown := 0.0
+var _secondary_shown := 0.0  # it's in hand for a moment after using it
+var _charge_left := 0.0
+var _charge_velocity := Vector2.ZERO
+var _charge_touched: Array[Node2D] = []
+var _lid: Lid  # can't throw another until this one is back
 var _dash_left := 0.0
 var _dash_velocity := Vector2.ZERO
 var _dash_touched: Array[Node2D] = []
 var _safe_left := 0.0
 var _stats: Dictionary = Data.balance.player
 
-@onready var ladle: Sprite2D = $Ladle
+@onready var held: Sprite2D = $Weapon
 
 
 ## Call before adding the player to the tree.
@@ -36,11 +52,17 @@ func setup(state: RunState) -> void:
 
 func _ready() -> void:
 	_start(run.stat("max_health"))
-	marker.radius = Data.pixels(_stats.swing_radius)
 	marker.color = SWING_COLOR
 	marker.visible = false
 	run.cooking.eaten.connect(_on_eaten)
 	_on_eaten()
+	run.loadout_changed.connect(_on_loadout_changed)
+	_on_loadout_changed()
+
+
+func _on_loadout_changed() -> void:
+	_charge_left = 0.0
+	sprite.texture = Data.chef_art(run.chef)
 
 
 func _on_eaten() -> void:
@@ -67,7 +89,8 @@ func _physics_process(delta: float) -> void:
 		return
 	run.tick(delta)
 	_reload = maxf(_reload - delta, 0.0)
-	_swing_wait = maxf(_swing_wait - delta, 0.0)
+	_secondary_wait = maxf(_secondary_wait - delta, 0.0)
+	_secondary_shown = maxf(_secondary_shown - delta, 0.0)
 	_swing_shown = maxf(_swing_shown - delta, 0.0)
 	dodge_wait = maxf(dodge_wait - delta, 0.0)
 	_safe_left = maxf(_safe_left - delta, 0.0)
@@ -75,10 +98,11 @@ func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_aim()
 	facing = aim_direction
-	ladle.rotation = aim_direction.angle()
 	if _pressed.has("dodge") and dodge_wait <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
 	velocity = direction * Data.pixels(run.stat("move_speed"))
+	if _charge_left > 0.0:
+		velocity = _charge_velocity
 	if _dash_left > 0.0:
 		velocity = _dash_velocity
 	move_and_slide()
@@ -87,16 +111,23 @@ func _physics_process(delta: float) -> void:
 		_dash_left -= delta
 		if _dash_left <= 0.0001:
 			_dash_left = 0.0
-			collision_mask = WORLD_LAYER | ENEMY_LAYER
+	if _charge_left > 0.0:
+		_charge_into_enemies()
+		_charge_left -= delta
+		if _charge_left <= 0.0001:
+			_charge_left = 0.0
+	# Dashes and charges go through enemies.
+	collision_mask = WORLD_LAYER if _dash_left > 0.0 or _charge_left > 0.0 else WORLD_LAYER | ENEMY_LAYER
 
 	if _wants("attack") and _reload <= 0.0:
-		_reload = _stats.attack_interval
+		_reload = run.weapon(PRIMARY).interval
 		_pressed.erase("attack")
-		_shoot()
-	if _wants("secondary") and _swing_wait <= 0.0:
-		_swing_wait = _stats.secondary_interval
+		_use(PRIMARY)
+	if _wants("secondary") and _secondary_wait <= 0.0 and not is_instance_valid(_lid):
+		_secondary_wait = run.weapon(SECONDARY).interval
+		_secondary_shown = SECONDARY_SHOWN
 		_pressed.erase("secondary")
-		_swing()
+		_use(SECONDARY)
 	if _pressed.erase("potion"):
 		_drink()
 	for action: String in _pressed.keys():
@@ -104,6 +135,7 @@ func _physics_process(delta: float) -> void:
 		if _pressed[action] <= 0.0:
 			_pressed.erase(action)
 	marker.visible = _swing_shown > 0.0
+	_show_weapon()
 	if _safe_left > 0.0:
 		sprite.modulate = SAFE_COLOR
 
@@ -120,29 +152,95 @@ func _aim() -> void:
 		aim_direction = to_mouse.normalized()
 
 
-func _attack_hit(dish: String, damage: float) -> Hit:
-	var lasting := run.cooking.lasting(dish)
+## The primary, or for a moment after using it the secondary, pointing at the mouse.
+func _show_weapon() -> void:
+	var dish := SECONDARY if _secondary_shown > 0.0 or _charge_left > 0.0 else PRIMARY
+	held.texture = Data.weapon_art(run.weapon_id(dish))
+	held.offset.x = held.texture.get_width() / 2.0 + 5.0
+	held.visible = dish == PRIMARY or run.weapon(dish).kind in ["swing", "charge"]
+	held.rotation = aim_direction.angle()
+	if _swing_shown > 0.0 and run.weapon(dish).kind == "swing":
+		held.rotation += lerpf(SWING_ARC, -SWING_ARC, _swing_shown / SWING_SHOWN)
+
+
+func _use(dish: String) -> void:
+	var weapon := run.weapon(dish)
+	match weapon.kind:
+		"shot":
+			_shoot(dish, weapon)
+		"swing":
+			_swing(dish, weapon)
+		"charge":
+			_charge(weapon)
+		"boomerang":
+			_throw_lid(dish, weapon)
+		"bomb":
+			_throw_bomb(dish, weapon)
+
+
+func _attack_hit(dish: String) -> Hit:
+	var damage := run.weapon_damage(dish)
 	if randf() * 100.0 < run.stat("crit_chance"):
 		damage *= _stats.crit_multiplier
-	return Hit.new(damage, run.attack_effects(dish), lasting)
+	return Hit.new(damage, run.attack_effects(dish), run.cooking.lasting(dish))
 
 
-func _shoot() -> void:
+func _shoot(dish: String, weapon: Dictionary) -> void:
 	var shot: Shot = SHOT_SCENE.instantiate()
-	shot.setup(self, aim_direction, _attack_hit("main_dish", run.stat("attack_damage")),
-			_stats.shot_speed, _stats.shot_range, ENEMY_LAYER)
+	shot.setup(self, aim_direction, _attack_hit(dish), weapon.speed, weapon.range, ENEMY_LAYER)
+	if weapon.has("art"):
+		shot.texture = Data.weapon_art(weapon.art)
 	shot.position = position
 	get_parent().add_child(shot)
 
 
-func _swing() -> void:
+func _swing(dish: String, weapon: Dictionary) -> void:
 	_swing_shown = SWING_SHOWN
-	var centre := global_position + aim_direction * Data.pixels(_stats.swing_forward)
+	var centre := global_position + aim_direction * Data.pixels(weapon.forward)
+	marker.radius = Data.pixels(weapon.radius)
 	marker.global_position = centre
-	for enemy in _fighters_in(centre, Data.pixels(_stats.swing_radius), ENEMY_LAYER):
-		var hit := _attack_hit("appetizer", run.stat("secondary_damage"))
-		hit.push = aim_direction * Data.pixels(_stats.swing_push)
-		deal(hit, enemy)
+	for enemy in _fighters_in(centre, Data.pixels(weapon.radius), ENEMY_LAYER):
+		_push_hit(dish, weapon, enemy, aim_direction)
+
+
+func _push_hit(dish: String, weapon: Dictionary, enemy: Node2D, direction: Vector2) -> void:
+	var hit := _attack_hit(dish)
+	hit.push = direction * Data.pixels(weapon.push)
+	deal(hit, enemy)
+
+
+## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.
+func _charge(weapon: Dictionary) -> void:
+	_charge_left = weapon.seconds
+	_charge_velocity = aim_direction * Data.pixels(weapon.distance) / _charge_left
+	_charge_touched.clear()
+
+
+func _charge_into_enemies() -> void:
+	var weapon := run.weapon(SECONDARY)
+	for enemy in _fighters_in(global_position, Data.pixels(weapon.radius), ENEMY_LAYER):
+		if enemy not in _charge_touched:
+			_charge_touched.append(enemy)
+			_push_hit(SECONDARY, weapon, enemy, _charge_velocity.normalized())
+
+
+func _throw_lid(dish: String, weapon: Dictionary) -> void:
+	_lid = LID_SCENE.instantiate()
+	_lid.setup(self, aim_direction, _attack_hit.bind(dish), weapon.speed, weapon.range)
+	_lid.position = position
+	get_parent().add_child(_lid)
+
+
+func _throw_bomb(dish: String, weapon: Dictionary) -> void:
+	var bomb: Bomb = BOMB_SCENE.instantiate()
+	var target := global_position + (get_global_mouse_position() - global_position).limit_length(Data.pixels(weapon.range))
+	var edge := FLOOR_HALF * Data.TILE_PIXELS
+	bomb.position = target.clamp(room_centre - edge, room_centre + edge)
+	var radius := Data.pixels(weapon.radius)
+	bomb.setup(position, weapon.seconds, radius, func(centre: Vector2) -> void:
+		for enemy in _fighters_seen_from(centre, centre, radius, ENEMY_LAYER):
+			_push_hit(dish, weapon, enemy, centre.direction_to(enemy.global_position)))
+	get_parent().add_child(bomb)
 
 
 ## A dash that nothing can hit at first and that goes through enemies.
@@ -153,7 +251,7 @@ func _dodge(direction: Vector2) -> void:
 	_dash_left = _stats.dodge_seconds
 	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
 	_dash_touched.clear()
-	collision_mask = WORLD_LAYER
+	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
 
 
@@ -187,11 +285,11 @@ func take_hit(hit: Hit) -> float:
 
 func debug_text() -> String:
 	var text := _debug_lines(run.stat("move_speed"),
-			"%d / %d" % [roundi(run.stat("attack_damage")), roundi(run.stat("secondary_damage"))], [] as Array[String])
-	var shots := run.attack_effects("main_dish")
-	var swings := run.attack_effects("appetizer")
-	if not shots.is_empty():
-		text += "\nShots: " + _effect_names(shots)
-	if not swings.is_empty():
-		text += "\nSwings: " + _effect_names(swings)
+			"%d / %d" % [roundi(run.weapon_damage(PRIMARY)), roundi(run.weapon_damage(SECONDARY))], [] as Array[String])
+	var primary := run.attack_effects(PRIMARY)
+	var secondary := run.attack_effects(SECONDARY)
+	if not primary.is_empty():
+		text += "\n%s: %s" % [run.weapon(PRIMARY).name, _effect_names(primary)]
+	if not secondary.is_empty():
+		text += "\n%s: %s" % [run.weapon(SECONDARY).name, _effect_names(secondary)]
 	return text
