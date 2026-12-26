@@ -59,7 +59,9 @@ func _physics_process(delta: float) -> void:
 		for victim in _touching(Fighter.ENEMY_LAYER):
 			if victim not in _touched:
 				_touched.append(victim)
-				_thrower.deal(_make_hit.call(victim), victim)
+				var hit: Fighter.Hit = _make_hit.call(victim)
+				hit.from = global_position
+				_thrower.deal(hit, victim)
 
 
 func _touching(layer: int) -> Array[Node2D]:

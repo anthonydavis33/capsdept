@@ -110,7 +110,13 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Each kind has one mechanic to learn, and no two share one. A new enemy needs its own.
 - Tomato, the charger: marks a lane that follows you, locks it for the last 0.25 seconds, then rolls until it hits something. If it misses you it crashes and is dizzy for 1.4 seconds, taking 50% more damage. If it hits you there's no opening. Lure it into walls and crates.
 - Onion, the layers: sends rings of 8 slow shots, so you stand in a gap. Each third of its health is a layer. Breaking one sets off a ring at once and leaves it smaller and faster, so when and from where you break it matters.
-- In practice they take turns.
+- Crab, the blocker: its claw stops every hit from the front 160 degrees, effects too, and it turns slowly. Get behind it or dash through it. After a snap the claw stays open for 1.3 seconds. The Pepper Bomb and Popcorn hit it from above, and the Pot Lid can hit it on the way back. Blocked hits still push.
+- Pea Pod, the spawner: keeps away and lets out 3 peas every few seconds, at most 6 at once. Peas die in one hit and hop at you. They die with the pod and drop nothing.
+- Garlic, the protector: never attacks. Nothing can hurt other enemies inside its smell, not even burning. It follows them and shies away from you. Two Garlics don't protect each other.
+- Popcorn, the bomber: runs at you, swells for 0.9 seconds and pops, which hurts enemies too. Killing it lights a 0.5 second fuse, and it can still be knocked into others until it pops.
+- A room has at most three kinds, with one Garlic, one Pea Pod, two Crabs and three Popcorns at most. Garlic and Pea Pods start at depth 2. The numbers are with each enemy in `balance.json`.
+- In practice they take turns, and F6 brings the next one.
+- [enemy-ideas.md](enemy-ideas.md) has ideas for more.
 - Standing in an enemy never shoves you: you can walk out of it, and overlapping enemies drift apart.
 
 **Saving**

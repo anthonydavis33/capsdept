@@ -35,7 +35,11 @@ var _step := 0.0
 func _start(max_health: float) -> void:
 	vitals = Vitals.new(max_health)
 	vitals.hurt.connect(_on_hurt_by)
-	vitals.died.connect(func() -> void: died.emit())
+	vitals.died.connect(_on_vitals_died)
+
+
+func _on_vitals_died() -> void:
+	died.emit()
 
 
 func _on_hurt_by(amount: float) -> void:

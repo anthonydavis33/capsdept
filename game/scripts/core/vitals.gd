@@ -10,6 +10,7 @@ var max_health: float
 var health: float
 var shield := 0.0
 var armor := 0.0  # percent of damage ignored
+var protected := false  # nothing hurts, effects over time included
 var _over_time: Dictionary[String, Dictionary] = {}  # effect -> {ticks, wait, stacks}
 
 
@@ -24,7 +25,7 @@ func is_dead() -> bool:
 
 ## Returns the damage done after armor and Acid, including what the shield took.
 func damage(amount: float) -> float:
-	if is_dead() or amount <= 0.0:
+	if is_dead() or protected or amount <= 0.0:
 		return 0.0
 	amount *= 1.0 - clampf(armor, 0.0, 90.0) / 100.0
 	for effect in _over_time:
@@ -34,9 +35,20 @@ func damage(amount: float) -> float:
 	health = maxf(health - (amount - absorbed), 0.0)
 	hurt.emit(amount)
 	if is_dead():
-		_over_time.clear()
-		died.emit()
+		_die()
 	return amount
+
+
+## Whatever its health, shield or protection.
+func kill() -> void:
+	if not is_dead():
+		health = 0.0
+		_die()
+
+
+func _die() -> void:
+	_over_time.clear()
+	died.emit()
 
 
 func heal(amount: float) -> void:

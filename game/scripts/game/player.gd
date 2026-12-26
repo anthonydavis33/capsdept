@@ -225,8 +225,10 @@ func _swing(dish: String, weapon: Dictionary) -> void:
 		_push_hit(dish, weapon, enemy, aim_direction)
 
 
-func _push_hit(dish: String, weapon: Dictionary, enemy: Node2D, direction: Vector2) -> void:
-	deal(_pushing_hit(dish, weapon, direction), enemy)
+func _push_hit(dish: String, weapon: Dictionary, enemy: Node2D, direction: Vector2, from: Vector2 = global_position) -> void:
+	var hit := _pushing_hit(dish, weapon, direction)
+	hit.from = from
+	deal(hit, enemy)
 
 
 ## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.
@@ -262,7 +264,7 @@ func _throw_bomb(dish: String, weapon: Dictionary) -> void:
 	bomb.setup(position + CHEST, weapon.seconds, radius, func(centre: Vector2) -> void:
 		Feel.sound("explode")
 		for enemy in _fighters_seen_from(centre, centre, radius, ENEMY_LAYER):
-			_push_hit(dish, weapon, enemy, centre.direction_to(enemy.global_position)))
+			_push_hit(dish, weapon, enemy, centre.direction_to(enemy.global_position), Vector2.INF))  # from above
 	get_parent().add_child(bomb)
 
 

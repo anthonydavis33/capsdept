@@ -7,6 +7,7 @@ const RunState := preload("res://scripts/core/run_state.gd")
 const Recipe := preload("res://scripts/core/recipe.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
+const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
 const Vitals := preload("res://scripts/core/vitals.gd")
 
@@ -33,6 +34,7 @@ func _init() -> void:
 	_test_potions()
 	_test_loot()
 	_test_floor()
+	_test_enemy_groups()
 	_test_bag()
 	_test_save()
 	_test_weapons()
@@ -380,6 +382,26 @@ func _test_floor() -> void:
 	check(shapes.size() > 400, "floors differ (%d of 500)" % shapes.size())
 
 
+func _test_enemy_groups() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var seen := {}
+	for i in 600:
+		var depth := 1 + i % 6
+		var amount := 2 + i % 5
+		var group := EnemyGroup.pick(rng, amount, depth)
+		check(group.size() == amount, "a full group")
+		var counts := {}
+		for kind in group:
+			counts[kind] = counts.get(kind, 0) + 1
+			seen[kind] = true
+			check(depth >= Data.balance.enemies[kind].from_depth, "%s not this early" % kind)
+		check(counts.size() <= 3, "at most three kinds")
+		for kind: String in counts:
+			check(counts[kind] <= Data.balance.enemies[kind].get("most", amount), "not too many of " + kind)
+	check(seen.size() == EnemyGroup.kinds().size() and not seen.has("pea"), "every kind turns up, and peas only from a pod")
+
+
 func _test_bag() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
@@ -516,6 +538,13 @@ func _test_vitals() -> void:
 	burning.apply_effect("poison")
 	burning.tick(10.0)
 	check(burning.is_dead() and burn_deaths.size() == 1 and burning.active_effects().is_empty(), "dying from one of two effects")
+	burning = Vitals.new(100.0)
+	burning.apply_effect("fire")
+	burning.protected = true
+	burning.tick(1.0)
+	check(burning.damage(50.0) == 0.0 and burning.health == 100.0, "nothing hurts while protected")
+	burning.kill()
+	check(burning.is_dead(), "except dying with whatever made it")
 	var weak := Vitals.new(100.0)
 	weak.apply_effect("acid")
 	check(weak.damage(20.0) == 25.0 and weak.health == 75.0, "acid adds 25%")

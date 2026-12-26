@@ -105,7 +105,7 @@ func _arrive(cell: Vector2i) -> void:
 	minimap.show_floor(plan if run.in_dungeon else null, here)
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "E use what you're next to   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off"
+		keys.text += "E use what you're next to   F1 debug text   Testing: F2 enemies on/off   F3 add ingredients   F4 try the next secondary   F5 hit effects on/off   F6 next enemy"
 	elif not run.in_dungeon:
 		keys.text += "E cook, switch chef or take a weapon   F1 debug text"
 	else:
@@ -200,6 +200,8 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_feel") and practice:
 		Feel.on = not Feel.on
 		say("Hit effects and sounds are %s." % ("on" if Feel.on else "off"))
+	elif event.is_action_pressed("next_enemy") and practice:
+		say("Now fighting: %s." % room.next_practice_enemy())
 	elif event.is_action_pressed("restock") and practice:
 		_restock()
 	else:

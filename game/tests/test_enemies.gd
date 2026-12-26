@@ -19,6 +19,16 @@ func _run() -> void:
 	await _test_crate_in_the_way()
 	await _test_ring()
 	await _test_layers()
+	await _test_crab_guard()
+	await _test_crab_snap()
+	await _test_crab_weapons()
+	await _test_pea_pod()
+	await _test_peas_hop()
+	await _test_garlic()
+	await _test_garlic_moves()
+	await _test_popcorn_pops()
+	await _test_popcorn_as_bomb()
+	await _test_practice_turns()
 	await _test_debug_text()
 	DirAccess.remove_absolute(SAVE)
 	finish("ENEMIES")
@@ -174,6 +184,250 @@ func _test_layers() -> void:
 	onion.take_hit(Hit.new(1000.0))
 	await frames(2)
 	check(main.room.enemies.is_empty(), "a big hit goes through every layer")
+
+
+func hit_from(where: Vector2, damage: float = 10.0) -> Hit:
+	var hit := Hit.new(damage, ["fire"])
+	hit.from = where
+	return hit
+
+
+func _test_crab_guard() -> void:
+	await clear_enemy()
+	await ready_player(at(8, 0))
+	var crab := await new_enemy(at(-2, 0), "crab")
+	crab.asleep = 1000.0
+	crab.facing = Vector2.RIGHT
+	crab.take_hit(hit_from(at(0, 0)))
+	check(lost(crab) == 0.0 and crab.vitals.active_effects().is_empty(), "the claw stops hits from the front, effects too")
+	await frames(4)
+	await shot("crab_blocked")
+	crab.take_hit(hit_from(crab.position + Vector2(20, 60)))
+	check(lost(crab) == 0.0, "and a bit to the side")
+	crab.take_hit(hit_from(crab.position + Vector2(0, 60).rotated(0.6)))
+	check(lost(crab) == 10.0, "but not from behind (%s)" % lost(crab))
+	crab.take_hit(Hit.new(10.0))
+	check(lost(crab) == 20.0, "nor from above")
+	# It takes a while to turn round.
+	crab.facing = Vector2.LEFT
+	crab.asleep = 0.0
+	await frames(30)
+	check(absf(crab.facing.angle_to(Vector2.RIGHT)) > 1.5, "turns slowly")
+	await frames(90)
+	check(absf(crab.facing.angle_to(Vector2.RIGHT)) < 0.3, "but gets there")
+
+
+func _test_crab_snap() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 0))
+	var crab := await new_enemy(at(-2.5, 0), "crab")
+	crab.facing = Vector2.RIGHT
+	await until(crab, Enemy.State.WINDUP)
+	await frames(10)
+	await shot("crab_snap")
+	check(player.vitals.health == 100.0, "getting ready doesn't hurt")
+	await until(crab, Enemy.State.OPEN)
+	check(player.vitals.health == 78.0, "standing still gets snapped for 22 (%s)" % player.vitals.health)
+	crab.take_hit(hit_from(player.position))
+	check(lost(crab) == 10.0, "then the front is open")
+	await shot("crab_open")
+	await until(crab, Enemy.State.CHASE)
+	crab.take_hit(hit_from(crab.position + crab.facing * 40.0))
+	check(lost(crab) <= 22.0 and crab.vitals.health > 0.0, "and closed again")
+	# Dash through it during the wind-up.
+	await ready_player(at(0, 0))
+	crab = await new_enemy(at(-2, 0), "crab")
+	crab.facing = Vector2.RIGHT
+	await until(crab, Enemy.State.WINDUP)
+	await frames(15)
+	key(KEY_A, true)
+	await tap(KEY_SPACE)
+	key(KEY_A, false)
+	await frames(15)
+	check(player.position.x < crab.position.x, "a dash gets behind it")
+	await until(crab, Enemy.State.OPEN)
+	check(player.vitals.health == 100.0, "and the snap misses")
+
+
+## With each chef's own weapon, and the lid on its way back.
+func _test_crab_weapons() -> void:
+	var player := main.player
+	for chef: String in ["button", "portobello", "enoki"]:
+		main.run.choose_chef(chef)
+		for behind: bool in [false, true]:
+			await clear_enemy()
+			await ready_player(at(-1.5, 3))
+			var crab := await new_enemy(at(0, 3), "crab")
+			crab.asleep = 1000.0
+			crab.facing = Vector2.RIGHT if behind else Vector2.LEFT
+			await aim_at(crab)
+			await click(MOUSE_BUTTON_LEFT)
+			await frames(15)
+			check((lost(crab) > 0.0) == behind, "%s from %s (%s)" % [chef, "behind" if behind else "the front", lost(crab)])
+	main.run.choose_chef("button")
+	main.run.hold("pot_lid")
+	await clear_enemy()
+	await ready_player(at(-3, 3))
+	var target := await new_enemy(at(-1, 3), "crab")
+	target.asleep = 1000.0
+	target.facing = Vector2.LEFT
+	await aim_at(target)
+	await click(MOUSE_BUTTON_RIGHT)
+	await frames(90)
+	check(lost(target) == 12.0, "a lid gets it on the way back (%s)" % lost(target))
+	main.run.hold(main.run.home_secondary)
+
+
+func _test_pea_pod() -> void:
+	await clear_enemy()
+	await ready_player(at(-8, 3))
+	var pod := await new_enemy(at(4, 3), "pea_pod")
+	pod._cooldown = 0.0
+	await until(pod, Enemy.State.WINDUP)
+	await until(pod, Enemy.State.CHASE)
+	check(main.room.enemies.size() == 4, "lets out three peas (%d)" % main.room.enemies.size())
+	await frames(20)
+	await shot("peas")
+	pod._cooldown = 0.0
+	await until(pod, Enemy.State.WINDUP)
+	await until(pod, Enemy.State.CHASE)
+	check(main.room.enemies.size() == 7, "then three more")
+	pod._cooldown = 0.0
+	await frames(60)
+	check(main.room.enemies.size() == 7 and pod.state == Enemy.State.CHASE, "but never more than six")
+	var pea: Enemy = main.room.enemies.back()
+	pea.take_hit(Hit.new(5.0))
+	await frames(2)
+	check(main.room.enemies.size() == 6 and pod._out == 5, "one weak hit is enough for a pea")
+	# Walking up to it makes it back off.
+	main.player.vitals.heal(1000.0)
+	main.player.position = pod.position - Vector2(3 * TILE, 0)
+	var before := pod.position.distance_to(main.player.position)
+	await frames(30)
+	check(pod.position.distance_to(main.player.position) > before + 0.5 * TILE, "the pod keeps away")
+	pod.take_hit(Hit.new(1000.0))
+	await frames(2)
+	check(main.room.enemies.is_empty(), "its peas go with it")
+
+
+func _test_peas_hop() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	var pea := await new_enemy(at(-3, 3), "pea")
+	await until(pea, Enemy.State.WINDUP)
+	check(player.vitals.health == 100.0, "a pea shows its hop first")
+	await until(pea, Enemy.State.ROLL)
+	await until(pea, Enemy.State.CHASE)
+	check(player.vitals.health == 94.0, "standing still gets hopped on for 6 (%s)" % player.vitals.health)
+	await ready_player(at(0, 3))
+	await until(pea, Enemy.State.WINDUP)
+	await frames(8)
+	key(KEY_S, true)
+	await frames(20)
+	key(KEY_S, false)
+	await until(pea, Enemy.State.CHASE)
+	check(player.vitals.health == 100.0, "stepping aside dodges it")
+
+
+func _test_garlic() -> void:
+	await clear_enemy()
+	await ready_player(at(-10, 3))
+	var garlic := await new_enemy(at(4, 3), "garlic")
+	garlic.asleep = 1000.0
+	var near := still_enemy(at(5.5, 3))
+	var other := main.room.spawn_enemy("garlic", at(4, 4.5), 1.0)
+	other.asleep = 1000.0
+	near.take_hit(Hit.new(10.0, ["fire"]))
+	await frames(40)
+	check(lost(near) == 0.0, "nothing hurts an enemy in the smell, nor does burning")
+	near.take_hit(Hit.new(10.0))
+	await frames(4)
+	await shot("garlic")
+	other.take_hit(Hit.new(10.0))
+	check(lost(other) == 10.0, "garlics don't protect each other")
+	near.position = at(9, 3)
+	near.take_hit(Hit.new(10.0))
+	check(lost(near) >= 10.0, "outside it, hits count")
+	near.position = at(5.5, 3)
+	await frames(2)
+	var health := near.vitals.health
+	garlic.take_hit(Hit.new(1000.0))
+	other.take_hit(Hit.new(1000.0))
+	near.take_hit(Hit.new(10.0))
+	check(near.vitals.health <= health - 10.0, "without garlic, nothing protects it")
+
+
+func _test_garlic_moves() -> void:
+	await clear_enemy()
+	await ready_player(at(-10, 3))
+	var garlic := await new_enemy(at(0, 3), "garlic")
+	var friend := still_enemy(at(8, 3))
+	await frames(150)
+	check(garlic.covers(friend), "follows its friends")
+	main.player.position = garlic.position - Vector2(2 * TILE, 0)
+	await frames(40)
+	check(garlic.position.distance_to(main.player.position) > 3.0 * TILE, "and shies away from you")
+
+
+func _test_popcorn_pops() -> void:
+	var player := main.player
+	await clear_enemy()
+	await ready_player(at(0, 3))
+	var popcorn := await new_enemy(at(-4, 3), "popcorn")
+	await until(popcorn, Enemy.State.WINDUP)
+	await frames(35)
+	await shot("popcorn_fuse")
+	check(player.vitals.health == 100.0, "swelling doesn't hurt")
+	await frames(25)
+	check(player.vitals.health == 75.0 and main.room.enemies.is_empty(), "standing still costs 25 (%s)" % player.vitals.health)
+	await ready_player(at(0, 3))
+	popcorn = await new_enemy(at(-4, 3), "popcorn")
+	await until(popcorn, Enemy.State.WINDUP)
+	key(KEY_D, true)
+	await frames(30)
+	key(KEY_D, false)
+	await frames(30)
+	check(player.vitals.health == 100.0 and main.room.enemies.is_empty(), "walking away is enough")
+
+
+func _test_popcorn_as_bomb() -> void:
+	await clear_enemy()
+	await ready_player(at(-8, 3))
+	var popcorn := await new_enemy(at(0, 3), "popcorn")
+	popcorn.asleep = 1000.0
+	var near := still_enemy(at(3, 3))
+	var second := main.room.spawn_enemy("popcorn", at(4.3, 3), 1.0)
+	second.asleep = 1000.0
+	var hit := Hit.new(1000.0)
+	hit.push = Vector2(2.0 * TILE, 0)
+	hit.weight = 1.0
+	popcorn.take_hit(hit)
+	await frames(15)
+	check(main.room.enemies.size() == 3 and lost(near) == 0.0, "killing it lights a fuse")
+	check(popcorn.position.x > at(1.5, 0).x, "and it can be knocked into others")
+	await frames(18)
+	await shot("popcorn_pop")
+	check(lost(near) == 60.0, "where the pop hurts them (%s)" % lost(near))
+	near.position = at(4.3, 4)
+	second.take_hit(Hit.new(1000.0))
+	second.take_hit(Hit.new(1000.0))
+	await frames(33)
+	check(main.room.enemies.size() == 1 and lost(near) == 120.0, "one pop each (%s)" % lost(near))
+
+
+func _test_practice_turns() -> void:
+	await clear_enemy()
+	await ready_player(at(-10, 3))
+	main.room._practice_turn = 0
+	var seen: Array[String] = []
+	for i in 6:
+		await tap(KEY_F6)
+		seen.append(main.message.text.trim_prefix("Now fighting: ").trim_suffix("."))
+	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic"], "F6 goes through every kind (%s)" % [seen])
+	check(main.room.enemies.size() == 2, "garlic brings someone to protect")
+	main.player.vitals.heal(1000.0)
 
 
 func _test_debug_text() -> void:

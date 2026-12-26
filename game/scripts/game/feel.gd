@@ -14,6 +14,7 @@ const PITCH_SPREAD := 0.08
 const NUMBER_COLOR := Color(1, 1, 1)
 const CRIT_COLOR := Color(1.0, 0.85, 0.25)
 const HURT_COLOR := Color(1.0, 0.35, 0.35)
+const BLOCKED_COLOR := Color(0.8, 0.85, 1.0)
 const EDGE_SHADER := "shader_type canvas_item;
 uniform float strength = 0.0;
 void fragment() {
@@ -85,6 +86,12 @@ static func _jolt(what: String, share: float = 1.0) -> void:
 	_running._shake = maxf(_running._shake, Data.feel.shake_pixels[what] * share)
 
 
+## A hit did nothing, because of a guard or protection.
+static func blocked(victim: Node2D) -> void:
+	sound("block", 1.3)
+	_float_text(victim, "blocked", BLOCKED_COLOR, 15)
+
+
 ## The player's hit landed on someone.
 static func landed(victim: Node2D, damage: float, hit: Hit) -> void:
 	if not _active() or damage <= 0.0:
@@ -143,10 +150,15 @@ static func room_cleared() -> void:
 
 ## Floats up from someone's head. Drawn at screen size, like the debug text.
 static func number(who: Node2D, amount: float, color: Color, size: int) -> void:
-	if not _active() or amount <= 0.0:
+	if amount > 0.0:
+		_float_text(who, str(maxi(roundi(amount), 1)), color, size)
+
+
+static func _float_text(who: Node2D, text: String, color: Color, size: int) -> void:
+	if not _active():
 		return
 	var label := Label.new()
-	label.text = str(maxi(roundi(amount), 1))
+	label.text = text
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)

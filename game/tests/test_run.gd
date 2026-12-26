@@ -56,9 +56,15 @@ func walk(side: Vector2i) -> void:
 
 
 func defeat_all() -> void:
-	for enemy in main.room.enemies.duplicate():
-		enemy.take_hit(Hit.new(100000.0))
-	await frames(2)
+	# Popcorn has a fuse, and garlic protects others until it's gone.
+	for i in 60:
+		main.player._hurt_safe = 1.0
+		for enemy in main.room.enemies.duplicate():
+			enemy.take_hit(Hit.new(100000.0))
+		await frames(2)
+		if main.room.enemies.is_empty():
+			return
+	check(false, "every enemy can be defeated")
 
 
 func pickups() -> Array:

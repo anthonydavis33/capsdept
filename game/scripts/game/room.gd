@@ -12,7 +12,13 @@ const Enemy := preload("res://scripts/game/enemy.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
 const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
-const ENEMY_SCENES := {"tomato": preload("res://scenes/tomato.tscn"), "onion": preload("res://scenes/onion.tscn")}
+const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
+const ENEMY_SCENES := {
+	"tomato": preload("res://scenes/tomato.tscn"), "onion": preload("res://scenes/onion.tscn"),
+	"crab": preload("res://scenes/crab.tscn"), "popcorn": preload("res://scenes/popcorn.tscn"),
+	"pea_pod": preload("res://scenes/pea_pod.tscn"), "pea": preload("res://scenes/pea.tscn"),
+	"garlic": preload("res://scenes/garlic.tscn"),
+}
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
@@ -41,7 +47,7 @@ var enemies: Array[Enemy] = []
 var enemies_on := true  # practice only
 var _active := false
 var _respawn := 0.0
-var _practice_kind := "tomato"  # they take turns
+var _practice_turn := 0
 var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
 
@@ -108,14 +114,27 @@ func _physics_process(delta: float) -> void:
 	if info.kind == FloorPlan.Kind.PRACTICE and enemies_on and enemies.is_empty():
 		_respawn -= delta
 		if _respawn <= 0.0:
-			spawn_enemy(_practice_kind, _spawn_spots().pick_random(), 1.0)
-			_practice_kind = "onion" if _practice_kind == "tomato" else "tomato"
+			next_practice_enemy()
 	if info.cleared:
 		for side in info.doors:
 			if cell_at(player.global_position) == side * HALF:
 				_active = false
 				door_used.emit(side)
 				return
+
+
+## Every kind takes a turn. Some need company to show what they do. Returns the name.
+func next_practice_enemy() -> String:
+	set_enemies(false)
+	enemies_on = true
+	var kinds := EnemyGroup.kinds()
+	var kind := kinds[_practice_turn % kinds.size()]
+	_practice_turn += 1
+	var rules: Dictionary = Data.balance.enemies[kind]
+	spawn_enemy(kind, _spawn_spots().pick_random(), 1.0)
+	if rules.has("practice_with"):
+		spawn_enemy(rules.practice_with, _spawn_spots().pick_random(), 1.0)
+	return rules.name
 
 
 ## Turning enemies off in practice removes the current ones.
@@ -155,9 +174,9 @@ func _spawn_group() -> void:
 		amount += int(rules.elite_extra_enemies)
 	var spots := _spawn_spots()
 	spots.shuffle()
+	var group := EnemyGroup.pick(_rng, amount, info.depth)
 	for i in mini(amount, spots.size()):
-		var kind := "onion" if _rng.randf() < rules.onion_share else "tomato"
-		var enemy := spawn_enemy(kind, spots[i], 1.0 + rules.health_per_room * info.depth)
+		var enemy := spawn_enemy(group[i], spots[i], 1.0 + rules.health_per_room * info.depth)
 		enemy.asleep = rules.wake_seconds
 
 
@@ -167,6 +186,7 @@ func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	enemy.position = spot
 	enemy.target = player
 	enemy.find_way = next_step
+	enemy.spawn = func(what: String, where: Vector2) -> Enemy: return spawn_enemy(what, to_local(where), health_factor)
 	enemy.died.connect(_on_enemy_died.bind(enemy))
 	add_child(enemy)
 	enemies.append(enemy)
@@ -189,14 +209,18 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_respawn = Data.balance.practice_respawn_seconds
 		return
-	var cell := cell_at(enemy.global_position)
+	if enemy.leaves_drops():
+		_drop_loot(cell_at(enemy.global_position))
+	if enemies.is_empty() and not info.cleared:
+		_clear()
+
+
+func _drop_loot(cell: Vector2i) -> void:
 	for item in Loot.roll(_rng, info.depth, info.elite):
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
 	var weapon := Loot.roll_weapon(_rng, info.elite, run.secondary, run.unlocked)
 	if weapon != "":
 		add_weapon(weapon, to_local(centre_of(_free_tile_near(cell))))
-	if enemies.is_empty() and not info.cleared:
-		_clear()
 
 
 func _clear() -> void:

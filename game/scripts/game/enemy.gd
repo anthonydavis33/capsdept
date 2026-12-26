@@ -1,18 +1,22 @@
 extends "res://scripts/game/fighter.gd"
 ## What every enemy shares: noticing the player, finding a way there, being elite and dying.
-## Each kind has its own script (tomato.gd, onion.gd) with one mechanic to learn, a scene with the
+## Each kind has its own script (such as tomato.gd) with one mechanic to learn, a scene with the
 ## same name, and numbers in balance.json. Every attack is shown first, and can miss.
 
-enum State { IDLE, CHASE, WINDUP, ROLL, DIZZY }
+enum State { IDLE, CHASE, WINDUP, ROLL, DIZZY, OPEN }
 
 const BODY_RADIUS := 12.0
 const ELITE_SIZE := 1.35
+const ENEMIES := "enemies"
+const PROTECTED_COLOR := Color(0.85, 0.65, 1.35)
+const FLEE_LOOK := 48.0  # pixels ahead that must be free
 const APART_SPEED := 60.0  # pixels per second
 const WARN_COLOR := Color(1.0, 0.6, 0.1, 0.35)
 
 var state := State.IDLE
 var target: Node2D
 var find_way: Callable  # (from, to) -> the point to walk to next, from the room
+var spawn: Callable  # (kind, where) -> a new enemy in the room
 var asleep := 0.0  # seconds before it does anything
 var _state_left := 0.0  # seconds until a wind-up or dizziness ends
 var _cooldown := 0.0
@@ -20,11 +24,17 @@ var _stats: Dictionary
 var _max_health: float
 var _damage: float
 var _size := 1.0
+var _health_factor := 1.0
+var _fleeing := Vector2.ZERO
 
 
 ## Call before adding the enemy to the tree.
 func setup(kind: String, health_factor: float, elite: bool = false) -> void:
 	_stats = Data.balance.enemies[kind]
+	if _stats.get("always_same", false):  # neither depth nor elite rooms change it
+		health_factor = 1.0
+		elite = false
+	_health_factor = health_factor
 	_max_health = _stats.stats.max_health * health_factor
 	_damage = _stats.stats.attack_damage
 	if elite:
@@ -37,6 +47,7 @@ func setup(kind: String, health_factor: float, elite: bool = false) -> void:
 
 
 func _ready() -> void:
+	add_to_group(ENEMIES)
 	_start(_max_health)
 	marker.visible = false
 	_set_size(_size)
@@ -54,9 +65,48 @@ func _burst() -> void:
 	Feel.killed(sprite, direction, Color(str(_stats.color)))
 
 
+func leaves_drops() -> bool:
+	return _stats.get("drops", true)
+
+
+## Dies along with whatever made it.
+func wither() -> void:
+	vitals.kill()
+
+
+func _is_gone() -> bool:
+	return vitals.is_dead()
+
+
+func _is_protected() -> bool:
+	return get_tree().get_nodes_in_group("protectors").any(func(other: Node) -> bool: return other.covers(self))
+
+
+## Whether a guard stops this hit. It still pushes.
+func _blocks(_hit: Hit) -> bool:
+	return false
+
+
+func take_hit(hit: Hit) -> float:
+	vitals.protected = _is_protected()
+	if _blocks(hit):
+		hit = hit.blocked()
+		Feel.blocked(self)
+	elif vitals.protected and hit.damage > 0.0:
+		Feel.blocked(self)
+	return super(hit)
+
+
+func _update_vitals(delta: float) -> void:
+	super(delta)
+	if vitals.protected and _flash <= 0.0:
+		sprite.modulate *= PROTECTED_COLOR
+
+
 func _physics_process(delta: float) -> void:
+	vitals.protected = _is_protected()
 	_update_vitals(delta)
-	if vitals.is_dead():
+	if _is_gone():
 		return
 	asleep = maxf(asleep - delta, 0.0)
 	velocity = Vector2.ZERO
@@ -109,6 +159,23 @@ func _approach(to_target: Vector2, delta: float) -> bool:
 	if to_target.length() < Data.pixels(_stats.too_close):
 		velocity = -to_target.normalized() * _speed()
 	return _cooldown <= 0.0
+
+
+## The best free direction away from a spot. Prefers the last one, so it doesn't dither.
+func _way_from(spot: Vector2) -> Vector2:
+	var away := spot.direction_to(global_position)
+	var best := Vector2.ZERO
+	var best_score := -INF
+	for i in DIRECTIONS:
+		var direction := Vector2.from_angle(TAU * i / DIRECTIONS)
+		var sight := PhysicsRayQueryParameters2D.create(global_position, global_position + direction * FLEE_LOOK, WORLD_LAYER | ENEMY_WALL_LAYER | ENEMY_LAYER, [get_rid()])
+		var blocked := not get_world_2d().direct_space_state.intersect_ray(sight).is_empty()
+		var score := direction.dot(away) + 0.4 * direction.dot(_fleeing) - (2.0 if blocked else 0.0)
+		if score > best_score:
+			best_score = score
+			best = direction
+	_fleeing = best
+	return best
 
 
 ## Whether the whole body could walk straight at the target.

@@ -51,6 +51,7 @@ func _physics_process(delta: float) -> void:
 		var touched := get_world_2d().direct_space_state.intersect_shape(_query, 1)
 		if not touched.is_empty():
 			var victim: Object = touched[0].collider
+			_hit.from = global_position - _direction * RADIUS
 			if victim is Fighter:
 				# The shooter may be dead by now, but its shot still counts.
 				if is_instance_valid(_shooter):
