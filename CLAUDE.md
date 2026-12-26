@@ -4,7 +4,7 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-First playable: one room, one enemy type, the full station, and Pepper. The owner decides whether to stay with Godot before the dungeon, extraction or boss gets built, so don't build ahead. Reactions, dodge, secondary attack and potion don't exist yet; the station says "No effect yet" for them.
+First playable: one room, one enemy type, the full station, and Pepper. The owner played it and chose Godot for good (December 2026). The next milestone is being planned; don't build the dungeon, extraction or boss until asked. Reactions, dodge, secondary attack and potion don't exist yet; the station says "No effect yet" for them.
 
 ## Layout
 
