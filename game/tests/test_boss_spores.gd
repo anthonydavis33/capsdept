@@ -129,14 +129,14 @@ func _test_planting() -> void:
 	await click_on(menu.planted_box.get_children().filter(func(node: Node) -> bool: return node is Button)[0])
 	check(run.planted.is_empty() and run.planted_boss.level == 5, "each can be dug up")
 	await tap(KEY_ESCAPE)
-	check(main.plan == plan and "big door" in main.message.text and "Planted: Level 5 Prime Boss Spore" in main.info.text, "the dungeon stays the same (%s)" % main.message.text)
+	check(main.plan == plan and "big door" in main.message.text and "Planted: Level 5 Prime Boss Spore" in main.pack.text(), "the dungeon stays the same (%s)" % main.message.text)
 	await frames(20)
 	await shot("roots_to_door")
-	main.player.position = at(0, -5.5)
+	main.player.position = at(0, -7.5)
 	await frames(2)
 	check("level 5 Critic" in main.prompt.text, "the door knows (%s)" % main.prompt.text)
 	# Going into the dungeon keeps it.
-	main.player.position = main.room.position + Vector2(-13, 0) * TILE
+	main.player.position = main.room.position + Vector2(-18, 0) * TILE
 	key(KEY_A, true)
 	await frames(40)
 	key(KEY_A, false)
@@ -150,7 +150,7 @@ func _test_planting() -> void:
 func _test_level_5() -> void:
 	await face(5, ["impatient", "crosscut", "vintage"])
 	check(critic.vitals.max_health == 8520.0 and critic._damage == 24.0 and not critic.angry, "level 5: more health and damage (%s)" % critic.vitals.max_health)
-	check("The ??? was Vintage!" in main.message.text and "Level 5: Impatient, Crosscut, Vintage" in main.info.text, "tells the secret (%s)" % main.message.text)
+	check("The ??? was Vintage!" in main.message.text and "Level 5: Impatient, Crosscut, Vintage" in main.pack.text(), "tells the secret (%s)" % main.message.text)
 	check(main.run.planted_boss.is_empty(), "and is used up")
 	critic.vitals.health = 1.0
 	critic._passed = 3
@@ -213,7 +213,7 @@ func _step_out(lanes: Array) -> Vector2:
 		for turn in 32:
 			var step := Vector2.from_angle(TAU * turn / 32.0) * 3.2
 			var last := here + step * steps - at(0, 0)
-			if absf(last.x) > 13.0 * TILE or absf(last.y) > 7.0 * TILE:  # a body can't get closer to the walls
+			if absf(last.x) > 18.0 * TILE or absf(last.y) > 9.0 * TILE:  # a body can't get closer to the walls
 				continue
 			# A frame early or late must be fine too.
 			if lanes.all(func(lane: Node) -> bool:

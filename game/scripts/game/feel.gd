@@ -34,6 +34,9 @@ var _edge_material := ShaderMaterial.new()
 var _numbers := CanvasLayer.new()
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
+var _low := 0.0  # how badly hurt the player is, for the red edge
+var _found := 0  # texts about pickups, one above the other
+var _found_at := 0
 var _played := {}  # sound -> when, in milliseconds
 
 
@@ -73,7 +76,7 @@ func _process(delta: float) -> void:
 		_shake = 0.0
 	_camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake
 	_edge = maxf(_edge - delta / Data.feel.hurt_edge_seconds, 0.0)
-	_edge_material.set_shader_parameter("strength", _edge)
+	_edge_material.set_shader_parameter("strength", maxf(_edge, _low * (0.45 + 0.25 * sin(Time.get_ticks_msec() / 220.0))))
 
 
 static func _active() -> bool:
@@ -84,6 +87,22 @@ static func _active() -> bool:
 static func _jolt(what: String, share: float = 1.0) -> void:
 	_running._freeze = maxf(_running._freeze, Data.feel.freeze_seconds[what] * share)
 	_running._shake = maxf(_running._shake, Data.feel.shake_pixels[what] * share)
+
+
+## The edge of the screen stays red while you're badly hurt. Share is of your health.
+static func badly_hurt(share: float) -> void:
+	if is_instance_valid(_running):
+		_running._low = clampf((Data.feel.low_health - share) / Data.feel.low_health * 0.6 + 0.4, 0.0, 1.0) if share > 0.0 and share < Data.feel.low_health else 0.0
+
+
+## Picked something up. Several at once go above each other.
+static func found(who: Node2D, text: String, color: Color) -> void:
+	if not _active():
+		return
+	var now := Time.get_ticks_msec()
+	_running._found = _running._found + 1 if now - _running._found_at < 500 else 0
+	_running._found_at = now
+	_float_text(who, text, color, 14, 16.0 * _running._found, 1.0)
 
 
 ## A hit did nothing, because of a guard or protection.
@@ -154,7 +173,7 @@ static func number(who: Node2D, amount: float, color: Color, size: int) -> void:
 		_float_text(who, str(maxi(roundi(amount), 1)), color, size)
 
 
-static func _float_text(who: Node2D, text: String, color: Color, size: int) -> void:
+static func _float_text(who: Node2D, text: String, color: Color, size: int, lift: float = 0.0, longer: float = 0.0) -> void:
 	if not _active():
 		return
 	var label := Label.new()
@@ -165,9 +184,9 @@ static func _float_text(who: Node2D, text: String, color: Color, size: int) -> v
 	label.modulate = color
 	_running._numbers.add_child(label)
 	label.reset_size()
-	var spot := who.get_global_transform_with_canvas().origin + Vector2(randf_range(-14.0, 14.0), -36.0)
+	var spot := who.get_global_transform_with_canvas().origin + Vector2(randf_range(-14.0, 14.0) if longer == 0.0 else 0.0, -36.0 - lift)
 	label.position = spot - label.size / 2.0
-	var seconds: float = Data.feel.number_seconds
+	var seconds: float = Data.feel.number_seconds + longer
 	var tween := label.create_tween().set_parallel()
 	tween.tween_property(label, "position:y", label.position.y - 34.0, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_property(label, "modulate:a", 0.0, seconds * 0.4).set_delay(seconds * 0.6)

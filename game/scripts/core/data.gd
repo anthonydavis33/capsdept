@@ -6,7 +6,10 @@ extends RefCounted
 ## Distances and speeds in the data are in hundredths of a tile.
 const UNITS_PER_TILE := 100.0
 const TILE_PIXELS := 32.0
+const ROOM_HALF := Vector2i(19, 10)  # from the middle of a room to its walls, in tiles. This fills the screen.
 const QUALITY_PREFIX: Array[String] = ["", "Table ", "", "Prime "]
+
+const QUALITY_COLORS: Array[Color] = [Color.WHITE, Color("d8d2c6"), Color("6fc3ff"), Color("ffd24a")]
 
 static var dishes: Array = _read("dishes")
 static var ingredients: Dictionary = _read("ingredients")
@@ -18,6 +21,7 @@ static var feel: Dictionary = _read("feel")
 static var twists: Dictionary = _read("twists")
 static var biomes: Dictionary = _read("biomes")
 static var spores: Dictionary = _read("spores")
+static var tiles: Dictionary = _read("tiles")  # which picture of a tile set fits where, see room_art.gd
 static var slots: Array[String] = _all_slots()
 
 

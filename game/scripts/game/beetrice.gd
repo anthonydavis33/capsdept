@@ -4,7 +4,7 @@ extends "res://scripts/game/miniboss.gd"
 ## the rows in between follow right after.
 
 const Roots := preload("res://scripts/game/roots.gd")
-const SPROUT_TILES: Array[Vector2] = [Vector2(-10, -5), Vector2(0, -6), Vector2(10, -5), Vector2(-10, 5), Vector2(0, 6), Vector2(10, 5)]
+const SPROUT_TILES: Array[Vector2] = [Vector2(-13, -6), Vector2(0, -7), Vector2(13, -6), Vector2(-13, 6), Vector2(0, 7), Vector2(13, 6)]
 
 var sprouts: Array = []
 var _turn := 0

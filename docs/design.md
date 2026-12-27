@@ -90,7 +90,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - One room fills the screen: 27 x 15 floor tiles inside walls, 32 pixels per tile, drawn at 1x. It was 13 x 7 at 2x, which was too tight for interesting fights. The view is straight. A diagonal one was mocked up and turned down.
 - Movement is free, not tile by tile, and the mouse still aims.
 - The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
-- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Nothing is animated yet.
+- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Nothing is animated yet. There is base art for three more biomes, Spice Desert, Bakery and Freezer, which nothing in the game uses yet: see enemy-ideas.md.
 - Six mushrooms eat in the kitchen and give tips. You can't play as them.
 - Safe rooms use the kitchen tiles, so they feel like a bit of home.
 - **All of this art is a stand-in.** The final look isn't settled. Get the gameplay and combat feeling great before spending effort on art or animation.
@@ -109,7 +109,9 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Garden, Shore and Cellar. Each is one cluster of rooms of random size (at least 4) and shape, anywhere in the dungeon, even right at the entrance. You don't know which one you're walking into: the map only colours rooms you've been in, and you're told the first time you find each.
 - Each has its own enemies, its own pantry for extra drops, one safe room and one miniboss at its farthest dead end.
 - Garden: Tomato, Carrot, Pea Pod, Chili and Honey, with Pepper, Chili and Honey. Shore: Crab, Clam, Popcorn, Lemon and Pufferfish, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat, Egg, Kettle and Dough, with Garlic, Mushroom, Egg and Vinegar.
-- Each has three or four looks for its tiles, its own things to hide behind and its own wall decorations, picked per room. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
+- Each has two looks, picked per room, with its own walls, ground with patches of two other kinds, things to hide behind and small things on the ground. The scenery goes on outside the room and gets darker. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
+- A room fills the whole screen. There is no panel of text: your health, dishes, weapons and bag are small icons in the corners that fade when you walk under them, and the rest is in the world. A ring at your feet fills until you can dash, a bubble is a blocked hit, stars mean an enemy is weak, better ingredients glow, and the screen edge stays red below 30% health. Tab shows the map with your meal, bag and Spore.
+- Rooms have 16 shapes, such as a cave, two halls with a passage, a cross and winding paths. None is a plain rectangle. Every shape is used once before one comes back, and miniboss lairs always use the open one.
 
 **The Critic**, the first boss (numbers are first guesses)
 

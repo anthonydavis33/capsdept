@@ -9,7 +9,7 @@ const FILL := Color(1.0, 0.3, 0.1, 0.35)
 const STEEL := Color(0.86, 0.9, 0.95)
 const SHADE := Color(0.45, 0.5, 0.6)
 const SHOWN := 0.22
-const FLOOR_HALF := Vector2(13.5, 7.5) * 32.0
+const FLOOR_HALF := Vector2(18.5, 9.5) * 32.0
 const BODY := 6.0  # how much of the player counts
 
 const FIRE := Color(1.0, 0.45, 0.1, 0.5)

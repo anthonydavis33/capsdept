@@ -6,6 +6,12 @@ extends "res://scripts/game/fighter.gd"
 const RunState := preload("res://scripts/core/run_state.gd")
 const Attacks := preload("res://scripts/game/attacks.gd")
 const Ghost := preload("res://scripts/game/ghost.gd")
+const Overhead := preload("res://scripts/game/overhead.gd")
+const DASH_RING := 17.0
+const DASH_WAITING := Color(0.0, 0.0, 0.0, 0.35)
+const DASH_COLOR := Color(0.75, 0.95, 1.0, 0.85)
+const READY_SECONDS := 0.25
+const BUBBLE := Color(0.6, 0.85, 1.0, 0.55)
 const PRIMARY := "main_dish"
 const SECONDARY := "appetizer"
 const BLINK_SECONDS := 0.06
@@ -22,6 +28,7 @@ const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 var run: RunState
 var aim_direction := Vector2.UP
 var dodge_wait := 0.0
+var _ready_shown := 0.0  # just after the dash is back
 var room_centre := Vector2.ZERO
 var blocks := 0  # hits that will do nothing, renewed in every room
 var _pressed: Dictionary[String, float] = {}  # recent presses, so one made slightly early still counts
@@ -65,6 +72,9 @@ func _ready() -> void:
 	vitals.saved.connect(_on_saved)
 	run.loadout_changed.connect(_on_loadout_changed)
 	_on_loadout_changed()
+	var overhead := Overhead.new()
+	overhead.only_effects = true
+	add_child(overhead)
 
 
 ## Something drags the player along for this frame. Dashes are stronger.
@@ -147,7 +157,11 @@ func _physics_process(delta: float) -> void:
 	_secondary_wait = maxf(_secondary_wait - delta, 0.0)
 	_secondary_shown = maxf(_secondary_shown - delta, 0.0)
 	_swing_shown = maxf(_swing_shown - delta, 0.0)
+	_ready_shown = maxf(_ready_shown - delta, 0.0)
+	if dodge_wait > 0.0 and dodge_wait <= delta:
+		_ready_shown = READY_SECONDS
 	dodge_wait = maxf(dodge_wait - delta, 0.0)
+	queue_redraw()
 	_safe_left = maxf(_safe_left - delta, 0.0)
 	_hurt_safe = maxf(_hurt_safe - delta, 0.0)
 	_hold_safe = maxf(_hold_safe - delta, 0.0)
@@ -206,6 +220,29 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = HELD_COLOR
 	elif _hurt_safe > 0.0 and fmod(_hurt_safe, BLINK_SECONDS * 2.0) < BLINK_SECONDS:
 		sprite.modulate.a = 0.35
+
+
+## How much longer until the secondary works again, from 1 to 0.
+func secondary_wait() -> float:
+	return 1.0 if is_instance_valid(_lid) else clampf(_secondary_wait / run.weapon(SECONDARY).interval, 0.0, 1.0)
+
+
+## A ring at your feet fills up until you can dash again, and a bubble is around you while the next
+## hit is blocked.
+func _draw() -> void:
+	if vitals == null or vitals.is_dead():
+		return
+	draw_set_transform(Vector2(0, 9), 0.0, Vector2(1.0, 0.55))
+	if dodge_wait > 0.0:
+		var share := 1.0 - dodge_wait / maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown)
+		draw_arc(Vector2.ZERO, DASH_RING, 0.0, TAU, 32, DASH_WAITING, 3.0)
+		draw_arc(Vector2.ZERO, DASH_RING, -PI / 2.0, -PI / 2.0 + TAU * clampf(share, 0.0, 1.0), 32, DASH_COLOR, 3.0)
+	elif _ready_shown > 0.0:
+		var left := _ready_shown / READY_SECONDS
+		draw_arc(Vector2.ZERO, DASH_RING + 7.0 * (1.0 - left), 0.0, TAU, 32, Color(DASH_COLOR, DASH_COLOR.a * left), 3.0)
+	draw_set_transform(Vector2.ZERO)
+	for i in blocks:
+		draw_arc(CHEST, 22.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
 
 
 func _wants(action: String) -> bool:

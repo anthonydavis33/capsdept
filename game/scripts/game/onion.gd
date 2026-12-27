@@ -75,5 +75,9 @@ func _shoot_ring() -> void:
 		get_parent().add_child(shot)
 
 
+func pips() -> int:
+	return layers
+
+
 func debug_text() -> String:
 	return super() + "\nLayers %d" % layers

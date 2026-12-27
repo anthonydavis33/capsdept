@@ -48,5 +48,9 @@ func _leave_flame() -> void:
 	get_parent().add_child(flame)
 
 
+func is_weak() -> bool:
+	return state == State.OPEN
+
+
 func debug_text() -> String:
 	return super() + ("\nOut of breath" if state == State.OPEN else "")

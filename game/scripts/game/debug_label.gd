@@ -1,8 +1,8 @@
 extends CanvasLayer
 ## Text from the parent's debug_text(), pinned to it but drawn at screen size so it stays sharp.
-## F1 turns all of them on or off.
+## Only for developing: F1 turns all of them on or off. Players get overhead.gd and the HUD.
 
-static var shown := true
+static var shown := false
 
 @export var above := 44.0  # distance in screen pixels
 @export var below := false  # under the parent instead of over it

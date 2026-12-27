@@ -56,6 +56,8 @@ func _draw() -> void:
 		var fit := minf((size.x - 60.0) / (area.size.x + 1.0) / 1.45, (size.y - 110.0) / (area.size.y + 1.0))
 		_cell = Vector2(1.45, 1.0) * minf(fit, 70.0)
 		_draw_legend()
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(BACK, 0.6))
 	for cell in plan.rooms:
 		if is_seen(cell):
 			_draw_room(cell, size / 2.0 + (Vector2(cell) - middle) * _cell - Vector2(0, 20.0 if big else 0.0))

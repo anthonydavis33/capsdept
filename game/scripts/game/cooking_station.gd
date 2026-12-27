@@ -11,7 +11,3 @@ func prompt() -> String:
 func use() -> String:
 	opened.emit()
 	return ""
-
-
-func debug_text() -> String:
-	return "Cooking station"

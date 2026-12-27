@@ -77,7 +77,7 @@ func beat(enemy: Enemy) -> void:
 			return
 		main.player._hurt_safe = 1.0
 		# From the other side, so nothing it drops is picked up right away.
-		main.player.global_position = at(-13 if enemy.global_position.x > at(0, 0).x else 13, 0)
+		main.player.global_position = at(-18 if enemy.global_position.x > at(0, 0).x else 18, 0)
 		enemy.take_hit(Hit.new(100000.0))
 		await frames(1)
 
@@ -136,7 +136,7 @@ func _test_menu() -> void:
 	check(run.fed.is_empty() and run.cooking.count("fish:3") == 4, "another takes it back")
 	await tap(KEY_ESCAPE)
 	check(not menu.visible and not paused and main.plan != plan and main.plan.rules.level == 5, "closing it grows a new dungeon")
-	check("level 5" in main.message.text and "Planted: Level 5" in main.info.text, "and says so (%s)" % main.message.text)
+	check("level 5" in main.message.text and "Planted: Level 5" in main.pack.text(), "and says so (%s)" % main.message.text)
 	await frames(20)
 	await shot("mycelium_glows")
 	plan = main.plan
@@ -157,17 +157,17 @@ func _test_going_in() -> void:
 	# The Critic doesn't use it up.
 	main._face_boss()
 	await frames(25)
-	check(not run.planted.is_empty() and not "Level 5" in main.info.text, "facing the Critic keeps it planted")
+	check(not run.planted.is_empty() and not "Level 5" in main.pack.text(), "facing the Critic keeps it planted")
 	check(main.room.enemies[0].vitals.max_health == 6000.0, "and doesn't change him")
 	main.player.take_hit(Hit.new(1000.0))
 	await frames(120)
 	check(main.plan.rules.level == 5, "still there after losing")
-	main.player.position = main.room.position + Vector2(-13, 0) * TILE
+	main.player.position = main.room.position + Vector2(-18, 0) * TILE
 	key(KEY_A, true)
 	await frames(40)
 	key(KEY_A, false)
 	check(run.in_dungeon and run.planted.is_empty() and main.here == FloorPlan.ENTRANCE, "going in uses it up")
-	check("The ??? was Volatile!" in main.message.text and "Level 5: Twin, Caffeinated, Volatile" in main.info.text, "and tells the secret (%s)" % main.message.text)
+	check("The ??? was Volatile!" in main.message.text and "Level 5: Twin, Caffeinated, Volatile" in main.pack.text(), "and tells the secret (%s)" % main.message.text)
 	await shot("spore_run")
 	main.free()
 	await start_game(SAVE)
@@ -198,7 +198,7 @@ func _test_twin() -> void:
 	await shot("spore_drop")
 	main.player.global_position = spores_here()[0].global_position
 	await frames(4)
-	check(main.run.spore_bag.size() == 1 and "Level 5" in main.message.text and "Spores: 1" in main.info.text, "to pick up (%s)" % main.message.text)
+	check(main.run.spore_bag.size() == 1 and "Level 5" in main.message.text and "Spores: 1" in main.pack.text(), "to pick up (%s)" % main.message.text)
 	var before: int = main.run.spores.size()
 	main._extract("You got out")
 	await frames(2)
@@ -265,7 +265,7 @@ func _test_uncharted() -> void:
 	await go(1, ["uncharted"], FloorPlan.Kind.FIGHT, true)
 	while main.room.enemies.size() > 1:
 		await beat(main.room.enemies[0])
-	main.player.global_position = at(-13, 0)
+	main.player.global_position = at(-18, 0)
 	main.room.enemies[0].global_position = at(8, 0)
 	main.room.enemies[0].left.emit()
 	await frames(2)
@@ -318,7 +318,7 @@ func _test_high_levels() -> void:
 	await go(8, ["famine", "restless"], FloorPlan.Kind.FIGHT, true)
 	var mod := main.room.info.mod
 	check(mod != "" and mod in main.room.rules.mods and main.room.rules.mods.size() == 3 and main.plan.rules.mods.size() == 2, "elite rooms have a modifier of their own")
-	check(Data.spores.mods[mod].name in main.message.text and "Here: " + Data.spores.mods[mod].name in main.info.text, "and say which (%s)" % main.message.text)
+	check(Data.spores.mods[mod].name in main.message.text and "Here: " + Data.spores.mods[mod].name in main.pack.text(), "and say which (%s)" % main.message.text)
 	await shot("elite_mod")
 	# The way past level 5.
 	main.run.boss_level = 0

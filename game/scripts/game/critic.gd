@@ -11,7 +11,7 @@ const WINE := Color(0.75, 0.15, 0.35)
 const ORDER := ["fork", "knife", "send_back", "spit"]
 const SIZE := 2.0
 const MOUTH := Vector2(0, 26)  # where he spits from, below the table
-const PLATE_SPOTS: Array[Vector2] = [Vector2(-10, -5), Vector2(10, -5), Vector2(-11, 1), Vector2(11, 1), Vector2(-8, 6), Vector2(8, 6)]  # tiles from the middle of the room
+const PLATE_SPOTS: Array[Vector2] = [Vector2(-13, -6), Vector2(13, -6), Vector2(-14, 1), Vector2(14, 1), Vector2(-10, 7), Vector2(10, 7)]  # tiles from the middle of the room
 const CUTS := [0.0, PI / 4.0, PI / 2.0, PI * 0.75]
 
 var plates: Array[Node2D] = []

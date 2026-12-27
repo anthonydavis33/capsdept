@@ -31,7 +31,7 @@ func _run() -> void:
 
 
 func at_door() -> void:
-	main.player.position = at(0, -5.5)
+	main.player.position = at(0, -7.5)
 	await frames(2)
 
 
@@ -168,7 +168,7 @@ func _test_send_back() -> void:
 	await shot("critic_plate")
 	check(critic.plates.size() == 1 and cooking.sent_back.size() == 1, "sends back one dish")
 	var dish: String = cooking.sent_back[0]
-	check(Data.dish_name(dish) in main.message.text and main.info.text.count("SENT BACK") == 1, "and says which (%s)" % main.message.text)
+	check(Data.dish_name(dish) in main.message.text and main.pack.text().count("SENT BACK") == 1, "and says which (%s)" % main.message.text)
 	check(cooking.flavors(dish).is_empty() and cooking.effects(dish).is_empty() and dish not in cooking.served_dishes(), "which does nothing now")
 	critic.plates[0].take_hit(Hit.new(1000.0))
 	await frames(2)

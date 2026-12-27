@@ -3,7 +3,7 @@ extends Node2D
 
 const Hit := preload("res://scripts/core/hit.gd")
 const Feel := preload("res://scripts/game/feel.gd")
-const HALF := Vector2(13.5, 7.5) * 32.0  # the floor
+const HALF := Vector2(18.5, 9.5) * 32.0  # the floor
 const WARN := Color(1.0, 0.55, 0.1, 0.35)
 const ROOT := Color(0.55, 0.12, 0.3)
 const THORN := Color(0.85, 0.35, 0.55)

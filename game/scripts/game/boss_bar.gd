@@ -4,6 +4,7 @@ extends Control
 const Miniboss := preload("res://scripts/game/miniboss.gd")
 const BACK := Color(0.05, 0.05, 0.07, 0.85)
 const HEALTH := Color(0.8, 0.18, 0.25)
+const GUARDED := Color(0.45, 0.38, 0.65)
 const HALFWAY := Color(1.0, 1.0, 1.0, 0.5)
 const GAP := 12.0
 
@@ -40,7 +41,7 @@ func _draw_bar(who: Miniboss, bar: Rect2) -> void:
 	draw_rect(bar, BACK)
 	var inside := bar.grow(-3.0)
 	inside.size.x *= clampf(who.vitals.health / who.vitals.max_health, 0.0, 1.0)
-	draw_rect(inside, HEALTH)
+	draw_rect(inside, GUARDED if who.vitals.protected else HEALTH)
 	var middle := bar.get_center().x
 	draw_line(Vector2(middle, 3), Vector2(middle, size.y - 3), HALFWAY, 2.0)
 	var text: String = who.title() if bosses.size() == 1 else who._stats.name

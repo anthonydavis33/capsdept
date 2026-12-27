@@ -73,5 +73,9 @@ func _update_vitals(delta: float) -> void:
 		sprite.modulate *= Color.WHITE.lerp(ANGRY, minf(anger / float(_stats.hits), 1.0))
 
 
+func is_weak() -> bool:
+	return state == State.OPEN
+
+
 func debug_text() -> String:
 	return super() + ("\nPuffed up" if state == State.WINDUP else "\nAngry %d" % anger if anger > 0 else "")

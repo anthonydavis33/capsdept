@@ -11,6 +11,7 @@ const ENEMIES := "enemies"
 const FROZEN_COLOR := Color(0.55, 0.9, 1.6)
 const PROTECTED_COLOR := Color(0.85, 0.65, 1.35)
 const FLEE_LOOK := 48.0  # pixels ahead that must be free
+const Overhead := preload("res://scripts/game/overhead.gd")
 const APART_SPEED := 60.0  # pixels per second
 const WARN_COLOR := Color(1.0, 0.6, 0.1, 0.35)
 
@@ -78,6 +79,29 @@ func _ready() -> void:
 	marker.visible = false
 	_set_size(_size)
 	died.connect(_burst)
+	var overhead := Overhead.new()
+	overhead.with_bar = _has_bar()
+	add_child(overhead)
+
+
+## Over its head.
+func _has_bar() -> bool:
+	return true
+
+
+## A good moment to hit it. Shown as stars.
+func is_weak() -> bool:
+	return state == State.DIZZY
+
+
+## Layers or the like that are left, shown as dots.
+func pips() -> int:
+	return 0
+
+
+## How far it is with something you should stop, from 0 to 1, or -1.
+func progress() -> float:
+	return -1.0
 
 
 func _set_size(size: float) -> void:

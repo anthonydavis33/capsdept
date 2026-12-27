@@ -45,8 +45,8 @@ const PUFFBALL := preload("res://art/effects/puffball.png")
 const BLAST_WARNING := Color(1.0, 0.35, 0.1, 0.35)
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
 
-const HALF := Vector2i(14, 8)  # from the middle to the walls, in tiles
-const SIZE := Vector2(928, 544)  # with walls, in pixels
+const HALF := Data.ROOM_HALF
+const SIZE := Vector2(1248, 672)  # with walls, in pixels
 const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres and dungeon.tres
 const OPEN_DOOR := Vector2i(6, 0)
 const CLOSED_ELITE_DOOR := Vector2i(9, 0)
@@ -105,6 +105,8 @@ func _ready() -> void:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)
 	add_child(_art)
+	for prop in _art.props:
+		add_child(prop)
 	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_keep_enemies_in()
@@ -321,7 +323,7 @@ func _steal() -> String:
 func _far_spot() -> Vector2:
 	var best := player.global_position
 	for cell in floor_cells():
-		var by_wall := absi(cell.x) == HALF.x - 1 or absi(cell.y) == HALF.y - 1
+		var by_wall := FloorPlan.SIDES.any(func(side: Vector2i) -> bool: return tiles.get_cell_atlas_coords(cell + side) == RoomArt.WALL)
 		if by_wall and centre_of(cell).distance_to(player.global_position) > best.distance_to(player.global_position):
 			best = centre_of(cell)
 	return best

@@ -27,8 +27,8 @@ func _test_layouts() -> void:
 		var room: Room = tiles.get_parent()
 		room.tiles = tiles
 		var open := room.floor_cells()
-		check(tiles.get_used_rect() == Rect2i(-14, -8, 29, 17), layout + " is 29 x 17")
-		for cell: Vector2i in [Vector2i.ZERO, Vector2i(13, 0), Vector2i(-13, 0), Vector2i(0, 7), Vector2i(0, -7)]:
+		check(tiles.get_used_rect() == Rect2i(-19, -10, 39, 21), layout + " is 39 x 21")
+		for cell: Vector2i in [Vector2i.ZERO, Vector2i(18, 0), Vector2i(-18, 0), Vector2i(0, 9), Vector2i(0, -9)]:
 			check(cell in open, "%s leaves %s free" % [layout, cell])
 		var reached: Array[Vector2i] = [Vector2i.ZERO]
 		for cell in reached:
@@ -85,7 +85,7 @@ func _test_kitchen() -> void:
 	check(main.big_map.found_biomes().is_empty(), "biomes are a secret at first")
 	await tap(KEY_TAB)
 	check(not main.big_map.visible, "and closes it")
-	main.player.position = at(0, -5.5)
+	main.player.position = at(0, -7.5)
 	await frames(2)
 	check("Critic" in main.prompt.text, "the boss door is there")
 	await walk(Vector2i.RIGHT)
@@ -305,7 +305,7 @@ func _test_walk_home() -> void:
 	await walk(Vector2i.RIGHT)
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and not main.run.in_dungeon and main.run.cooking.count("salt:3") == salt + 2, "walking home keeps everything")
 	check("made it home" in main.message.text and main.run.cooking.meal.is_empty(), "and ends the run")
-	check(main.player.position.x < main.room.position.x - 11 * TILE, "you stand at the door")
+	check(main.player.position.x < main.room.position.x - 16 * TILE, "you stand at the door")
 	await walk(Vector2i.LEFT)
 	check(main.run.in_dungeon and not main.room.enemies.is_empty(), "and can go straight back in")
 	main.run.in_dungeon = false

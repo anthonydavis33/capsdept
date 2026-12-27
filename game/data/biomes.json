@@ -1,24 +1,30 @@
 {
 	"garden": {
 		"name": "Garden", "color": "#5fae4a",
-		"tiles": ["garden_1", "garden_2", "garden_3", "garden_4"],
-		"obstacles": ["pumpkins", "flowers", "pots"], "decor": ["scarecrow", "watering_can", "pots"],
+		"looks": [{"walls": "garden_1", "patches": ["garden_1_patch_1", "garden_1_patch_2"], "decor": []}, {"walls": "garden_2", "patches": ["garden_2_patch_1", "garden_2_patch_2"], "decor": []}],
+		"obstacles": ["garden_pumpkin", "garden_flowers", "garden_pots", "garden_mushrooms", "garden_rock"],
+		"big": ["garden_big_stump", "garden_big_bush", "garden_big_cabbages", "garden_big_boulder"],
+		"bits": ["garden_bit_1", "garden_bit_2", "garden_bit_3", "garden_bit_4", "garden_bit_5", "garden_bit_6"],
 		"enemies": ["tomato", "carrot", "pea_pod", "chili", "honey"],
 		"pantry": ["pepper", "chili", "honey"],
 		"miniboss": "beetrice"
 	},
 	"shore": {
 		"name": "Shore", "color": "#3f9fc4",
-		"tiles": ["shore_1", "shore_2", "shore_3"],
-		"obstacles": ["coral", "shells", "buoy"], "decor": ["boat", "anchor", "buoy"],
+		"looks": [{"walls": "shore_1", "patches": ["shore_1_patch_1", "shore_1_patch_2"], "decor": []}, {"walls": "shore_2", "patches": ["shore_2_patch_1", "shore_2_patch_2"], "decor": ["anchor", "buoy"]}],
+		"obstacles": ["shore_coral", "shore_clamshell", "shore_sea_rock", "shore_driftwood", "shore_crate"],
+		"big": ["shore_big_rocks", "shore_big_nets"],
+		"bits": ["shore_bit_1", "shore_bit_2", "shore_bit_3", "shore_bit_4", "shore_bit_5", "shore_bit_6"],
 		"enemies": ["crab", "clam", "popcorn", "lemon", "pufferfish"],
 		"pantry": ["salt", "lemon", "butter"],
 		"miniboss": "calamari"
 	},
 	"cellar": {
 		"name": "Cellar", "color": "#a06a48",
-		"tiles": ["cellar_1", "cellar_2", "cellar_3"],
-		"obstacles": ["barrel", "sacks", "cheeses", "jars"], "decor": ["wine_rack", "candles", "jars"],
+		"looks": [{"walls": "cellar_1", "patches": ["cellar_1_patch_1", "cellar_1_patch_2"], "decor": ["wine_rack", "candles"]}, {"walls": "cellar_2", "patches": ["cellar_2_patch_1", "cellar_2_patch_2"], "decor": ["wine_rack", "candles"]}],
+		"obstacles": ["cellar_barrel", "cellar_sacks", "cellar_cheeses", "cellar_jars", "cellar_crate"],
+		"big": ["cellar_big_cask", "cellar_big_crates", "cellar_big_shelf", "cellar_big_rubble"],
+		"bits": ["cellar_bit_1", "cellar_bit_2", "cellar_bit_3", "cellar_bit_4", "cellar_bit_5", "cellar_bit_6"],
 		"enemies": ["onion", "garlic", "rat", "egg", "kettle", "dough"],
 		"pantry": ["garlic", "mushroom", "egg", "vinegar"],
 		"miniboss": "baron"

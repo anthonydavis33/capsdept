@@ -1,5 +1,6 @@
 extends SceneTree
 ## Stock, slot, meal and health rules. Must print RULES OK.
+## Growing floors takes most of the time, so it can run apart: "-- --part=floors" and "-- --part=rest".
 
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
@@ -25,6 +26,18 @@ var failures := 0
 
 
 func _init() -> void:
+	var part := ""
+	for argument in OS.get_cmdline_user_args():
+		part = argument.trim_prefix("--part=")
+	if part != "rest":
+		_test_grown_floors()
+	if part != "floors":
+		_test_rest()
+	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
+	quit(mini(failures, 1))
+
+
+func _test_rest() -> void:
 	_test_data()
 	_test_slots()
 	_test_nothing_lost()
@@ -46,11 +59,8 @@ func _init() -> void:
 	_test_vitals()
 	_test_twists()
 	_test_spores()
-	_test_grown_floors()
 	_test_spore_loot()
 	_test_rare()
-	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
-	quit(mini(failures, 1))
 
 
 func check(passed: bool, what: String) -> void:
@@ -563,9 +573,14 @@ func _test_bag() -> void:
 
 func _test_weapons() -> void:
 	for biome: String in Data.biomes:
-		for tiles: String in Data.biomes[biome].tiles:
-			check(ResourceLoader.exists("res://art/tiles/%s.png" % tiles), tiles + " has a picture")
-		for prop: String in Data.biomes[biome].obstacles + Data.biomes[biome].decor:
+		var place: Dictionary = Data.biomes[biome]
+		var props: Array = place.obstacles + place.big + place.bits
+		for look: Dictionary in place.looks:
+			check(Data.tiles.has(look.walls), look.walls + " says which tile goes where")
+			props += look.decor
+			for tiles: String in [look.walls] + look.patches:
+				check(ResourceLoader.exists("res://art/tiles/%s.png" % tiles), tiles + " has a picture")
+		for prop: String in props:
 			check(ResourceLoader.exists("res://art/props/%s.png" % prop), prop + " has a picture")
 	for dish: Dictionary in Data.dishes:
 		check(ResourceLoader.exists("res://art/ui/%s.png" % dish.id), dish.id + " has a picture")

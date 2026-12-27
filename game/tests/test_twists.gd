@@ -100,15 +100,15 @@ func _test_ricochet_enemies() -> void:
 
 func _test_ricochet_walls() -> void:
 	# One bounce, as a second one off a crate may well find the enemy.
-	await ready(at(10, 5), {"main_dish/protein/0": "clam:1"})
-	var enemy := still_enemy(at(12.6, 1))
-	await point_at(screen(at(13.4, 5)))  # away from it
+	await ready(at(15, 5), {"main_dish/protein/0": "clam:1"})
+	var enemy := still_enemy(at(17.6, 1))
+	await point_at(screen(at(18.4, 5)))  # away from it
 	await click(MOUSE_BUTTON_LEFT)
 	await frames(40)
 	check(lost(enemy) == 0.0, "a wall doesn't send it just anywhere (%s)" % lost(enemy))
-	await ready(at(10, 5), RICOCHET)
-	enemy = still_enemy(at(9.5, 3.5))
-	await point_at(screen(at(13.4, 5)))
+	await ready(at(15, 5), RICOCHET)
+	enemy = still_enemy(at(14.5, 3.5))
+	await point_at(screen(at(18.4, 5)))
 	await click(MOUSE_BUTTON_LEFT)
 	await frames(40)
 	check(lost(enemy) == 13.0, "off a wall, it turns to an enemy that way (%s)" % lost(enemy))
@@ -310,10 +310,10 @@ func _test_places() -> void:
 	check(get_nodes_in_group("patches").is_empty(), "and it's gone after a while")
 	# Butter: slides into a wall.
 	await ready(at(5, 4), {})
-	enemy = still_enemy(at(10, 4))
-	moment(at(10, 4), ["butter"])
+	enemy = still_enemy(at(15, 4))
+	moment(at(15, 4), ["butter"])
 	await frames(50)
-	check(enemy.global_position.x > at(12.3, 0).x and lost(enemy) == 8.0, "butter slides it into a wall (%.1f, %s)" % [enemy.global_position.x / TILE, lost(enemy)])
+	check(enemy.global_position.x > at(17.3, 0).x and lost(enemy) == 8.0, "butter slides it into a wall (%.1f, %s)" % [enemy.global_position.x / TILE, lost(enemy)])
 	# Stink: runs away instead of coming closer.
 	await ready(at(-3, 4), {})
 	enemy = await new_enemy(at(2, 4))

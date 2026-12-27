@@ -82,6 +82,67 @@ Every attack is shown first and can be dodged. All three chefs must be able to b
 **14. Dough, the splitter.** Splits in two, then four. After 2 seconds, pieces of the same size that stay together join up again, with the health they had left. Only the first one drops anything.
 - *Learn:* push the pieces apart, and finish the small ones.
 
+## Ideas for the next biomes
+
+Not built, and not decided. There is base art for all of them, in `game/art` under the names used here (`frozen_shrimp`, `desert_1`, and so on). Each has a mechanic that no enemy in the game has yet.
+
+**Spice Desert**, miniboss: a cobra made of chilies (`cobra`)
+
+| Enemy | What it does | What you learn | Drops |
+|---|---|---|---|
+| Cactus | Plants rows of small cacti that block the way until you break them | Keep your way out open | Prickly Pear |
+| Scarab | Rolls a date ball that grows the further it rolls, and that shots can't get through | Stop it early, or knock the ball back | Date |
+| Scorpion | Its sting hurts only after 4 seconds, and hitting the Scorpion in time cures it | Turn and fight instead of running | Paprika |
+| Vulture | Circles out of reach and eats ingredients off the floor, which makes it stronger | Pick things up during the fight | Drumstick |
+| Twister | Pulls you in, and bends shots that pass it | Walk and aim against the pull | Curry |
+
+**Bakery**, miniboss: a layer cake queen (`cake_queen`)
+
+| Enemy | What it does | What you learn | Drops |
+|---|---|---|---|
+| Gingerbread | Mirrors your steps, and hits where you'd meet | Lead it by moving yourself | Ginger |
+| Donut | Rolls straight, and gets faster with each wall it bounces off. Shots fly through its hole | Hit it from the side | Sugar |
+| Cupcake | Throws frosting that heals others, and that you can catch | Get in between | Strawberry |
+| Croissant | Throws itself in a curve and comes back | Dodge twice, strike when it lands | Flour |
+| Macaron | Two of them with a line of cream in between that hurts. One brings the other back unless both fall within 3 seconds | Hurt both evenly | Almond |
+
+**Freezer**, miniboss: an ice cream golem (`golem`)
+
+| Enemy | What it does | What you learn | Drops |
+|---|---|---|---|
+| Ice Cube | Leaves ice on the floor that you and other enemies slide on | Steer early | Mint |
+| Popsicle | Its cold builds up while you stand still, and freezes you when full | Never stop moving | Cherry |
+| Fish Stick | Three march in a row, and only the first can be hurt from the front | Attack the row from the side | Fish Stick |
+| Snow Cone | Grows while nobody hits it, and shrinks when hit | Don't leave it for last | Blueberry |
+| Frozen Shrimp | Stuck in ice that only breaks when it's knocked into a wall or an enemy | Push, don't just hit | Shrimp |
+
+Their rooms, ready for `biomes.json`:
+
+```json
+"desert": {
+	"looks": [{"walls": "desert_1", "patches": ["desert_1_patch_1", "desert_1_patch_2"], "decor": ["bones", "lantern"]}, {"walls": "desert_2", "patches": ["desert_2_patch_1", "desert_2_patch_2"], "decor": ["rug", "lantern"]}],
+	"obstacles": ["desert_cacti", "desert_urn", "desert_spice_sacks", "desert_sandstone", "desert_skull"],
+	"big": ["desert_big_saguaro", "desert_big_pillar", "desert_big_market"],
+	"bits": ["desert_bit_1", "desert_bit_2", "desert_bit_3", "desert_bit_4", "desert_bit_5", "desert_bit_6"]
+},
+"bakery": {
+	"looks": [{"walls": "bakery_1", "patches": ["bakery_1_patch_1", "bakery_1_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}, {"walls": "bakery_2", "patches": ["bakery_2_patch_1", "bakery_2_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}],
+	"obstacles": ["bakery_gumdrops", "bakery_cookies", "bakery_candy_canes", "bakery_flour", "bakery_cupcake"],
+	"big": ["bakery_big_cake", "bakery_big_oven", "bakery_big_lollipops", "bakery_big_gingerhouse"],
+	"bits": ["bakery_bit_1", "bakery_bit_2", "bakery_bit_3", "bakery_bit_4", "bakery_bit_5", "bakery_bit_6"]
+},
+"freezer": {
+	"looks": [{"walls": "freezer_1", "patches": ["freezer_1_patch_1", "freezer_1_patch_2"], "decor": ["ham", "thermometer"]}, {"walls": "freezer_2", "patches": ["freezer_2_patch_1", "freezer_2_patch_2"], "decor": []}],
+	"obstacles": ["freezer_ice_blocks", "freezer_snowball", "freezer_crate", "freezer_shards", "freezer_tub"],
+	"big": ["freezer_big_crystals", "freezer_big_snowdrift", "freezer_big_sundae"],
+	"bits": ["freezer_bit_1", "freezer_bit_2", "freezer_bit_3", "freezer_bit_4", "freezer_bit_5", "freezer_bit_6"]
+}
+```
+
+The minibosses would drop `cobra_pepper`, `queens_cherry` and `golem_scoop`.
+
+To decide first: whether a run still has three biomes, picked from six, or more rooms.
+
 ## Room hazards
 
 These can't be killed and stop when the room is cleared. They belong to a room, not to an enemy group.

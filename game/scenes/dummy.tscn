@@ -23,7 +23,7 @@ texture = ExtResource("shadow")
 
 [node name="Sprite" type="Sprite2D" parent="."]
 texture = ExtResource("tex")
-offset = Vector2(0, -8)
+offset = Vector2(0, -12)
 
 [node name="DebugLabel" parent="." instance=ExtResource("label")]
 below = true

@@ -38,5 +38,10 @@ func _become(yolk: bool, health: float) -> void:
 	sprite.texture = YOLK_ART if yolk else SHELL_ART
 
 
+## Its new shell.
+func progress() -> float:
+	return 1.0 - _state_left / _stats.yolk_seconds if is_yolk else -1.0
+
+
 func debug_text() -> String:
 	return super() + ("\nNew shell in %.1f" % _state_left if is_yolk else "")

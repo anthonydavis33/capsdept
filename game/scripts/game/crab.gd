@@ -63,5 +63,9 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, GUARD_DISTANCE * _size, facing.angle() - half, facing.angle() + half, 16, GUARD_COLOR, 3.0)
 
 
+func is_weak() -> bool:
+	return state == State.OPEN
+
+
 func debug_text() -> String:
 	return super() + ("\nOpen" if state == State.OPEN else "")

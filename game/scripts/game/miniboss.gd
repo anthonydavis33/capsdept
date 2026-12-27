@@ -64,5 +64,9 @@ func _update_vitals(delta: float) -> void:
 	sprite.rotation = 0.12 * sin(_state_left * 9.0) if state == State.DIZZY else 0.0
 
 
+func _has_bar() -> bool:
+	return false
+
+
 func debug_text() -> String:
 	return super() + ("\nDizzy: takes extra damage" if state == State.DIZZY else "")

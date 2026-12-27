@@ -2,6 +2,7 @@ extends Area2D
 ## An ingredient on the floor. Touch it to collect it.
 
 const Data := preload("res://scripts/core/data.gd")
+const Feel := preload("res://scripts/game/feel.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 
 var item: String
@@ -23,11 +24,30 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	$Sprite.position.y = roundf(2.0 * sin(Time.get_ticks_msec() / 250.0))
+	queue_redraw()
 
 
-func _on_body_entered(_body: Node2D) -> void:
+## Better ingredients lie on a glow, and Prime ones sparkle.
+func _draw() -> void:
+	var quality := Data.quality_of(item)
+	if quality < 2:
+		return
+	var color := Data.QUALITY_COLORS[quality]
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
+	draw_circle(Vector2.ZERO, 15.0 + pulse, Color(color, 0.22))
+	draw_arc(Vector2.ZERO, 15.0 + pulse, 0.0, TAU, 28, Color(color, 0.7), 1.5)
+	if quality == 3:
+		for i in 4:
+			var spot := Vector2.from_angle(TAU * i / 4.0 + Time.get_ticks_msec() / 900.0) * 15.0
+			var arm := 2.0 + 2.5 * pulse
+			draw_line(spot - Vector2(arm, 0), spot + Vector2(arm, 0), color, 1.5)
+			draw_line(spot - Vector2(0, arm), spot + Vector2(0, arm), color, 1.5)
+
+
+func _on_body_entered(body: Node2D) -> void:
 	if count > 0:
 		_run.collect(item, count)
+		Feel.found(body, "+%d %s" % [count, Data.item_name(item)], Data.QUALITY_COLORS[Data.quality_of(item)])
 		count = 0
 		queue_free()
 

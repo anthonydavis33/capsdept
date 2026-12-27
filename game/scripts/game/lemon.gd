@@ -6,7 +6,7 @@ const Bomb := preload("res://scripts/game/bomb.gd")
 const Flame := preload("res://scripts/game/flame.gd")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const SWELL := 0.2
-const FLOOR_HALF := Vector2(13.0, 7.0) * 32.0
+const FLOOR_HALF := Vector2(18.0, 9.0) * 32.0
 const JUICE := Color(0.85, 0.85, 0.1, 0.6)
 const JUICE_INSIDE := Color(1.0, 1.0, 0.55, 0.7)
 

@@ -4,6 +4,7 @@
 	"shake_pixels": {"heaviest_hit": 7, "kill": 3.5, "last_kill": 7, "hurt": 11},
 	"shake_fade_seconds": 0.25,
 	"heavy_from_weight": 0.5,
+	"low_health": 0.3,
 	"number_seconds": 0.6,
 	"hurt_edge_seconds": 0.6,
 	"kill_fly_seconds": 0.13,

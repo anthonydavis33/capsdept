@@ -92,7 +92,7 @@ func _test_roll_misses() -> void:
 	key(KEY_S, false)
 	await until(tomato, Enemy.State.DIZZY)
 	check(player.vitals.health == 100.0, "stepping out of the lane dodges it")
-	check(tomato.global_position.x > at(12.5, 0).x and tomato.global_position.x < at(13.5, 0).x, "it only stops at the wall, even at an open door (%.2f)" % (tomato.global_position.x / TILE))
+	check(tomato.global_position.x > at(17.5, 0).x and tomato.global_position.x < at(18.5, 0).x, "it only stops at the wall, even at an open door (%.2f)" % (tomato.global_position.x / TILE))
 	await shot("tomato_dizzy")
 	tomato.take_hit(Hit.new(10.0))
 	check(lost(tomato) == 15.0, "dizzy, it takes half as much again (%s)" % lost(tomato))
@@ -119,17 +119,17 @@ func _test_dash_through_roll() -> void:
 func _test_crowd_at_wall() -> void:
 	var player := main.player
 	await clear_enemy()
-	player.global_position = at(-13, 0)
+	player.global_position = at(-18, 0)
 	var crowd: Array[Enemy] = []
-	for spot: Vector2 in [Vector2(-12.6, 0), Vector2(-12.8, 0.3), Vector2(-12.8, -0.3), Vector2(-12.6, 0)]:
+	for spot: Vector2 in [Vector2(-17.6, 0), Vector2(-17.8, 0.3), Vector2(-17.8, -0.3), Vector2(-17.6, 0)]:
 		crowd.append(still_enemy(at(spot.x, spot.y)))
 	await frames(60)
-	check(player.global_position.x > at(-13.2, 0).x, "a crowd can't shove you into a wall (%.2f)" % (player.global_position.x / TILE))
+	check(player.global_position.x > at(-18.2, 0).x, "a crowd can't shove you into a wall (%.2f)" % (player.global_position.x / TILE))
 	check(crowd[0].global_position.distance_to(crowd[3].global_position) > 0.5 * TILE, "and enemies spread out")
 	key(KEY_D, true)
 	await frames(30)
 	key(KEY_D, false)
-	check(player.global_position.x > at(-12, 0).x, "you can walk out of it")
+	check(player.global_position.x > at(-17, 0).x, "you can walk out of it")
 
 
 func _test_crate_in_the_way() -> void:
@@ -503,7 +503,7 @@ func _test_pearl_bounces() -> void:
 		await frames(1)
 		if not is_instance_valid(pearl) or pearl.is_queued_for_deletion():
 			break
-		check(absf(pearl.global_position.x - main.room.position.x) < 13.5 * TILE, "stays in the room")
+		check(absf(pearl.global_position.x - main.room.position.x) < 18.5 * TILE, "stays in the room")
 		if pearl._direction != ways.back():
 			ways.append(pearl._direction)
 	check(ways == ([Vector2.RIGHT, Vector2.LEFT, Vector2.RIGHT] as Array[Vector2]), "bounces off two walls (%s)" % [ways])
@@ -977,7 +977,7 @@ func _test_baron() -> void:
 	var way: PackedVector2Array = baron._way.duplicate()
 	check(way.size() == 4, "two bounces (%d)" % way.size())
 	for corner in way:
-		check(absf(corner.x - at(0, 0).x) < 13.5 * TILE and absf(corner.y - at(0, 0).y) < 7.5 * TILE, "the whole way is in the room")
+		check(absf(corner.x - at(0, 0).x) < 18.5 * TILE and absf(corner.y - at(0, 0).y) < 7.5 * TILE, "the whole way is in the room")
 	await until(baron, Enemy.State.DIZZY)
 	check(baron.global_position.distance_to(way[3]) < 6.0, "he ends up where the line did (%.1f)" % baron.global_position.distance_to(way[3]))
 	check(player.vitals.health <= 78.0, "standing on the line costs 22 (%s)" % player.vitals.health)
@@ -1062,7 +1062,7 @@ func _test_practice_turns() -> void:
 
 func _test_debug_text() -> void:
 	await tap(KEY_F1)
-	check(not DebugLabel.shown and not (main.player.get_node("DebugLabel") as CanvasLayer).visible, "F1 hides debug text")
+	check(DebugLabel.shown and (main.player.get_node("DebugLabel") as CanvasLayer).visible, "F1 shows debug text")
 	await tap(KEY_F1)
-	check(DebugLabel.shown, "F1 shows it again")
+	check(not DebugLabel.shown, "F1 hides it again")
 	main.player.vitals.heal(1000.0)

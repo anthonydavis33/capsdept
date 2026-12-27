@@ -12,7 +12,7 @@ const LOCKED_COLOR := Color(1.0, 0.15, 0.1, 0.45)
 const ROLL_RADIUS := 22.0  # pixels. A bit more than his body, so he never sticks in a wall.
 const LONGEST := 2000.0
 const SPIN := 14.0
-const FLOOR_HALF := Vector2(13.0, 7.0) * 32.0
+const FLOOR_HALF := Vector2(18.0, 9.0) * 32.0
 
 var _line: PathLine
 var _way: PackedVector2Array  # in the world. He is on the way to the second one.

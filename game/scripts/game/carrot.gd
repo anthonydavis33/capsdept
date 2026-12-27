@@ -93,5 +93,9 @@ func _draw() -> void:
 	draw_circle(Vector2(-2, -3), 5.0, DIRT_LIGHT)
 
 
+func is_weak() -> bool:
+	return state == State.OPEN
+
+
 func debug_text() -> String:
 	return super() + ("" if is_under() else "\nStuck")

@@ -35,6 +35,7 @@ func _run() -> void:
 	await _test_dessert_dash()
 	await _test_dummy()
 	await _test_new_reaction()
+	await _test_hud()
 	await _test_death_keeps_run()
 	DirAccess.remove_absolute(SAVE)
 	finish("GAME")
@@ -90,9 +91,9 @@ func _test_move_and_aim() -> void:
 
 
 func _test_shot_stops_at_wall() -> void:
-	main.player.global_position = at(12, 1)  # not level with the door
+	main.player.global_position = at(17, 1)  # not level with the door
 	await frames(30)
-	await point_at(screen(at(14, 1)))
+	await point_at(screen(at(19, 1)))
 	await button(true)
 	await button(false)
 	var farthest := 0.0
@@ -101,7 +102,7 @@ func _test_shot_stops_at_wall() -> void:
 			farthest = maxf(farthest, node.global_position.x)
 		await frames(1)
 	await frames(10)
-	check(farthest > at(12, 0).x and farthest < at(13.6, 0).x, "a shot stops at the wall (%.2f)" % ((farthest - at(0, 0).x) / TILE))
+	check(farthest > at(17, 0).x and farthest < at(18.6, 0).x, "a shot stops at the wall (%.2f)" % ((farthest - at(0, 0).x) / TILE))
 
 
 func click_at(spot: Vector2, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
@@ -249,13 +250,13 @@ func _test_dodge() -> void:
 	await tap(KEY_SPACE)
 	await frames(5)
 	check(player.global_position.distance_to(here) < 0.01, "can't dash again yet")
-	player.global_position = at(12, 3)
+	player.global_position = at(17, 3)
 	await frames(60)
 	key(KEY_D, true)
 	await tap(KEY_SPACE)
 	await frames(15)
 	key(KEY_D, false)
-	check(player.global_position.x < at(13.3, 0).x, "can't dash through walls")
+	check(player.global_position.x < at(18.3, 0).x, "can't dash through walls")
 
 
 func _test_secondary() -> void:
@@ -352,9 +353,9 @@ func _test_pot_lid() -> void:
 	check(lost(first) == 24.0 and lost(second) == 24.0, "and again on the way back (%s, %s)" % [lost(first), lost(second)])
 	check(not is_instance_valid(player._lid), "then it's caught")
 	await clear_enemy()
-	player.global_position = at(12, 1)
+	player.global_position = at(17, 1)
 	await frames(30)
-	await point_at(screen(at(14, 1)))
+	await point_at(screen(at(19, 1)))
 	await click(MOUSE_BUTTON_RIGHT)
 	await frames(30)
 	check(not is_instance_valid(player._lid), "a wall sends it back too")
@@ -478,6 +479,34 @@ func _test_dessert_dash() -> void:
 	key(KEY_D, false)
 	check(player.global_position.x > enemy.global_position.x, "the dash goes through the enemy")
 	check(enemy.vitals.stacks("poison") >= 1, "and poisons it")
+
+
+## What you need to know is shown in the world, by the HUD, or on the map screen.
+func _test_hud() -> void:
+	var player := main.player
+	player.global_position = at(0, 0)
+	var tomato := still_enemy(at(5, 0))
+	check(not tomato.is_weak(), "it's fine")
+	tomato.state = Enemy.State.DIZZY
+	check(tomato.is_weak(), "dizzy, it shows stars")
+	await frames(50)
+	check(main.status._you.modulate.a == 1.0, "the HUD shows")
+	# The screen has another shape without a window, so go to wherever the HUD is.
+	player.set_physics_process(false)
+	player.global_position = root.get_canvas_transform().affine_inverse() * main.status._you.get_global_rect().get_center()
+	await frames(30)
+	player.set_physics_process(true)
+	check(main.status._you.modulate.a < 0.5 and main.status._gear.modulate.a == 1.0, "what covers you fades")
+	player.global_position = main.room.position + main.room.get_node("CookingStation").position + Vector2(0, 45)
+	await frames(3)
+	var seen := root.get_visible_rect()
+	check(main.prompt.visible and seen.encloses(main.prompt.get_global_rect()), "the prompt is on the screen")
+	check(main.prompt.get_global_rect().get_center().distance_to(player.get_global_transform_with_canvas().origin) < 130.0, "and next to you")
+	await tap(KEY_TAB)
+	await frames(2)
+	check(main.pack.is_visible_in_tree() and main.pack._list.get_child_count() > 3, "Tab shows your meal and the keys")
+	await tap(KEY_TAB)
+	await clear_enemy()
 
 
 func _test_dummy() -> void:

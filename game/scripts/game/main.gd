@@ -20,13 +20,14 @@ const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
 const BossDoor := preload("res://scripts/game/boss_door.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const BossBar := preload("res://scripts/game/boss_bar.gd")
+const Pack := preload("res://scripts/game/pack.gd")
+const Status := preload("res://scripts/game/status.gd")
 const Minimap := preload("res://scripts/game/minimap.gd")
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
-const CAMERA_OFFSET := Vector2(-124, 40)  # leaves space for the text on the left
 const SLIDE_SECONDS := 0.25
-const BAG_LINES := 7  # kinds of ingredient listed, so the text stays clear of the map
+const PROMPT_ABOVE := 46.0
+const PROMPT_TOP := 70.0  # higher than this, it goes below you instead
 const MESSAGE_SECONDS := 4.0
-const KEYS := "WASD move   Mouse aim   Left mouse primary   Right mouse secondary   Space dash   Q potion   Tab map\n"
 
 @export var save_path := "user://save.json"
 
@@ -46,8 +47,8 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var world: Node2D = $World
 @onready var camera: Camera2D = $World/Camera
 @onready var station: Station = $StationLayer/Station
-@onready var info: Label = $Hud/Info
-@onready var keys: Label = $Hud/Keys
+@onready var status: Status = $Hud/Status
+@onready var pack: Pack = $Hud/BigMap/Pack
 @onready var message: Label = $Hud/Message
 @onready var prompt: Label = $Hud/Prompt
 @onready var minimap: Minimap = $Hud/Minimap
@@ -61,6 +62,8 @@ var _extras_before := 0  # when the stockpot was opened
 func _ready() -> void:
 	feel.setup(camera)
 	SaveFile.restore(run, save_path)
+	status.run = run
+	pack.run = run
 	station.setup(run.cooking)
 	station.closed.connect(_show_station.bind(false))
 	mycelium_menu.setup(run)
@@ -102,11 +105,12 @@ func _start_plan(new_plan: FloorPlan, cell: Vector2i) -> void:
 	player = PLAYER_SCENE.instantiate()
 	player.setup(run)
 	player.died.connect(_on_player_died)
+	status.player = player
 	room = _add_room(cell)
 	player.position = room.position + Vector2(0, 2) * Data.TILE_PIXELS
 	world.add_child(player)
 	player.vitals.saved.connect(say.bind("You smell cinnamon, and get back up!"))
-	camera.position = room.position + CAMERA_OFFSET
+	camera.position = room.position
 	_arrive(cell)
 
 
@@ -154,18 +158,13 @@ func _arrive(cell: Vector2i) -> void:
 		player.vitals.heal(player.vitals.max_health)
 		run.hold(run.home_secondary)  # puts back what was only tried in practice
 	_show_map()
-	keys.text = KEYS
-	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "E use   F1 debug text   F2 enemies on/off   F3 add ingredients   F4 next secondary   F5 hit effects on/off   F6 next enemy   F7 next miniboss   F8 add Spores"
-	elif not run.in_dungeon:
-		keys.text += "E cook, switch chef or take a weapon   F1 debug text"
-	else:
-		keys.text += "E swap weapon, or use what you're next to   F1 debug text"
-
 
 func _show_map() -> void:
 	minimap.show_floor(plan, here)
 	big_map.show_floor(plan, here)
+	pack.show_room(plan, room.info)
+	var spore := plan.boss_spore if room.info.kind == FloorPlan.Kind.BOSS else plan.spore
+	status.level = spore.get("level", 0) if run.in_dungeon else 0
 
 
 ## Some cleared rooms fill up again. The map shows which.
@@ -173,7 +172,7 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 	var filled := plan.refill(_rng, here, came_from)
 	var lines: Array[String] = []
 	if here == FloorPlan.ENTRANCE and not plan.spore.is_empty():
-		lines.append("Level %d." % plan.spore.level)  # the info text has the modifiers
+		lines.append("Level %d." % plan.spore.level)  # the map screen has the modifiers
 		if Spore.has_secret(plan.spore):
 			lines.append(Spore.secret_text(plan.spore))
 	if new_biome:
@@ -221,7 +220,7 @@ func _walk(side: Vector2i) -> void:
 	# Just inside the opposite door.
 	var arrival := room.position - Vector2(side * (Room.HALF - Vector2i.ONE)) * Data.TILE_PIXELS
 	var slide := create_tween().set_parallel()
-	slide.tween_property(camera, "position", room.position + CAMERA_OFFSET, SLIDE_SECONDS)
+	slide.tween_property(camera, "position", room.position, SLIDE_SECONDS)
 	slide.tween_property(player, "position", arrival, SLIDE_SECONDS)
 	await slide.finished
 	old.queue_free()
@@ -390,8 +389,22 @@ func _process(delta: float) -> void:
 	message.visible = _message_left > 0.0
 	prompt.text = _prompt_text()
 	prompt.visible = prompt.text != ""
-	info.text = "\n".join(_info_lines())
-	$Hud/Icons.chef = run.chef
+	if prompt.visible:
+		_place_prompt()
+	Feel.badly_hurt(player.vitals.health / player.vitals.max_health)
+
+
+## Above the thing it is about, or below you if that is too high up.
+func _place_prompt() -> void:
+	var usable := room.usable_nearby()
+	var you := player.get_global_transform_with_canvas().origin
+	var spot := you if usable == null else usable.get_global_transform_with_canvas().origin
+	prompt.reset_size()
+	var y := spot.y - PROMPT_ABOVE - prompt.size.y
+	if y < PROMPT_TOP:
+		y = you.y + 26.0
+	var most := get_viewport().get_visible_rect().size.x - prompt.size.x - 8.0
+	prompt.position = Vector2(clampf(spot.x - prompt.size.x / 2.0, 8.0, most), y).round()
 
 
 func _prompt_text() -> String:
@@ -399,60 +412,6 @@ func _prompt_text() -> String:
 		return "E: leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
 	var usable := room.usable_nearby()
 	return "" if usable == null else usable.prompt()
-
-
-func _info_lines() -> Array[String]:
-	var vitals := player.vitals
-	var lines: Array[String] = []
-	if vitals.is_dead():
-		lines.append("Knocked out")
-	else:
-		lines.append("Health %d / %d" % [ceili(vitals.health), roundi(vitals.max_health)])
-		if vitals.shield > 0.0:
-			lines[0] += "  + %d shield" % ceili(vitals.shield)
-	lines.append("%s + %s" % [run.weapon("main_dish").name, run.weapon("appetizer").name])
-	if player.blocks > 0:
-		lines.append("Blocks the next hit" if player.blocks == 1 else "Blocks the next %d hits" % player.blocks)
-	lines.append("Dash ready" if player.dodge_wait <= 0.0 else "Dash in %.1f s" % player.dodge_wait)
-	lines.append("Potions %d" % run.potions + ("  (active %.0f s)" % ceilf(run.potion_left) if run.potion_left > 0.0 else ""))
-	lines.append("No meal" if run.cooking.meal.is_empty() else "")
-	lines.append_array(run.cooking.meal_names())
-	if not run.in_dungeon:
-		lines.append("")
-		for planted: Dictionary in [run.planted, run.planted_boss]:
-			if not planted.is_empty():
-				lines.append("Planted: %s" % Spore.title(planted))
-	if run.in_dungeon:
-		lines.append("")
-		var spore := plan.boss_spore if room.info.kind == FloorPlan.Kind.BOSS else plan.spore
-		if not spore.is_empty():
-			lines.append("Level %d: %s" % [spore.level, Spore.mod_names(spore, true)])
-		if room.info.mod != "":
-			lines.append("Here: %s" % Data.spores.mods[room.info.mod].name)
-		if not run.spore_bag.is_empty():
-			lines.append("Spores: %d" % run.spore_bag.size())
-		lines.append("Bag: %d" % run.bag_size())
-		lines.append(_bag_summary())
-	return lines
-
-
-## The ingredients you have most of, then how many are Prime, so a full bag still fits.
-func _bag_summary() -> String:
-	var counts := {}
-	var prime := 0
-	for item in run.bag:
-		var ingredient: String = Data.ingredient_of(item).name
-		counts[ingredient] = counts.get(ingredient, 0) + run.bag[item]
-		if Data.quality_of(item) == 3:
-			prime += run.bag[item]
-	var parts: Array[String] = []
-	var names := counts.keys()
-	names.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b] or (counts[a] == counts[b] and a < b))
-	for ingredient: String in names.slice(0, BAG_LINES):
-		parts.append("%s %d" % [ingredient, counts[ingredient]])
-	if names.size() > BAG_LINES:
-		parts.append("%d other kinds" % (names.size() - BAG_LINES))
-	return ", ".join(parts) + (" (%d Prime)" % prime if prime > 0 else "")
 
 
 func _show_station(open: bool) -> void:
