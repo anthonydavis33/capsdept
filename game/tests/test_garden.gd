@@ -1,5 +1,5 @@
 extends "res://tests/scene_test.gd"
-## Rooms that are grown from their walls: maps with high ground, the way out, and Button's animations.
+## Rooms that are grown from their walls: maps with high ground, the way out, and the chefs' animations.
 ## Must print GARDEN OK.
 
 const Data := preload("res://scripts/core/data.gd")
@@ -157,37 +157,40 @@ func _test_enemies() -> void:
 
 func _test_animations() -> void:
 	await enter_map("", false, "open")
+	for chef: String in Data.chefs:
+		main.run.choose_chef(chef)
+		await _test_moves(chef)
+	main.run.choose_chef("button")
+
+
+func _test_moves(chef: String) -> void:
 	var player := main.player
-	var moves: Dictionary = Data.moves.button
+	var moves: Dictionary = Data.moves[chef]
 	var is_in := func(move: String) -> bool:
 		var row := player.sprite.frame / Fighter.DIRECTIONS
 		return row >= moves[move].row and row < moves[move].row + moves[move].frames
 	player.position = spot(0, 3)
 	await frames(20)
-	check(is_in.call("idle"), "breathes")
+	check(player.sprite.texture == Data.chef_art(chef) and is_in.call("idle"), chef + " breathes")
 	await point_at(screen(spot(12, 3)))
 	key(KEY_D, true)
 	var seen := {}
 	for i in 40:
 		await frames(1)
 		seen[player.sprite.frame] = true
-	check(is_in.call("run") and seen.size() >= 8, "runs (%d pictures)" % seen.size())
+	check(is_in.call("run") and seen.size() >= 8, "%s runs (%d pictures)" % [chef, seen.size()])
 	await tap(KEY_SPACE)
 	await frames(2)
-	check(is_in.call("dash"), "dashes")
+	check(is_in.call("dash"), chef + " dashes")
 	key(KEY_D, false)
 	await frames(40)
 	player._hurt_safe = 0.0
 	player._safe_left = 0.0
 	player.take_hit(Hit.new(5.0))
 	await frames(3)
-	check(is_in.call("hurt"), "flinches")
+	check(is_in.call("hurt"), chef + " flinches")
 	await frames(40)
-	check(is_in.call("idle"), "and calms down")
-	for chef: String in ["portobello", "enoki", "button"]:
-		main.run.choose_chef(chef)
-		await frames(3)
-		check(player.sprite.texture == Data.chef_art(chef) and player.sprite.frame < player.sprite.hframes * player.sprite.vframes, chef + " can be shown")
+	check(is_in.call("idle"), chef + " calms down")
 
 
 func _test_way_home() -> void:

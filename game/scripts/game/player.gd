@@ -18,7 +18,6 @@ const BLINK_SECONDS := 0.06
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
 const HAND := Vector2(0, -17)  # only where the weapon is drawn, not where shots start
-const HAND_SIDE := 7.0  # the right hand, seen from the front or the back
 const BUBBLE_MIDDLE := Vector2(0, -20)
 const BACKWARDS := -0.35  # aiming this much away from where you go
 const CHEST := Attacks.CHEST
@@ -324,7 +323,7 @@ func _show_weapon() -> void:
 	held.texture = Data.weapon_art(run.weapon_id(dish))
 	held.offset.x = held.texture.get_width() / 2.0 + 9.0
 	held.visible = dish == PRIMARY or run.weapon(dish).kind in ["swing", "charge"]
-	held.position = HAND + Vector2(-HAND_SIDE * aim_direction.y, 0)
+	held.position = HAND + Vector2(-Data.moves.hand_side[run.chef] * aim_direction.y, 0)  # the right hand
 	held.rotation = aim_direction.angle()
 	held.show_behind_parent = aim_direction.y < -0.4
 	if _swing_shown > 0.0 and run.weapon(dish).kind == "swing":
