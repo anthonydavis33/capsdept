@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/core/run_state.gd")
 const Station := preload("res://scripts/game/station.gd")
 const SPORE_ART := preload("res://art/ui/spore.png")
 const BUTTON := Color(0.16, 0.24, 0.36)
+const BOSS_BUTTON := Color(0.38, 0.15, 0.19)
 const EMPTY := Color(0.13, 0.135, 0.16)
 const DANGER := Color(1.0, 0.55, 0.45)
 const REWARD := Color(0.6, 0.95, 0.6)
@@ -40,7 +41,7 @@ func setup(run: RunState) -> void:
 	page.add_theme_constant_override("separation", 10)
 	margin.add_child(page)
 	page.add_child(_label("The Mycelium", 26))
-	page.add_child(_label("Plant a Spore, and your next dungeon grows from it. Each works once, win or lose. Without one, you get the regular dungeon.", 15, SOFT))
+	page.add_child(_label("Plant a Spore, and your next dungeon grows from it. A boss Spore changes the Critic instead. Each works once, win or lose.", 15, SOFT))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 28)
 	columns.size_flags_vertical = SIZE_EXPAND_FILL
@@ -108,36 +109,50 @@ func refresh() -> void:
 	_show_food()
 
 
-## The highest level first, and among those the best quality.
+## The highest level first, and among those the best quality. Boss Spores come last.
 func _show_spores() -> void:
 	_spores_title.text = "No Spores left. Minibosses drop them." if _run.spores.is_empty() else "Your Spores. Click one to plant it."
 	var order := range(_run.spores.size())
 	order.sort_custom(func(a: int, b: int) -> bool:
 		var one := _run.spores[a]
 		var other := _run.spores[b]
-		return one.level * 10 + one.mods.size() > other.level * 10 + other.mods.size())
+		return _rank(one) > _rank(other))
 	for index: int in order:
 		var spore := _run.spores[index]
-		spore_list.add_child(_button(SPORE_ART, "%s\n%s" % [Spore.title(spore), Spore.mod_names(spore)], BUTTON, _change.bind(_run.plant.bind(index))))
+		spore_list.add_child(_button(SPORE_ART, "%s\n%s" % [Spore.title(spore), Spore.mod_names(spore)], BOSS_BUTTON if Spore.is_boss(spore) else BUTTON, _change.bind(_run.plant.bind(index))))
+
+
+	if _run.deepest() < int(Data.spores.highest):
+		spore_list.add_child(_label("To find any above level %d, beat the Critic with a level %d Boss Spore. Beating all three minibosses in one run always gives you a Boss Spore." % [_run.deepest(), _run.deepest()], 14, SOFT))
+
+
+func _rank(spore: Dictionary) -> int:
+	return spore.level * 10 + spore.mods.size() - (1000 if Spore.is_boss(spore) else 0)
 
 
 func _show_planted() -> void:
-	var spore := _run.planted
-	if spore.is_empty():
-		planted_box.add_child(_label("Nothing planted", 18))
-		planted_box.add_child(_label("The regular dungeon is behind the left door. Its minibosses drop level 1 Spores.", 15, SOFT))
-		return
+	if _run.planted.is_empty():
+		planted_box.add_child(_label("Regular dungeon", 18))
+		planted_box.add_child(_label("No Spore is planted for the left door. The regular minibosses drop level 1 Spores.", 15, SOFT))
+	else:
+		_show_one(_run.planted, Spore.level_text(_run.planted.level), _run.dig_up)
+	if not _run.planted_boss.is_empty():
+		planted_box.add_child(HSeparator.new())
+		_show_one(_run.planted_boss, Spore.boss_text(_run.planted_boss), _run.dig_up_boss)
+
+
+func _show_one(spore: Dictionary, about: String, dig_up: Callable) -> void:
 	planted_box.add_child(_label("Planted: " + Spore.title(spore), 18))
-	planted_box.add_child(_label(Spore.level_text(spore.level), 15, SOFT))
+	planted_box.add_child(_label(about, 15, SOFT))
 	for id: String in Spore.known_mods(spore):
-		var mod: Dictionary = Data.spores.mods[id]
+		var mod := Spore.mod(id)
 		planted_box.add_child(_label(mod.name, 17))
 		planted_box.add_child(_label(mod.danger + ",", 15, DANGER))
-		planted_box.add_child(_label("but %s." % mod.reward, 15, REWARD))
+		planted_box.add_child(_label(("and %s." if Spore.is_boss(spore) else "but %s.") % mod.reward, 15, REWARD))
 	if Spore.has_secret(spore):
 		planted_box.add_child(_label(Spore.HIDDEN, 17))
 		planted_box.add_child(_label("You'll find out once you go in.", 15, SOFT))
-	planted_box.add_child(_button(SPORE_ART, "Dig it up again", EMPTY, _change.bind(_run.dig_up)))
+	planted_box.add_child(_button(SPORE_ART, "Dig it up again", EMPTY, _change.bind(dig_up)))
 
 
 func _show_food() -> void:

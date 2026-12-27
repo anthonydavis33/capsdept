@@ -22,6 +22,7 @@ class RoomInfo:
 	var layout: String  # a scene in scenes/rooms
 	var depth := 0  # rooms from the kitchen
 	var elite := false  # tougher group, better drops
+	var mod := ""  # one more modifier, only for this elite room
 	var doors: Array[Vector2i] = []
 	var cleared := true
 	var visited := false
@@ -41,6 +42,7 @@ class RoomInfo:
 var rooms: Dictionary[Vector2i, RoomInfo] = {}
 var spore := {}  # what it grew from, or {} for the regular dungeon
 var rules := Spore.rules({})
+var boss_spore := {}  # see add_boss
 
 
 ## The two rooms that never change.
@@ -71,6 +73,7 @@ static func with_dungeon(rng: RandomNumberGenerator, from_spore: Dictionary = {}
 		for i in SCATTERS:
 			if plan._scatter_biomes(rng, pulls.duplicate()) and plan._place_ends(rng) and plan._place_elites(rng):
 				plan._pick_layouts(rng)
+				plan._give_elites_mods(rng)
 				return plan
 			plan._forget_places()
 	return null
@@ -90,13 +93,24 @@ func _forget_places() -> void:
 
 
 ## The dining room behind the big door. No doors: you win or you don't.
-func add_boss() -> void:
+func add_boss(from_spore: Dictionary = {}) -> void:
+	boss_spore = from_spore
 	rooms[BOSS_CELL] = RoomInfo.new(Kind.BOSS, "dining")
 	rooms[BOSS_CELL].cleared = false
 
 
 func has_mod(id: String) -> bool:
 	return id in rules.mods
+
+
+## In the hardest dungeons every elite room has one, other than those the whole dungeon has.
+func _give_elites_mods(rng: RandomNumberGenerator) -> void:
+	var left: Array = Data.spores.elite_mods.filter(func(id: String) -> bool: return not has_mod(id))
+	if not rules.elite_mods or left.is_empty():
+		return
+	for cell in dungeon_cells():
+		if rooms[cell].elite:
+			rooms[cell].mod = left[rng.randi() % left.size()]
 
 
 func beat_every_miniboss() -> bool:

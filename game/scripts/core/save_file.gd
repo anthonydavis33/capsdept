@@ -18,8 +18,9 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 	for item in run.fed:
 		stock[item] = stock.get(item, 0) + 1
 	var spores := run.spores.duplicate()
-	if not run.planted.is_empty():
-		spores.append(run.planted)
+	for planted: Dictionary in [run.planted, run.planted_boss]:
+		if not planted.is_empty():
+			spores.append(planted)
 	var content := {
 		"version": 1,
 		"stock": stock,
@@ -31,6 +32,7 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
 		"critic_wins": run.critic_wins,
+		"boss_level": run.boss_level,
 		"spores": spores,
 	}
 	# Written beside the old save first, so a crash can't leave half a file.
@@ -56,7 +58,9 @@ static func restore(run: RunState, path: String) -> bool:
 	var content: Dictionary = json.data
 	run.critic_wins = maxi(int(content.get("critic_wins", 0)), 0)
 	run.spores.clear()
+	run.boss_level = clampi(int(content.get("boss_level", 0)), 0, int(Data.spores.highest))
 	run.use_spore()
+	run.use_boss_spore()
 	for saved: Variant in content.get("spores", []):
 		var spore := Spore.restored(saved)
 		if not spore.is_empty():

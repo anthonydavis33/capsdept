@@ -14,6 +14,7 @@ const SECONDARY_SHOWN := 0.25
 const CHEST := Attacks.CHEST
 const SWING_SHOWN := Attacks.SWING_SHOWN
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
+const SAVED_SECONDS := 1.5  # nothing can hurt you after a second wind
 const BUFFER_SECONDS := 0.2
 const HELD_COLOR := Color(1.0, 0.75, 0.35)
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
@@ -61,6 +62,7 @@ func _ready() -> void:
 	run.cooking.eaten.connect(_on_eaten)
 	_on_eaten()
 	run.cooking.improved.connect(_apply_meal)
+	vitals.saved.connect(_on_saved)
 	run.loadout_changed.connect(_on_loadout_changed)
 	_on_loadout_changed()
 
@@ -95,6 +97,7 @@ func _on_loadout_changed() -> void:
 func _apply_meal() -> void:
 	vitals.set_max_health(run.stat("max_health"))
 	vitals.armor = run.stat("armor")
+	_ready_last_chance()
 
 
 func _on_eaten() -> void:
@@ -103,7 +106,27 @@ func _on_eaten() -> void:
 	start_room()
 
 
+func _ready_last_chance() -> void:
+	vitals.last_chance = 0.0 if run.second_wind_used else run.stat("second_wind")
+
+
+func _on_saved() -> void:
+	run.second_wind_used = true
+	_hurt_safe = SAVED_SECONDS
+	Feel.sound("block", 0.6)
+
+
+## Finishes off whoever is weak enough, but only with a hit that hurt.
+func deal(hit: Hit, victim: Node2D) -> void:
+	var before: float = victim.vitals.health
+	super(hit, victim)
+	var line: float = run.stat("finish") / 100.0
+	if line > 0.0 and victim.vitals.health < before and victim.has_method("finish"):
+		victim.finish(line)
+
+
 func start_room() -> void:
+	_ready_last_chance()
 	blocks = int(run.stat("room_block"))
 	let_go()
 

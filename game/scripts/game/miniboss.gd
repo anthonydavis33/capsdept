@@ -21,6 +21,10 @@ func _can_freeze() -> bool:
 	return false
 
 
+func _finish_share() -> float:
+	return 0.5
+
+
 func _pace() -> float:
 	return (1.0 + super()) / 2.0
 

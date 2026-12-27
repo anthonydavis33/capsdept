@@ -121,19 +121,29 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **The Mycelium and its Spores** (numbers are first guesses, in `spores.json`)
 - The dungeon grows out of a fungus under the kitchen floor. It sleeps until the Critic is beaten for the first time, which also gives the first Spore.
-- Plant a Spore at the mushrooms in the kitchen, and the next dungeon grows from it. It's used up when you go in, win or lose. Without one you get the regular dungeon, always. Facing the Critic doesn't use it, and he doesn't change yet.
-- Levels go up to 5 for now. Enemies have 10, 20, 35, 50 and 70% more health, and hit 10% harder from level 3 and 20% at level 5. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
+- Plant a Spore at the mushrooms in the kitchen, and the next dungeon grows from it. It's used up when you go in, win or lose. Without one you get the regular dungeon, always. Facing the Critic doesn't use it, and only a boss Spore changes him.
+- Levels go up to 10. Enemies have 10, 20, 35, 50 and 70% more health at levels 1 to 5, and 100, 130, 160, 190 and 230% at 6 to 10. They hit 10% harder from level 3, 20% at 5, 35% from 6, 50% from 8 and 70% at 10. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
+- From level 6 minibosses are furious from the start. From level 8 a Spore has at least two modifiers, and every elite room gets one more of its own (Volatile, Caffeinated or Crowded). At level 10 a Spore always has three.
+- Spores above level 5 can't be found until the Critic is beaten with a boss Spore of level 5 or higher.
 - A Spore's quality is its number of modifiers: Table 1, Choice 2, Prime 3. Each makes the dungeon harder in one way and better in another. The third one is "???" until you go in.
 - Overgrown: at least half the rooms are one biome / its enemies drop more. Restless: twice as many rooms fill again / with full drops. Twin: two minibosses per lair, each with 70% health / both drop their ingredient. Volatile: enemies burst 0.9 seconds after they die, which hurts other enemies too / three times the weapon drops. Famine: no stockpots / better quality. Caffeinated: enemies are 25% faster and rest less, but show their attacks just as long / more drops. Crowded: two more enemies per fight / they all drop something. Uncharted: the map only shows where you are / a Spore in every elite room.
 - Feed it up to three ingredients, and it grows more of the biome they come from. Better ones pull harder: Shore is about 6 of 18 rooms normally, 7.5 with three Table ones and 9 with three Prime ones. The rest of the map stays secret.
 - Every miniboss lair leaves a Spore of the dungeon's level, 30% of the time one higher, and the third lair in a run always gives one higher. Elite rooms leave one 25% of the time. The regular dungeon drops level 1. Dying keeps a random half of the Spores you found, rounded up.
-- Later: levels 6 to 10, which need a win against a modified Critic, and Spores for bosses.
 
-**Rare ingredients** only drop from level 5: always from a miniboss, 12% from enemies in elite rooms and 3% from others. They come from no biome, so they can't be fed to the Mycelium.
+**Boss Spores** (numbers are first guesses, `boss_mods` in `spores.json`)
+- The third miniboss lair in a run always leaves one of the dungeon's level, and the others 20% of the time.
+- Planted at the Mycelium like the others, next to one for the dungeon. It makes the next fight with the Critic harder, and is used up when you go in, win or lose.
+- He gets 60% of the extra health enemies have at that level, so 8520 at level 5 and 14280 at level 10, and all of the extra damage. From level 6 he is furious from the start.
+- Impatient: rests half as long / two more ingredients. Picky: sends back one more dish at a time / another Spore. Crosscut: his knife cuts two ways at once / two more ingredients. Vintage: a ring of wine follows his fork and knife / a weapon, one you don't own if there is one. Flambé: fire burns for 2.5 seconds where his fork came down / two more ingredients. Company: he brings a miniboss with 60% health / it drops its own ingredient.
+- Winning leaves one more Prime ingredient for every two levels, a dungeon Spore one level higher, and Prime rare ingredients: 1 from level 5, 2 from level 8 and 3 at level 10.
+
+**Rare ingredients** only drop from level 5, and the last two from level 8: always from a miniboss, 12% from enemies in elite rooms and 3% from others. They come from no biome, so they can't be fed to the Mycelium.
 - Ice: the frost flavor chills everyone around the moment.
 - Saffron: a form whose moment is each kill, which also heals you a little.
 - Truffle Oil: every form and flavor in its dish counts as 1, 2 or 3 levels better. Alone it does nothing in an attack.
 - Dark Chocolate: a lot of damage, for 20 to 30 less health. Health never goes below 10.
+- Aged Steak: your hits finish enemies below 8, 12 or 16% health. Half that for minibosses, and never the Critic.
+- Cinnamon: once per run, you get back up with 25, 35 or 50 health instead of being knocked out.
 
 **Minibosses** (numbers are first guesses)
 - Each always drops its own ingredient, found nowhere else, plus the extras of an elite. They can't be shoved, scared or made tipsy, and honey barely holds them. At half health they get furious. They get 10% more health per room of depth, half of what others get.

@@ -39,6 +39,8 @@ var _rng := RandomNumberGenerator.new()
 var _message_left := 0.0
 var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
+var _boss_spore_before := {}  # when the Mycelium was opened
+var _deepest_before := 0  # when facing the Critic
 var _extras_before := 0  # when the stockpot was opened
 
 @onready var world: Node2D = $World
@@ -103,6 +105,7 @@ func _start_plan(new_plan: FloorPlan, cell: Vector2i) -> void:
 	room = _add_room(cell)
 	player.position = room.position + Vector2(0, 2) * Data.TILE_PIXELS
 	world.add_child(player)
+	player.vitals.saved.connect(say.bind("You smell cinnamon, and get back up!"))
 	camera.position = room.position + CAMERA_OFFSET
 	_arrive(cell)
 
@@ -139,7 +142,12 @@ func _arrive(cell: Vector2i) -> void:
 	room.enter(player)
 	if room.info.kind == FloorPlan.Kind.BOSS:
 		var boss: Dictionary = Data.balance.enemies[Data.balance.boss.kind]
-		say("%s, %s! Smash the plates of the dishes he sends back." % [boss.name, boss.title])
+		var lines: Array[String] = []
+		if not plan.boss_spore.is_empty():
+			lines.append(("Level %d. %s" % [plan.boss_spore.level, Spore.secret_text(plan.boss_spore)]).strip_edges())
+		lines.append("%s, %s!" % [boss.name, boss.title])
+		lines.append("He brought %s!" % room.enemies[0]._stats.name if room.enemies.size() > 1 else "Smash the plates of the dishes he sends back.")
+		say(" ".join(lines))
 	elif run.in_dungeon and is_new:
 		_open_new_room(came_from, new_biome)
 	if room.info.kind == FloorPlan.Kind.KITCHEN:
@@ -167,7 +175,7 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 	if here == FloorPlan.ENTRANCE and not plan.spore.is_empty():
 		lines.append("Level %d." % plan.spore.level)  # the info text has the modifiers
 		if Spore.has_secret(plan.spore):
-			lines.append("The ??? was %s!" % Data.spores.mods[plan.spore.mods[-1]].name)
+			lines.append(Spore.secret_text(plan.spore))
 	if new_biome:
 		lines.append("You've found the %s." % Data.biomes[room.info.biome].name)
 	if room.info.kind == FloorPlan.Kind.SAFE:
@@ -179,7 +187,7 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 		else:
 			lines.append("%s and %s!" % [bosses[0].name, bosses[1].name])
 	elif room.info.elite:
-		lines.append("Elite room: tougher enemies, better ingredients.")
+		lines.append("Elite room: tougher enemies, better ingredients." if room.info.mod == "" else "%s elite room: %s." % [Data.spores.mods[room.info.mod].name, Data.spores.mods[room.info.mod].danger.to_lower()])
 	elif not filled.is_empty():
 		lines.append("Something is moving again in %s." % ("a room behind you" if filled.size() == 1 else "rooms behind you"))
 	elif here == FloorPlan.ENTRANCE and plan.spore.is_empty():
@@ -194,10 +202,12 @@ func _on_door_used(side: Vector2i) -> void:
 	_walk(side)
 
 
-## Through the big door. Like a run, it uses up the meal.
+## Through the big door. Like a run, it uses up the meal and what was planted for it.
 func _face_boss() -> void:
+	var spore := run.use_boss_spore()
+	_deepest_before = run.deepest()
 	_start_run()
-	plan.add_boss()
+	plan.add_boss(spore)
 	_walk(FloorPlan.BOSS_CELL)
 
 
@@ -243,7 +253,9 @@ func _on_boss_beaten() -> void:
 		run.spores.append(Spore.first())
 	_clear_shots()
 	SaveFile.store(run, save_path, false)
-	say("\"I have... no notes.\" You beat the Critic!" + (" Deep under the kitchen, something wakes up, and you find a Spore." if run.critic_wins == 1 else ""))
+	say("\"I have... no notes.\" You beat the Critic!" + (" Deep under the kitchen, something wakes up, and you find a Spore." if run.critic_wins == 1 else "")
+			+ (" Levels 6 to 10 are open now!" if run.critic_wins > 1 and _deepest_before > 0 and run.deepest() > _deepest_before else "")
+			+ (" There is nothing harder than this." if plan.boss_spore.get("level", 0) == int(Data.spores.highest) else ""))
 
 
 func _extract(how: String, at_door: bool = false) -> void:
@@ -368,7 +380,9 @@ func _restock() -> void:
 func _add_spores() -> void:
 	for level in range(1, int(Data.spores.highest) + 1):
 		run.spores.append(Spore.make(_rng, level, (level + 1) % 3 + 1))
-	say("A Spore of every level, for testing. The Mycelium in the kitchen takes them.")
+	for level: int in [1, 5, 10]:
+		run.spores.append(Spore.make(_rng, level, 0, true))
+	say("A Spore of every level and three boss Spores, for testing. The Mycelium in the kitchen takes them.")
 
 
 func _process(delta: float) -> void:
@@ -403,13 +417,18 @@ func _info_lines() -> Array[String]:
 	lines.append("Potions %d" % run.potions + ("  (active %.0f s)" % ceilf(run.potion_left) if run.potion_left > 0.0 else ""))
 	lines.append("No meal" if run.cooking.meal.is_empty() else "")
 	lines.append_array(run.cooking.meal_names())
-	if not run.in_dungeon and not run.planted.is_empty():
+	if not run.in_dungeon:
 		lines.append("")
-		lines.append("Planted: %s" % Spore.title(run.planted))
+		for planted: Dictionary in [run.planted, run.planted_boss]:
+			if not planted.is_empty():
+				lines.append("Planted: %s" % Spore.title(planted))
 	if run.in_dungeon:
 		lines.append("")
-		if room.info.kind != FloorPlan.Kind.BOSS and not plan.spore.is_empty():
-			lines.append("Level %d: %s" % [plan.spore.level, Spore.mod_names(plan.spore, true)])
+		var spore := plan.boss_spore if room.info.kind == FloorPlan.Kind.BOSS else plan.spore
+		if not spore.is_empty():
+			lines.append("Level %d: %s" % [spore.level, Spore.mod_names(spore, true)])
+		if room.info.mod != "":
+			lines.append("Here: %s" % Data.spores.mods[room.info.mod].name)
 		if not run.spore_bag.is_empty():
 			lines.append("Spores: %d" % run.spore_bag.size())
 		lines.append("Bag: %d" % run.bag_size())
@@ -449,11 +468,17 @@ func _show_station(open: bool) -> void:
 ## Closing it grows a new dungeon if something changed.
 func _show_mycelium(open: bool) -> void:
 	if open:
+		_boss_spore_before = run.planted_boss
 		mycelium_menu.open()
 	mycelium_menu.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open
-	if open or _grown_from == [run.planted, run.fed]:
+	if open:
+		return
+	if _boss_spore_before != run.planted_boss:
+		_save_in_kitchen()
+		say("The roots let go of the big door." if run.planted_boss.is_empty() else "The roots reach for the big door. A level %d Critic waits behind it." % run.planted_boss.level)
+	if _grown_from == [run.planted, run.fed]:
 		return
 	var spot := player.position
 	_grow_dungeon()

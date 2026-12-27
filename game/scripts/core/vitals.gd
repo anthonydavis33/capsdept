@@ -5,11 +5,13 @@ const Data := preload("res://scripts/core/data.gd")
 
 signal hurt(amount: float)
 signal died
+signal saved  # by a last chance
 
 var max_health: float
 var health: float
 var shield := 0.0
 var armor := 0.0  # percent of damage ignored
+var last_chance := 0.0  # health to get back up with, once, instead of dying
 var protected := false  # nothing hurts, effects over time included
 var _over_time: Dictionary[String, Dictionary] = {}  # effect -> {ticks, wait, stacks}
 
@@ -34,7 +36,12 @@ func damage(amount: float) -> float:
 	shield -= absorbed
 	health = maxf(health - (amount - absorbed), 0.0)
 	hurt.emit(amount)
-	if is_dead():
+	if is_dead() and last_chance > 0.0:
+		health = minf(last_chance, max_health)
+		last_chance = 0.0
+		_over_time.clear()
+		saved.emit()
+	elif is_dead():
 		_die()
 	return amount
 

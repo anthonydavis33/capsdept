@@ -89,6 +89,11 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 	info = plan.rooms[cell]
 	_plan = plan
 	rules = plan.rules
+	if info.kind == FloorPlan.Kind.BOSS:
+		rules = Spore.boss_rules(plan.boss_spore)
+	elif info.mod != "":
+		rules = Spore.rules(plan.spore, info.mod)
+		rules.favored = plan.rules.favored
 	_cell = cell
 	for side in info.doors:
 		if plan.rooms.has(cell + side) and plan.rooms[cell + side].is_dangerous():
@@ -131,11 +136,26 @@ func enter(who: Player) -> void:
 	if info.kind == FloorPlan.Kind.MINIBOSS and not info.cleared:
 		_spawn_minibosses()
 	elif info.kind == FloorPlan.Kind.BOSS:
-		var place: Dictionary = Data.balance.boss
-		var boss := spawn_enemy(place.kind, Vector2(place.x, place.y) * Data.TILE_PIXELS, 1.0)
-		boss.asleep = Data.balance.floor.miniboss_wakes
+		_spawn_critic()
 	elif not info.cleared:
 		_spawn_group()
+
+
+## With Company he brings a miniboss. He comes last, so he is the one the boss bar is about.
+func _spawn_critic() -> void:
+	if "company" in rules.mods:
+		var company: Dictionary = Data.spores.boss_mods.company
+		var side: int = [-1, 1].pick_random()
+		_wake_later(spawn_enemy(EnemyGroup.minibosses().pick_random(), to_local(centre_of(Vector2i(int(company.x) * side, int(company.y)))), rules.health * company.health))
+	var place: Dictionary = Data.balance.boss
+	var critic := spawn_enemy(place.kind, Vector2(place.x, place.y) * Data.TILE_PIXELS, rules.health)
+	critic.mods = rules.mods
+	_wake_later(critic)
+
+
+func _wake_later(boss: Enemy) -> void:
+	boss.asleep = Data.balance.floor.miniboss_wakes
+	boss.angry = rules.furious
 
 
 ## With Twin, a second one comes along from another biome.
@@ -147,7 +167,7 @@ func _spawn_minibosses() -> void:
 		if kinds.size() > 1:
 			health = _health_factor() * Data.spores.mods.twin.health
 			spot = to_local(centre_of(Vector2i(int(Data.spores.mods.twin.apart) * (2 * i - 1), 0)))
-		spawn_enemy(kinds[i], spot, health).asleep = Data.balance.floor.miniboss_wakes
+		_wake_later(spawn_enemy(kinds[i], spot, health))
 
 
 static func lair_kinds(plan: FloorPlan, lair: FloorPlan.RoomInfo) -> Array[String]:
@@ -264,7 +284,7 @@ func _health_factor() -> float:
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENES[kind].instantiate()
 	enemy.setup(kind, health_factor, info.elite)
-	if info.kind in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS]:
+	if info.kind in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.BOSS]:
 		enemy.toughen(rules.damage, rules.quick)
 	enemy.position = spot
 	enemy.target = player
@@ -315,6 +335,7 @@ func _on_enemy_left(enemy: Enemy) -> void:
 		_respawn = Data.balance.practice_respawn_seconds
 	elif enemies.is_empty() and not info.cleared:
 		_clear()
+		_drop_spore(cell_at(enemy.global_position))
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
@@ -323,7 +344,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_respawn = Data.balance.practice_respawn_seconds
 		return
-	if _plan.has_mod("volatile") and enemy._stats.has("weight"):
+	if "volatile" in rules.mods and enemy._stats.has("weight"):
 		_leave_blast(enemy.position)
 	if enemy.carrying != "":
 		_add_pickup(enemy.carrying, to_local(centre_of(_free_tile_near(cell_at(enemy.global_position)))))
@@ -335,7 +356,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 
 
 func _drop_loot(cell: Vector2i, own: String) -> void:
-	var less := info.refilled and not _plan.has_mod("restless")
+	var less: bool = info.refilled and "restless" not in rules.mods
 	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if less else Loot.roll(_rng, info.depth, own, info.is_dangerous(), info.biome, rules)
 	var rare := "" if less else Loot.roll_rare(_rng, info.depth, rules, "miniboss" if info.kind == FloorPlan.Kind.MINIBOSS else "elite" if info.elite else "enemy")
 	if rare != "":
@@ -349,13 +370,17 @@ func _drop_loot(cell: Vector2i, own: String) -> void:
 		add_weapon(weapon, to_local(centre_of(_free_tile_near(cell))))
 
 
-## Minibosses always leave one, and elite rooms sometimes do. Never before the Mycelium is awake.
+## Minibosses always leave one, and elite rooms sometimes do. The last miniboss also leaves a boss
+## Spore, and the others sometimes. Never before the Mycelium is awake.
 func _drop_spore(cell: Vector2i) -> void:
 	if info.refilled or (run.critic_wins == 0 and rules.level == 0):
 		return
 	var level := maxi(rules.level, 1)
 	if info.kind == FloorPlan.Kind.MINIBOSS:
-		level = Spore.next_level(_rng, rules.level, _plan.beat_every_miniboss())
+		var beat_all := _plan.beat_every_miniboss()
+		if beat_all or _rng.randf() * 100.0 < Data.spores.boss_percent:
+			_add_spore(Spore.make(_rng, level, 0, true), to_local(centre_of(_free_tile_near(cell))))
+		level = Spore.next_level(_rng, rules.level, beat_all, run.deepest())
 	elif not info.elite or _rng.randf() * 100.0 >= rules.elite_spores:
 		return
 	_add_spore(Spore.make(_rng, level), to_local(centre_of(_free_tile_near(cell))))
@@ -391,15 +416,34 @@ func _clear() -> void:
 	cleared.emit()
 
 
-## The best ingredients there are, around a way out.
+## The best ingredients there are, around a way out. After a boss Spore there is more, and the way
+## to the next level.
 func _reward() -> void:
 	tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	_art.show_way_out()
 	var ids := Data.ingredients.keys().filter(func(id: String) -> bool: return id not in Data.rare())
-	var amount := int(Data.balance.boss.drops)
-	for i in amount:
-		var item := Data.make_item(ids[_rng.randi() % ids.size()], 3)
-		_add_pickup(item, to_local(centre_of(_free_tile_near(Vector2i(i * 3 - amount * 3 / 2 + 1, 2)))))
+	var items: Array[String] = []
+	for i in int(rules.drops):
+		items.append(Data.make_item(ids[_rng.randi() % ids.size()], 3))
+	var rare := Data.rare(rules.level)
+	for i in int(rules.rares):
+		items.append(Data.make_item(rare[_rng.randi() % rare.size()], 3))
+	var in_row := int(Data.balance.boss.drops_in_row)
+	for i in items.size():
+		var row := i / in_row
+		var length := mini(items.size() - row * in_row, in_row)
+		_add_pickup(items[i], _spot_near(Vector2i(i % in_row * 4 - length * 2 + 2, mini(2 + row * 2, HALF.y - 1))))
+	run.boss_level = maxi(run.boss_level, rules.level)
+	for i in int(rules.spores):
+		_add_spore(Spore.make(_rng, mini(rules.level + 1, maxi(rules.level, run.deepest()))), _spot_near(Vector2i(3 * i - 3, -2)))
+	for i in int(rules.gifts):
+		var weapons: Array = Data.weapons.keys().filter(func(id: String) -> bool: return Data.is_secondary(id) and id != run.secondary)
+		var new: Array = weapons.filter(func(id: String) -> bool: return id not in run.unlocked)
+		add_weapon((weapons if new.is_empty() else new).pick_random(), _spot_near(Vector2i(3, -2)))
+
+
+func _spot_near(cell: Vector2i) -> Vector2:
+	return to_local(centre_of(_free_tile_near(cell)))
 
 
 func _add_pickup(item: String, spot: Vector2) -> void:

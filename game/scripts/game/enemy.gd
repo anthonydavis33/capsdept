@@ -158,6 +158,17 @@ func take_hit(hit: Hit) -> float:
 	return super(hit)
 
 
+## Dies right away if it has less than this share of its health left.
+func finish(share: float) -> void:
+	if not vitals.is_dead() and not _is_protected() and vitals.health <= vitals.max_health * share * _finish_share():
+		Feel.sound("heavy_hit", 1.4)
+		vitals.kill()
+
+
+func _finish_share() -> float:
+	return 1.0
+
+
 ## Chill slows it down, more with every stack. With all of them it freezes solid for a moment.
 func _chill(delta: float) -> void:
 	_frozen_left = maxf(_frozen_left - delta, 0.0)

@@ -504,7 +504,7 @@ func _test_dummy() -> void:
 	check(main.room.enemies.is_empty(), "no enemies while they're off")
 	var size := stock_size()
 	await tap(KEY_F3)
-	check(stock_size() == size + 84, "F3 adds one of everything")
+	check(stock_size() == size + 90, "F3 adds one of everything")
 
 
 func _test_new_reaction() -> void:

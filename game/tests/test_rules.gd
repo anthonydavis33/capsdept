@@ -173,7 +173,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 28 and Data.pantry().size() == 10 and Data.rare().size() == 4, "ten ingredients, fourteen only from enemies and four rare ones")
+	check(Data.ingredients.size() == 30 and Data.pantry().size() == 10 and Data.rare().size() == 6 and Data.rare(7).size() == 4 and Data.rare(4).is_empty(), "ten ingredients, fourteen only from enemies and six rare ones, two of those from level 8")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -708,13 +708,28 @@ func _test_spores() -> void:
 	check(Spore.title(secret) == "Level 5 Prime Spore" and Spore.title({"level": 2, "mods": ["twin"]}) == "Level 2 Table Spore", "title")
 	var last := Spore.rules({})
 	check(last.health == 1.0 and last.damage == 1.0 and last.elites == 2 and last.refills == 1 and last.luck == 0 and last.extra == 0, "without one, nothing changes")
-	for level in range(1, 6):
+	for level in range(1, 11):
 		var rules := Spore.rules({"level": level, "mods": ["twin"]})
 		check(rules.health > last.health and rules.damage >= last.damage and rules.luck > last.luck and rules.extra > last.extra, "level %d is harder and better" % level)
 		check(Spore.level_text(level) != "", "and says so")
 		last = rules
 	var both := Spore.rules({"level": 3, "mods": ["restless", "caffeinated", "crowded"]})
 	check(both.refills == 4 and both.refills_deep == 4 and both.quick == 1.25 and both.extra == 60 and both.enemies == 2 and both.elites == 3, "level and modifiers add up")
+	for level in range(1, 11):
+		for boss: bool in [false, true]:
+			for i in 30:
+				var spore := Spore.make(rng, level, 0, boss)
+				check(spore.mods.size() >= (3 if level == 10 else 2 if level >= 8 else 1), "level %d has enough modifiers" % level)
+				check(Spore.is_boss(spore) == boss and spore.mods.all(func(id: String) -> bool: return (Data.spores.boss_mods if boss else Data.spores.mods).has(id)), "of its own kind")
+				check(Spore.restored(JSON.parse_string(JSON.stringify(spore))) == spore, "and survives a save")
+				if boss:
+					check(Spore.boss_text(spore) != "" and Spore.title(spore).ends_with("Boss Spore"), "and says what it does")
+	check(Spore.restored({"level": 3, "mods": ["twin"], "boss": true}).is_empty(), "no mixing")
+	check(Data.spores.boss_mods.keys().all(func(id: String) -> bool: return not Data.spores.mods.has(id)), "ids are unique")
+	var plain := Spore.boss_rules({})
+	check(plain.health == 1.0 and plain.damage == 1.0 and plain.drops == 6 and plain.rares == 0 and plain.spores == 0 and plain.gifts == 0, "without one the Critic is as always")
+	var hard := Spore.boss_rules({"level": 10, "mods": ["impatient", "picky", "vintage"], "boss": true})
+	check(is_equal_approx(hard.health, 2.38) and hard.damage == 1.7 and hard.quick == 2.0 and hard.drops == 13 and hard.rares == 3 and hard.spores == 2 and hard.gifts == 1, "level 10 (%s)" % hard)
 	check(Data.spores.levels.size() == int(Data.spores.highest) + 1, "a row for every level")
 	# Planting, feeding and taking back.
 	var run := RunState.new()
@@ -737,11 +752,25 @@ func _test_spores() -> void:
 	SaveFile.restore(loaded, path)
 	check(loaded.spores.size() == 2 and loaded.planted.is_empty() and loaded.cooking.count("honey:2") == 4 and loaded.cooking.count("salt:2") == 4, "a save gives everything back")
 	check(loaded.spores.has({"level": 1, "mods": ["twin"]}), "just as it was")
+	run.spores.append({"level": 5, "mods": ["picky"], "boss": true})
+	run.spores.append({"level": 2, "mods": ["flambe"], "boss": true})
+	run.plant(run.spores.size() - 1)
+	run.plant(run.spores.size() - 1)
+	check(run.planted_boss.level == 5 and run.planted.level == 1 and run.spores.size() == 2, "a boss Spore has its own place")
+	run.boss_level = 4
+	check(run.deepest() == 5, "beating level 4 opens nothing")
+	run.boss_level = 5
+	check(run.deepest() == 10, "level 5 opens the rest")
+	SaveFile.store(run, path, true)
+	SaveFile.restore(loaded, path)
+	check(loaded.boss_level == 5 and loaded.spores.size() == 4 and loaded.planted_boss.is_empty(), "both are saved")
+	run.use_boss_spore()
+	run.spores.pop_back()
 	run.use_spore()
 	SaveFile.store(run, path, true)
 	SaveFile.restore(loaded, path)
 	check(loaded.spores.size() == 1 and loaded.cooking.count("honey:2") == 3, "but not once it's used")
-	for text: String in ['{"stock": {}, "critic_wins": 2}', '{"stock": {}, "critic_wins": 1, "spores": [5, {}, {"level": 9, "mods": ["twin"]}, {"level": 1, "mods": ["gone"]}, {"level": 4, "mods": ["twin", "gone"]}]}']:
+	for text: String in ['{"stock": {}, "critic_wins": 2}', '{"stock": {}, "critic_wins": 1, "spores": [5, {}, {"level": 11, "mods": ["twin"]}, {"level": 1, "mods": ["gone"]}, {"level": 4, "mods": ["twin", "gone"]}]}']:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(text)
 		file.close()
@@ -792,7 +821,7 @@ func _test_spore_loot() -> void:
 	rng.seed = 11
 	var last_amount := 0.0
 	var last_prime := 0.0
-	for level in 6:
+	for level in 11:
 		var rules := Spore.rules({"level": level, "mods": []})
 		var amount := 0.0
 		var prime := 0.0
@@ -807,13 +836,14 @@ func _test_spore_loot() -> void:
 		for i in 1000:
 			var item := Loot.roll_rare(rng, 5, rules, "miniboss")
 			rare += int(item != "")
-			check(item == "" or item.get_slice(":", 0) in Data.rare(), "only rare ones")
+			check(item == "" or item.get_slice(":", 0) in Data.rare(level), "only rare ones of that level")
 		check(rare == (1000 if level >= 5 else 0), "rare ones only from level 5 (%d at %d)" % [rare, level])
-	check(Spore.next_level(rng, 0, false) == 1 and Spore.next_level(rng, 0, true) == 1, "regular dungeons give level 1")
-	check(Spore.next_level(rng, 3, true) == 4 and Spore.next_level(rng, 5, true) == 5, "all minibosses give the next, up to 5")
+	check(Spore.next_level(rng, 0, false, 5) == 1 and Spore.next_level(rng, 0, true, 5) == 1, "regular dungeons give level 1")
+	check(Spore.next_level(rng, 3, true, 5) == 4 and Spore.next_level(rng, 5, true, 5) == 5, "all minibosses give the next, up to 5")
+	check(Spore.next_level(rng, 5, true, 10) == 6 and Spore.next_level(rng, 10, true, 10) == 10 and Spore.next_level(rng, 7, true, 5) == 7, "and up to 10 once that is open")
 	var higher := 0
 	for i in 1000:
-		higher += Spore.next_level(rng, 2, false) - 2
+		higher += Spore.next_level(rng, 2, false, 5) - 2
 	check(absi(higher - 300) < 60, "sometimes one higher anyway (%d)" % higher)
 
 
@@ -830,6 +860,24 @@ func _test_rare() -> void:
 	check(run.stat("max_health") == 10.0, "but never kills you (%s)" % run.stat("max_health"))
 	eat(c, {MAIN: "saffron:2"})
 	check(run.twist("main_dish", "feast") == 3.0 and "heal you 3 per kill" in c.meal_lines()[0], "Saffron (%s)" % [c.meal_lines()])
+	eat(c, {"main_dish/protein/0": "steak:3", "side/base/0": "steak:1"})
+	check(run.stat("finish") == 16.0 and run.stat("max_health") == 130.0, "Aged Steak")
+	eat(c, {MAIN: "cinnamon:2"})
+	check(run.stat("second_wind") == 35.0, "Cinnamon")
+	var vitals := Vitals.new(100.0)
+	vitals.last_chance = 35.0
+	vitals.apply_effect("fire")
+	vitals.damage(500.0)
+	check(vitals.health == 35.0 and vitals.active_effects().is_empty(), "gets you up once")
+	vitals.damage(500.0)
+	check(vitals.is_dead(), "but only once")
+	for i in 30:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i
+		var plan: FloorPlan = FloorPlan.with_dungeon(rng, {"level": 8, "mods": ["twin", "volatile"]})
+		var elites := plan.dungeon_cells().filter(func(cell: Vector2i) -> bool: return plan.rooms[cell].elite)
+		check(elites.size() == 3 and elites.all(func(cell: Vector2i) -> bool: return plan.rooms[cell].mod in ["caffeinated", "crowded"]), "level 8 elites have another modifier")
+		check(plan.dungeon_cells().all(func(cell: Vector2i) -> bool: return plan.rooms[cell].elite or plan.rooms[cell].mod == ""), "and nobody else")
 	for id in Data.rare():
 		check(Data.biome_of(id) == "", id + " comes from no biome")
 	for id: String in Data.ingredients:

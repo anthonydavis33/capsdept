@@ -12,6 +12,9 @@ const SHOWN := 0.22
 const FLOOR_HALF := Vector2(13.5, 7.5) * 32.0
 const BODY := 6.0  # how much of the player counts
 
+const FIRE := Color(1.0, 0.45, 0.1, 0.5)
+const EMBER := Color(1.0, 0.8, 0.25, 0.6)
+
 enum Kind { PRONG, KNIFE }
 
 var _target: Node2D
@@ -22,6 +25,8 @@ var _damage: float
 var _kind: Kind
 var _time := 0.0
 var _landed := false
+var _burn_seconds := 0.0
+var _burn_damage := 0.0
 
 
 func setup(target: Node2D, from: Vector2, way: Vector2, reach: float, radius: float, seconds: float, damage: float, what: Kind) -> void:
@@ -34,6 +39,12 @@ func setup(target: Node2D, from: Vector2, way: Vector2, reach: float, radius: fl
 	_damage = damage
 	_kind = what
 	z_index = -1
+
+
+## Leaves fire where it lands.
+func burns(seconds: float, damage: float) -> void:
+	_burn_seconds = seconds
+	_burn_damage = damage
 
 
 func _ready() -> void:
@@ -54,7 +65,11 @@ func _physics_process(delta: float) -> void:
 		Feel.sound("heavy_hit" if _kind == Kind.PRONG else "swing", 0.7)
 		if is_instance_valid(_target) and covers(_target.global_position):
 			_target.take_hit(Hit.new(_damage))
-	if _time >= _seconds + SHOWN:
+	if _time >= _seconds + SHOWN and _burn_seconds > 0.0:
+		z_index = -1
+		if is_instance_valid(_target) and covers(_target.global_position):
+			_target.take_hit(Hit.new(_burn_damage))
+	if _time >= _seconds + SHOWN + _burn_seconds:
 		queue_free()
 
 
@@ -63,6 +78,12 @@ func _draw() -> void:
 		var done := _time / _seconds
 		_draw_lane(-_radius, _radius, WARN)
 		_draw_lane(-_radius * done, _radius * done, FILL)
+		return
+	if _time >= _seconds + SHOWN:
+		var left := 1.0 - (_time - _seconds - SHOWN) / _burn_seconds
+		var glow := _radius * (0.9 + 0.1 * sin(_time * 18.0))
+		_draw_lane(-glow, glow, Color(FIRE, FIRE.a * (0.5 + 0.5 * left)))
+		_draw_lane(-glow * 0.45, glow * 0.45, Color(EMBER, EMBER.a * (0.4 + 0.6 * left)))
 		return
 	var fade := 1.0 - (_time - _seconds) / SHOWN
 	var steel := Color(STEEL, fade)

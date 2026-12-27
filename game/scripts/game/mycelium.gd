@@ -5,6 +5,8 @@ extends "res://scripts/game/usable.gd"
 const GLOW := Color(0.35, 0.75, 1.0)
 const ASLEEP := Color(0.45, 0.45, 0.5)
 const DOOR := Vector2(-448, 0)  # the way into the dungeon, in the room
+const BIG_DOOR := Vector2(0, -224)
+const RED := Color(1.0, 0.4, 0.45)
 const BEADS := 9
 
 signal opened
@@ -15,7 +17,7 @@ var _time := 0.0
 func prompt() -> String:
 	if not run.is_mycelium_awake():
 		return "E: look at the mushrooms"
-	return "E: the Mycelium (%s)" % ("a Spore is planted" if not run.planted.is_empty() else "%d Spore%s" % [run.spores.size(), "" if run.spores.size() == 1 else "s"])
+	return "E: the Mycelium (%s)" % ("a Spore is planted" if not run.planted.is_empty() or not run.planted_boss.is_empty() else "%d Spore%s" % [run.spores.size(), "" if run.spores.size() == 1 else "s"])
 
 
 func use() -> String:
@@ -31,15 +33,19 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## A planted Spore glows all the way to the door.
+## A planted Spore glows all the way to its door.
 func _draw() -> void:
 	if run == null or not run.is_mycelium_awake():
 		return
 	draw_circle(Vector2(0, 8), 24.0 + 2.0 * sin(_time * 2.0), Color(GLOW, 0.16))
-	if run.planted.is_empty():
-		return
-	var way := DOOR - position
+	if not run.planted.is_empty():
+		_draw_way(DOOR - position, GLOW)
+	if not run.planted_boss.is_empty():
+		_draw_way(BIG_DOOR - position, RED)
+
+
+func _draw_way(way: Vector2, color: Color) -> void:
 	for i in BEADS:
 		var share := fmod(_time * 0.25 + float(i) / BEADS, 1.0)
 		var spot := way * share + way.orthogonal().normalized() * 9.0 * sin(share * 14.0)
-		draw_circle(spot + Vector2(0, 10), 3.0, Color(GLOW, 0.75 * sin(share * PI)))
+		draw_circle(spot + Vector2(0, 10), 3.0, Color(color, 0.75 * sin(share * PI)))

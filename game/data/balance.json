@@ -5,7 +5,7 @@
 			"attack_damage": 10, "secondary_damage": 15, "crit_chance": 0,
 			"dodge_distance": 300, "dodge_cooldown": 1.0, "dodge_safety": 0.25, "dodge_heal": 0,
 			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0,
-			"room_heal": 0, "room_block": 0
+			"room_heal": 0, "room_block": 0, "finish": 0, "second_wind": 0
 		},
 		"least_health": 10,
 		"crit_multiplier": 2,
@@ -284,7 +284,7 @@
 		"wake_seconds": 0.6, "miniboss_wakes": 1.2, "miniboss_health_per_room": 0.1
 	},
 	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},
-	"boss": {"kind": "critic", "x": 0, "y": -4.2, "drops": 6},
+	"boss": {"kind": "critic", "x": 0, "y": -4.2, "drops": 6, "drops_in_row": 6},
 	"practice_respawn_seconds": 3,
 	"effects": {
 		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},
@@ -298,7 +298,8 @@
 		"attack_damage": "%+d damage", "secondary_damage": "%+d secondary damage", "crit_chance": "%+d%% crit",
 		"dodge_distance": "%+d dash", "dodge_cooldown": "%+.2f s dash wait", "dodge_safety": "%+.2f s dash safety", "dodge_heal": "%+d health per dash",
 		"potion_charges": "%+d potion", "potion_heal": "%+d potion heal", "potion_shield": "%+d shield",
-		"room_heal": "%+d health per cleared room", "room_block": "%d blocked hit per room"
+		"room_heal": "%+d health per cleared room", "room_block": "%d blocked hit per room",
+		"finish": "finishes enemies below %d%% health", "second_wind": "once per run, get back up with %d health"
 	},
 	"starting_stock": {"quality": 2, "count": 4},
 	"dummy_reset_seconds": 3,

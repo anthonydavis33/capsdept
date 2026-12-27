@@ -29,9 +29,9 @@ static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: boo
 
 ## Now and then something that only exists in the harder dungeons, or "".
 static func roll_rare(rng: RandomNumberGenerator, depth: int, rules: Dictionary, who: String) -> String:
-	if rules.level < int(Data.spores.rare_from) or rng.randf() * 100.0 >= Data.spores.rare_percent[who]:
+	var ids := Data.rare(rules.level)
+	if ids.is_empty() or rng.randf() * 100.0 >= Data.spores.rare_percent[who]:
 		return ""
-	var ids := Data.rare()
 	return Data.make_item(ids[rng.randi() % ids.size()], rng.rand_weighted(quality_weights(depth, rules.luck)) + 1)
 
 

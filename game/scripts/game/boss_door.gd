@@ -7,6 +7,8 @@ var _warned := false
 
 
 func prompt() -> String:
+	if not run.planted_boss.is_empty():
+		return "E: face the level %d Critic" % run.planted_boss.level
 	return "E: face the Critic" + (" again" if run.critic_wins > 0 else "")
 
 

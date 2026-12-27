@@ -22,6 +22,9 @@ var critic_wins := 0  # how often the first boss was beaten
 var spores: Array[Dictionary] = []  # see spore.gd
 var spore_bag: Array[Dictionary] = []  # found this run, not safe yet
 var planted := {}  # what the next dungeon grows from, or {}
+var planted_boss := {}  # what changes the Critic next time, or {}
+var boss_level := 0  # the highest boss Spore he was beaten with
+var second_wind_used := false
 var fed: Array[String] = []  # ingredients given along with it
 
 
@@ -52,19 +55,34 @@ func collect(item: String, count: int) -> void:
 
 ## The Mycelium wakes when the Critic is beaten. Having a Spore is enough too, for practice.
 func is_mycelium_awake() -> bool:
-	return critic_wins > 0 or not spores.is_empty() or not planted.is_empty()
+	return critic_wins > 0 or not spores.is_empty() or not planted.is_empty() or not planted_boss.is_empty()
+
+
+## No Spore above this is found yet. Levels 6 and up need a win against the Critic with a level 5 one.
+func deepest() -> int:
+	return int(Data.spores.highest if boss_level >= int(Data.spores.open_until) else Data.spores.open_until)
 
 
 func collect_spore(spore: Dictionary) -> void:
 	(spore_bag if in_dungeon else spores).append(spore)
 
 
-## Swaps with the one planted before.
+## Swaps with the one planted before. Boss Spores have their own place.
 func plant(index: int) -> void:
 	var spore: Dictionary = spores.pop_at(index)
+	if Spore.is_boss(spore):
+		dig_up_boss()
+		planted_boss = spore
+		return
 	if not planted.is_empty():
 		spores.append(planted)
 	planted = spore
+
+
+func dig_up_boss() -> void:
+	if not planted_boss.is_empty():
+		spores.append(planted_boss)
+	planted_boss = {}
 
 
 ## Gives back what was fed to it too.
@@ -92,6 +110,13 @@ func take_back(index: int) -> void:
 func use_spore() -> void:
 	planted = {}
 	fed.clear()
+
+
+## The one for the Critic is gone too, once you go in.
+func use_boss_spore() -> Dictionary:
+	var spore := planted_boss
+	planted_boss = {}
+	return spore
 
 
 ## Takes this one out of the bag.
@@ -215,6 +240,7 @@ func twist(dish: String, id: String) -> float:
 func refill_potions() -> void:
 	potions = int(stat("potion_charges"))
 	potion_left = 0.0
+	second_wind_used = false
 
 
 func use_potion() -> bool:

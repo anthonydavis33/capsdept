@@ -1,17 +1,24 @@
 {
-	"highest": 5,
-	"rare_from": 5,
+	"highest": 10,
+	"open_until": 5,
 	"levels": [
-		{"health": 1.0, "damage": 1.0, "elites": 0, "refills": 0, "luck": 0, "extra": 0},
-		{"health": 1.1, "damage": 1.0, "elites": 0, "refills": 0, "luck": 1, "extra": 10},
-		{"health": 1.2, "damage": 1.0, "elites": 0, "refills": 0, "luck": 2, "extra": 20},
-		{"health": 1.35, "damage": 1.1, "elites": 1, "refills": 1, "luck": 3, "extra": 30},
-		{"health": 1.5, "damage": 1.1, "elites": 1, "refills": 1, "luck": 4, "extra": 40},
-		{"health": 1.7, "damage": 1.2, "elites": 1, "refills": 1, "luck": 5, "extra": 50}
+		{"health": 1.0, "damage": 1.0, "elites": 0, "refills": 0, "luck": 0, "extra": 0, "least_mods": 1, "furious": false, "elite_mods": false, "boss_rares": 0},
+		{"health": 1.1, "damage": 1.0, "elites": 0, "refills": 0, "luck": 1, "extra": 10, "least_mods": 1, "furious": false, "elite_mods": false, "boss_rares": 0},
+		{"health": 1.2, "damage": 1.0, "elites": 0, "refills": 0, "luck": 2, "extra": 20, "least_mods": 1, "furious": false, "elite_mods": false, "boss_rares": 0},
+		{"health": 1.35, "damage": 1.1, "elites": 1, "refills": 1, "luck": 3, "extra": 30, "least_mods": 1, "furious": false, "elite_mods": false, "boss_rares": 0},
+		{"health": 1.5, "damage": 1.1, "elites": 1, "refills": 1, "luck": 4, "extra": 40, "least_mods": 1, "furious": false, "elite_mods": false, "boss_rares": 0},
+		{"health": 1.7, "damage": 1.2, "elites": 1, "refills": 1, "luck": 5, "extra": 50, "least_mods": 1, "furious": false, "elite_mods": false, "boss_rares": 1},
+		{"health": 2.0, "damage": 1.35, "elites": 1, "refills": 1, "luck": 6, "extra": 60, "least_mods": 1, "furious": true, "elite_mods": false, "boss_rares": 1},
+		{"health": 2.3, "damage": 1.35, "elites": 1, "refills": 1, "luck": 7, "extra": 70, "least_mods": 1, "furious": true, "elite_mods": false, "boss_rares": 1},
+		{"health": 2.6, "damage": 1.5, "elites": 1, "refills": 1, "luck": 8, "extra": 80, "least_mods": 2, "furious": true, "elite_mods": true, "boss_rares": 2},
+		{"health": 2.9, "damage": 1.5, "elites": 1, "refills": 1, "luck": 9, "extra": 90, "least_mods": 2, "furious": true, "elite_mods": true, "boss_rares": 2},
+		{"health": 3.3, "damage": 1.7, "elites": 1, "refills": 1, "luck": 10, "extra": 100, "least_mods": 3, "furious": true, "elite_mods": true, "boss_rares": 3}
 	],
 	"quality": [60, 30, 10],
 	"higher_percent": 30,
 	"elite_percent": 25,
+	"boss_percent": 20,
+	"elite_mods": ["volatile", "caffeinated", "crowded"],
 	"rare_percent": {"enemy": 3, "elite": 12, "miniboss": 100},
 	"most_fed": 3,
 	"tries_per_pull": 5,
@@ -25,5 +32,14 @@
 		"caffeinated": {"name": "Caffeinated", "danger": "Enemies are faster and attack more often", "reward": "they drop more", "times": {"quick": 1.25}, "adds": {"extra": 30}},
 		"crowded": {"name": "Crowded", "danger": "Two more enemies in every fight", "reward": "they all drop something", "adds": {"enemies": 2}},
 		"uncharted": {"name": "Uncharted", "danger": "The map only shows where you are", "reward": "every elite room has a Spore", "adds": {"elite_spores": 100}}
+	},
+	"boss_health_share": 0.6,
+	"boss_mods": {
+		"impatient": {"name": "Impatient", "danger": "He rests half as long", "reward": "leaves two more ingredients", "times": {"quick": 2}, "adds": {"drops": 2}},
+		"picky": {"name": "Picky", "danger": "He sends back one more dish at a time", "reward": "leaves another Spore", "adds": {"spores": 1}},
+		"crosscut": {"name": "Crosscut", "danger": "His knife cuts two ways at once", "reward": "leaves two more ingredients", "adds": {"drops": 2}},
+		"vintage": {"name": "Vintage", "danger": "Wine follows his fork and knife", "reward": "leaves a weapon", "adds": {"gifts": 1}},
+		"flambe": {"name": "Flambé", "danger": "Fire burns where his fork came down", "reward": "leaves two more ingredients", "adds": {"drops": 2}, "seconds": 2.5, "damage": 0.4},
+		"company": {"name": "Company", "danger": "He brings a miniboss", "reward": "it drops its own ingredient", "health": 0.6, "x": 7, "y": 2}
 	}
 }

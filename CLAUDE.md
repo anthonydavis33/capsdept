@@ -4,7 +4,7 @@ A top-down extraction roguelike about cooking, in Godot 4.7.2 (GDScript, static 
 
 ## Current stage
 
-A complete run works: kitchen, practice room, a dungeon of 18 rooms that grows out of the kitchen's left door, three biomes in random clusters that stay secret until you walk in, each with a miniboss, sixteen enemy types, three chefs, four swappable secondary weapons, forms and flavors from food that change how attacks behave, safe rooms with a stockpot, extraction or death, and saving. Opening a new room fills some cleared ones again, and the map (Tab) shows it. The big door in the kitchen leads to the first boss, the Critic, who sends dishes of your meal back. The current focus is making combat feel great. All art is a stand-in, so don't propose art or animation work until the owner brings it up. Beating him wakes the Mycelium in the kitchen floor, which grows harder dungeons from Spores, levels 1 to 5, with modifiers and four rare ingredients. Don't build levels 6 to 10, Spores for bosses or new biomes until asked. docs/design.md lists what is decided and what is left out.
+A complete run works: kitchen, practice room, a dungeon of 18 rooms that grows out of the kitchen's left door, three biomes in random clusters that stay secret until you walk in, each with a miniboss, sixteen enemy types, three chefs, four swappable secondary weapons, forms and flavors from food that change how attacks behave, safe rooms with a stockpot, extraction or death, and saving. Opening a new room fills some cleared ones again, and the map (Tab) shows it. The big door in the kitchen leads to the first boss, the Critic, who sends dishes of your meal back. The current focus is making combat feel great. All art is a stand-in, so don't propose art or animation work until the owner brings it up. Beating him wakes the Mycelium in the kitchen floor, which grows harder dungeons from Spores, levels 1 to 10, with modifiers and six rare ingredients. Boss Spores do the same to the Critic, and beating a level 5 one opens levels 6 to 10. Don't build new biomes or bosses until asked. docs/design.md lists what is decided and what is left out.
 
 ## Layout
 
@@ -29,8 +29,8 @@ A complete run works: kitchen, practice room, a dungeon of 18 rooms that grows o
 - A hit that can be blocked needs `hit.from`, where it came from. Without it, no guard stops it.
 - Sharp pixels are only for artwork: `World` and the room scenes set `texture_filter` to nearest, and so must every ingredient picture in the UI. Leave the project default alone, or text turns blocky.
 - Every enemy that rooms can start with needs an `ingredient` it drops. One with `found_only` in `ingredients.json` isn't in the pantry, so it needs an enemy. Each needs a picture, and to fit a slot in every dish. The rules test checks this.
-- Everything a Spore changes is in `plan.rules` (see `Spore.rules`), which a room has as `rules`. A new modifier is an entry in `spores.json`: `times` and `adds` change those rules, and anything else asks `plan.has_mod(...)`. How long an attack is shown never changes.
-- A `rare` ingredient only drops from the level in `spores.json` `rare_from`. Anything that picks from all ingredients must leave out `Data.rare()`.
+- Everything a Spore changes is in `plan.rules` (see `Spore.rules`). A room has its own `rules`, because an elite room can have one more modifier and the Critic's room uses `Spore.boss_rules`, so ask those inside a room. A new modifier is an entry in `spores.json`: `times` and `adds` change those rules, and anything else asks whether it's in `mods`. The Critic's are in `boss_mods`, and he has them as `mods`. How long an attack is shown never changes.
+- A `rare` ingredient has the level it starts to drop from in `ingredients.json`. Anything that picks from all ingredients must leave out `Data.rare()`.
 - A new stat needs a base in `balance.json` `player.stats` and a text in `stat_text`. The rules test checks this, and that every reaction can be cooked.
 - Never show an undiscovered effect or reaction in the UI, or the biome of a room you haven't been in.
 - Something that moves fast must check for hits along its path (see `shot.gd`), not wait for an Area2D signal, which comes late.
@@ -54,8 +54,9 @@ godot --headless --fixed-fps 60 --path . --script res://tests/test_enemies.gd # 
 godot --headless --fixed-fps 60 --path . --script res://tests/test_twists.gd  # every form and flavor with every weapon; must print TWISTS OK. Faster in three at once: -- --part=forms, flavors, pairs
 godot --headless --fixed-fps 60 --path . --script res://tests/test_boss.gd    # the Critic; must print BOSS OK
 godot --headless --fixed-fps 60 --path . --script res://tests/test_spores.gd  # the Mycelium and every modifier; must print SPORES OK
+godot --headless --fixed-fps 60 --path . --script res://tests/test_boss_spores.gd  # what boss Spores do to the Critic; must print BOSS SPORES OK
 godot --headless --fixed-fps 60 --path . --script res://tests/test_run.gd     # plays whole runs on a random floor; must print RUN OK
 godot --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/test_game.gd -- --shots=C:/some/folder    # screenshots, without sound
 ```
 
-Run all seven tests after any change. They are independent, so run them at the same time. Ask before pushing.
+Run all eight tests after any change. They are independent, so run them at the same time. Ask before pushing.

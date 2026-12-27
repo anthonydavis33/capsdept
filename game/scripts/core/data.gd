@@ -77,11 +77,11 @@ static func pantry() -> Array[String]:
 	return ids
 
 
-## Only drop from some level of Spore up.
-static func rare() -> Array[String]:
+## Those that only drop from some level of Spore up, or only the ones that a level has.
+static func rare(level: int = 100) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in ingredients:
-		if ingredients[id].get("rare", false):
+		if ingredients[id].has("rare") and level >= int(ingredients[id].rare):
 			ids.append(id)
 	return ids
 

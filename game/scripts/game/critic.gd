@@ -15,6 +15,7 @@ const PLATE_SPOTS: Array[Vector2] = [Vector2(-10, -5), Vector2(10, -5), Vector2(
 const CUTS := [0.0, PI / 4.0, PI / 2.0, PI * 0.75]
 
 var plates: Array[Node2D] = []
+var mods: Array = []  # from a boss Spore, see spores.json
 var guarded := false
 var _passed := 0  # how many of guards_at
 var _turn := 0
@@ -42,6 +43,11 @@ func _physics_process(delta: float) -> void:
 				guarded = true
 				_send_back()
 	super(delta)
+
+
+## He always gets the last word.
+func _finish_share() -> float:
+	return 0.0
 
 
 func _is_protected() -> bool:
@@ -82,9 +88,9 @@ func _choose(to_target: Vector2) -> void:
 	_turn += 1
 	match next:
 		"fork":
-			_attack(_times(_stab, 2 if angry else 1), _stats.fork_gap, _stats.fork_windup)
+			_attack(_with_wine(_times(_stab, 2 if angry else 1)), _stats.fork_gap, _stats.fork_windup)
 		"knife":
-			_attack(_times(_cut, int(_stats.cuts) + (1 if angry else 0)), _stats.cut_gap, _stats.cut_windup)
+			_attack(_with_wine(_times(_cut, int(_stats.cuts) + (1 if angry else 0))), _stats.cut_gap, _stats.cut_windup)
 		"spit":
 			_attack(_times(_spit, int(_stats.waves) + (1 if angry else 0)), _stats.wave_gap, 0.3)
 		"send_back":
@@ -108,6 +114,13 @@ func _times(what: Callable, amount: int) -> Array[Callable]:
 	return steps
 
 
+## Vintage: a ring of wine after everything else.
+func _with_wine(steps: Array[Callable]) -> Array[Callable]:
+	if "vintage" in mods:
+		steps.append(_spit)
+	return steps
+
+
 ## Three prongs with room to stand in between.
 func _stab() -> void:
 	var way := global_position.direction_to(target.global_position)
@@ -115,16 +128,19 @@ func _stab() -> void:
 		_lay(global_position + way.orthogonal() * i * Data.pixels(_stats.prong_gap), way, Data.pixels(_stats.reach), Data.pixels(_stats.prong_radius), _stats.fork_windup, Cutlery.Kind.PRONG)
 
 
-## Right through where you are, so keep moving.
+## Right through where you are, so keep moving. With Crosscut two at once, and the way out is between them.
 func _cut() -> void:
 	var way := Vector2.from_angle(CUTS.pick_random())
 	var reach := Data.pixels(_stats.reach)
-	_lay(target.global_position - way * reach / 2.0, way, reach, Data.pixels(_stats.cut_radius), _stats.cut_windup, Cutlery.Kind.KNIFE)
+	for each: Vector2 in [way, way.orthogonal()] if "crosscut" in mods else [way]:
+		_lay(target.global_position - each * reach / 2.0, each, reach, Data.pixels(_stats.cut_radius), _stats.cut_windup, Cutlery.Kind.KNIFE)
 
 
 func _lay(from: Vector2, way: Vector2, reach: float, radius: float, seconds: float, what: Cutlery.Kind) -> void:
 	var piece := Cutlery.new()
 	piece.setup(target, from, way, reach, radius, seconds, _damage, what)
+	if what == Cutlery.Kind.PRONG and "flambe" in mods:
+		piece.burns(Data.spores.boss_mods.flambe.seconds, roundf(_damage * Data.spores.boss_mods.flambe.damage))
 	died.connect(piece.queue_free)
 	target.get_parent().add_child(piece)
 
@@ -162,7 +178,7 @@ func _send_back() -> void:
 	if dishes.is_empty() or not plates.is_empty():
 		return
 	dishes.shuffle()
-	dishes = dishes.slice(0, 2 if angry else 1)
+	dishes = dishes.slice(0, (2 if angry else 1) + int("picky" in mods))
 	var middle: Vector2 = target.room_centre
 	var spots := PLATE_SPOTS.map(func(spot: Vector2) -> Vector2: return middle + spot * Data.TILE_PIXELS)
 	spots.shuffle()
@@ -177,7 +193,7 @@ func _send_back() -> void:
 		died.connect(plate.wither)
 	var names: Array = dishes.map(Data.dish_name)
 	var what := "plate" if names.size() == 1 else "plates"
-	announced.emit("\"The %s? Send %s back!\"  %s" % [" and the ".join(names), "it" if names.size() == 1 else "them",
+	announced.emit("\"The %s? Send %s back!\"  %s" % [", the ".join(names.slice(0, -1)) + (" and the " if names.size() > 1 else "") + names[-1], "it" if names.size() == 1 else "them",
 			("Nothing hurts him until you smash the %s." if guarded else "Smash the %s.") % what])
 	Feel.sound("block", 0.7)
 	_attack([] as Array[Callable], 0.0, 0.8)

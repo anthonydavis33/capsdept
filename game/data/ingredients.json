@@ -288,7 +288,7 @@
 		}
 	},
 	"ice": {
-		"name": "Ice", "color": "#8fdcff", "found_only": true, "rare": true,
+		"name": "Ice", "color": "#8fdcff", "found_only": true, "rare": 5,
 		"food_tags": ["mineral"],
 		"flavor": "frost", "fits": ["extra", "topping", "base", "garnish", "liquid"],
 		"effects": {
@@ -300,7 +300,7 @@
 		}
 	},
 	"saffron": {
-		"name": "Saffron", "color": "#f07818", "found_only": true, "rare": true,
+		"name": "Saffron", "color": "#f07818", "found_only": true, "rare": 5,
 		"food_tags": ["spice", "herb"],
 		"fits": ["spice", "garnish", "flavor"],
 		"effects": {
@@ -312,7 +312,7 @@
 		}
 	},
 	"truffle_oil": {
-		"name": "Truffle Oil", "color": "#b8a040", "found_only": true, "rare": true,
+		"name": "Truffle Oil", "color": "#b8a040", "found_only": true, "rare": 5,
 		"food_tags": ["fat", "fungi"],
 		"fits": ["extra", "topping", "base", "texture", "enhancement"],
 		"effects": {
@@ -324,7 +324,7 @@
 		}
 	},
 	"dark_chocolate": {
-		"name": "Dark Chocolate", "color": "#5a2c22", "found_only": true, "rare": true,
+		"name": "Dark Chocolate", "color": "#5a2c22", "found_only": true, "rare": 5,
 		"food_tags": ["bitter", "sweet"],
 		"fits": ["extra", "topping", "base", "sweetener", "enhancement"],
 		"effects": {
@@ -333,6 +333,30 @@
 			"dessert": {"stats": {"dodge_cooldown": [-0.3, -0.4, -0.5], "max_health": [-20, -15, -10]}},
 			"side": {"stats": {"move_speed": [200, 260, 340], "max_health": [-20, -15, -10]}},
 			"drink": {"stats": {"potion_shield": [50, 65, 90], "max_health": [-20, -15, -10]}}
+		}
+	},
+	"steak": {
+		"name": "Aged Steak", "color": "#b8403c", "found_only": true, "rare": 8,
+		"food_tags": ["protein", "umami"],
+		"fits": ["protein", "base", "enhancement"],
+		"effects": {
+			"main_dish": {"stats": {"finish": [8, 12, 16], "attack_damage": [6, 8, 12]}},
+			"appetizer": {"stats": {"finish": [8, 12, 16], "secondary_damage": [6, 8, 12]}},
+			"dessert": {"stats": {"finish": [4, 6, 8]}},
+			"side": {"stats": {"max_health": [30, 40, 60]}},
+			"drink": {"stats": {"potion_heal": [40, 55, 80]}}
+		}
+	},
+	"cinnamon": {
+		"name": "Cinnamon", "color": "#a8642c", "found_only": true, "rare": 8,
+		"food_tags": ["spice", "sweet"],
+		"fits": ["spice", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"second_wind": [25, 35, 50], "crit_chance": [4, 6, 10]}},
+			"appetizer": {"stats": {"second_wind": [25, 35, 50], "crit_chance": [4, 6, 10]}},
+			"dessert": {"stats": {"second_wind": [25, 35, 50]}},
+			"side": {"stats": {"second_wind": [25, 35, 50]}},
+			"drink": {"stats": {"second_wind": [25, 35, 50]}}
 		}
 	}
 }

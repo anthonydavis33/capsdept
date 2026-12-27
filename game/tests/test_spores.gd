@@ -22,6 +22,7 @@ func _run() -> void:
 	await _test_famine()
 	await _test_restless()
 	await _test_rewards()
+	await _test_high_levels()
 	await _test_death()
 	DirAccess.remove_absolute(SAVE)
 	finish("SPORES")
@@ -70,10 +71,13 @@ func hold_still() -> void:
 
 
 func beat(enemy: Enemy) -> void:
+	enemy.asleep = 0.0  # or a Clam never opens
 	for i in 300:
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 			return
 		main.player._hurt_safe = 1.0
+		# From the other side, so nothing it drops is picked up right away.
+		main.player.global_position = at(-13 if enemy.global_position.x > at(0, 0).x else 13, 0)
 		enemy.take_hit(Hit.new(100000.0))
 		await frames(1)
 
@@ -83,8 +87,8 @@ func beat_all() -> void:
 		await beat(main.room.enemies[0])
 
 
-func spores_here() -> Array:
-	return main.room.get_children().filter(func(node: Node) -> bool: return "spore" in node and not node.is_queued_for_deletion())
+func spores_here(boss: bool = false) -> Array:
+	return main.room.get_children().filter(func(node: Node) -> bool: return "spore" in node and not node.is_queued_for_deletion() and Spore.is_boss(node.spore) == boss)
 
 
 func _test_asleep() -> void:
@@ -176,7 +180,7 @@ func _test_twin() -> void:
 	check(bosses.size() == 2 and bosses[0]._stats != bosses[1]._stats, "two different minibosses")
 	check(" and " in main.message.text and main.boss_bar.bosses.size() == 2, "both are announced")
 	for boss: Enemy in bosses:
-		check(boss.vitals.max_health == roundf(boss._stats.stats.max_health * 1.7 * 0.7 * (1.0 + 0.1 * main.room.info.depth)), "each a bit weaker")
+		check(absf(boss.vitals.max_health - boss._stats.stats.max_health * 1.7 * 0.7 * (1.0 + 0.1 * main.room.info.depth)) <= 0.51, "each a bit weaker")
 		check(boss._damage == roundf(boss._stats.stats.attack_damage * 1.2), "level 5 hits harder")
 		check(not main.room.is_solid(main.room.cell_at(boss.global_position)), "not in a wall")
 	await frames(60)
@@ -248,13 +252,24 @@ func _test_uncharted() -> void:
 	check(main.plan.rooms.keys().filter(main.minimap.is_seen) == [main.here], "the map only shows this room")
 	await beat_all()
 	await frames(2)
-	check(spores_here().size() == 1, "and elite rooms always have a Spore")
+	check(spores_here().size() == 1, "and elite rooms always have a Spore (bag %s, cleared %s, refilled %s)" % [main.run.spore_bag, main.room.info.cleared, main.room.info.refilled])
 	var cell := main.here
 	var spot: Vector2 = spores_here()[0].position
 	main.room.leave()
 	main._start_plan(main.plan, cell)
 	await frames(2)
 	check(spores_here().size() == 1 and spores_here()[0].position == spot, "it's still there when you come back")
+
+
+	# Even if the last enemy gets away.
+	await go(1, ["uncharted"], FloorPlan.Kind.FIGHT, true)
+	while main.room.enemies.size() > 1:
+		await beat(main.room.enemies[0])
+	main.player.global_position = at(-13, 0)
+	main.room.enemies[0].global_position = at(8, 0)
+	main.room.enemies[0].left.emit()
+	await frames(2)
+	check(main.room.info.cleared and spores_here().size() == 1, "also when the last one runs off")
 
 
 func _test_famine() -> void:
@@ -287,10 +302,39 @@ func _test_rewards() -> void:
 	await beat_all()
 	await frames(2)
 	check(spores_here().size() == 1 and spores_here()[0].spore.level == 3, "the third miniboss gives level 3")
+	check(spores_here(true).size() == 1 and spores_here(true)[0].spore.level == 2, "and always a boss Spore")
 	await go(0, [], FloorPlan.Kind.MINIBOSS)
 	await beat_all()
 	await frames(2)
 	check(spores_here().size() == 1 and spores_here()[0].spore.level == 1, "a regular dungeon gives level 1")
+
+
+func _test_high_levels() -> void:
+	await go(9, ["famine", "restless"], FloorPlan.Kind.MINIBOSS)
+	var boss := main.room.enemies[0]
+	check(boss.angry and boss._damage == roundf(boss._stats.stats.attack_damage * 1.5), "from level 6 minibosses start furious")
+	await go(5, ["famine"], FloorPlan.Kind.MINIBOSS)
+	check(not main.room.enemies[0].angry, "but not before")
+	await go(8, ["famine", "restless"], FloorPlan.Kind.FIGHT, true)
+	var mod := main.room.info.mod
+	check(mod != "" and mod in main.room.rules.mods and main.room.rules.mods.size() == 3 and main.plan.rules.mods.size() == 2, "elite rooms have a modifier of their own")
+	check(Data.spores.mods[mod].name in main.message.text and "Here: " + Data.spores.mods[mod].name in main.info.text, "and say which (%s)" % main.message.text)
+	await shot("elite_mod")
+	# The way past level 5.
+	main.run.boss_level = 0
+	await go(5, ["famine"], FloorPlan.Kind.MINIBOSS)
+	for room: FloorPlan.RoomInfo in main.plan.rooms.values():
+		room.cleared = room.cleared or room != main.room.info
+	await beat_all()
+	await frames(2)
+	check(spores_here()[0].spore.level == 5 and spores_here(true)[0].spore.level == 5, "level 6 stays shut")
+	main.run.boss_level = 5
+	await go(5, ["famine"], FloorPlan.Kind.MINIBOSS)
+	for room: FloorPlan.RoomInfo in main.plan.rooms.values():
+		room.cleared = room.cleared or room != main.room.info
+	await beat_all()
+	await frames(2)
+	check(spores_here()[0].spore.level == 6, "until the level 5 Critic is beaten")
 
 
 func _test_death() -> void:
