@@ -16,6 +16,7 @@ const Leftover := preload("res://scripts/game/leftover.gd")
 const PUFFBALL := preload("res://art/effects/puffball.png")
 const Jet := preload("res://scripts/game/jet.gd")
 const Bloom := preload("res://scripts/game/bloom.gd")
+const Roller := preload("res://scripts/game/roller.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
@@ -36,6 +37,7 @@ enum From { MAIN, SIDE, AFTER }
 var player: Fighter
 var run: RunState
 var flavors := Flavors.new()
+var beats: Dictionary[String, int] = {}  # dish -> hits since the last drumbeat
 
 
 ## Call before adding it to the player.
@@ -74,6 +76,8 @@ func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 
 		_claws(dish, weapon, from, aim, goal, power)
 	if run.twist(dish, "jet") > 0.0:
 		_blow_steam(dish, from, aim, power)
+	if run.twist(dish, "ball") > 0.0:
+		_roll_ball(dish, from, aim, power)
 	return lid
 
 
@@ -114,6 +118,7 @@ func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = Fro
 	if from != From.AFTER:
 		_leave_behind(dish, spot, hit.damage)
 		_grow_bloom(dish, spot, hit.damage)
+		_beat(dish, spot, hit.damage)
 
 
 func ricochets(dish: String) -> int:
@@ -423,6 +428,39 @@ func _blow_steam(dish: String, from: Vector2, aim: Vector2, power: float) -> voi
 		flavors.moment(dish, "jet", end, aim, touched, run.weapon_damage(dish) * power))
 	jet.add_to_group(group)
 	add(jet)
+
+
+## Every third hit, whoever it's on.
+func _beat(dish: String, spot: Vector2, damage: float) -> void:
+	var size := run.twist(dish, "beat")
+	if size <= 0.0:
+		return
+	var rules: Dictionary = Data.twists.forms.beat
+	beats[dish] = beats.get(dish, 0) + 1
+	if beats[dish] < int(rules.hits):
+		return
+	beats[dish] = 0
+	form_blast(dish, "beat", spot, 0.05, rules.radius + rules.radius_per_size * size, damage * rules.damage, rules.push)
+
+
+## One at a time per dish, like the steam.
+func _roll_ball(dish: String, from: Vector2, aim: Vector2, power: float) -> void:
+	var group := "balls/" + dish
+	if not get_tree().get_nodes_in_group(group).is_empty():
+		return
+	var rules: Dictionary = Data.twists.forms.ball
+	var ball := Roller.new()
+	var radius := Data.pixels(rules.radius + rules.radius_per_size * run.twist(dish, "ball"))
+	ball.setup(from, aim, Data.pixels(rules.speed), rules.seconds, radius, rules.grows, func(enemy: Node2D, way: Vector2, grown: float) -> void:
+		var hit := make_hit(dish, way, power * rules.damage * grown)
+		hit.push = way * Data.pixels(rules.push)
+		hit.weight = 0.3
+		strike(dish, hit, enemy, 0, From.AFTER),
+	func(end: Vector2, touched: Array[Node2D]) -> void:
+		Feel.sound("explode", 1.5)
+		flavors.moment(dish, "ball", end, aim, touched, run.weapon_damage(dish) * power))
+	ball.add_to_group(group)
+	add(ball)
 
 
 func add(node: Node2D) -> void:

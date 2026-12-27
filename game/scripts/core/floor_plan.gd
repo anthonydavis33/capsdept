@@ -40,9 +40,21 @@ class RoomInfo:
 
 
 var rooms: Dictionary[Vector2i, RoomInfo] = {}
+var biomes: Array[String] = []  # the ones in this dungeon, out of all there are
 var spore := {}  # what it grew from, or {} for the regular dungeon
 var rules := Spore.rules({})
 var boss_spore := {}  # see add_boss
+
+
+## Which biomes a dungeon has, those that something pulls towards first.
+static func _pick_biomes(rng: RandomNumberGenerator, pulls: Dictionary) -> Array[String]:
+	var picked: Array[String] = []
+	for biome: String in Data.biomes:
+		picked.insert(rng.randi_range(0, picked.size()), biome)
+	var wanted := picked.filter(func(biome: String) -> bool: return pulls[biome] > 0)
+	var others := picked.filter(func(biome: String) -> bool: return pulls[biome] == 0)
+	picked.assign((wanted + others).slice(0, int(Data.balance.floor.biomes)))
+	return picked
 
 
 ## The two rooms that never change.
@@ -56,19 +68,24 @@ static func kitchen() -> RefCounted:
 
 
 ## Those two with a new dungeon, trying again until everything has a place. Ingredients fed to the
-## Mycelium pull it towards the biomes they come from.
+## Mycelium pull it towards the biomes they come from, which are then sure to be there.
 static func with_dungeon(rng: RandomNumberGenerator, from_spore: Dictionary = {}, fed: Array[String] = []) -> RefCounted:
 	var pulls := {}
 	for biome: String in Data.biomes:
 		pulls[biome] = 0
 	for item in fed:
 		pulls[Data.biome_of(item)] += Data.quality_of(item)
+	var picked := _pick_biomes(rng, pulls)
+	for biome: String in Data.biomes:
+		if biome not in picked:
+			pulls.erase(biome)
 	while true:
 		var plan := kitchen()
+		plan.biomes = picked
 		plan.spore = from_spore
 		plan.rules = Spore.rules(from_spore)
 		plan._grow(rng)
-		if plan.dungeon_cells().size() != int(Data.balance.floor.rooms) or plan._far_ends(plan.dungeon_cells()).size() < 2 * Data.biomes.size():
+		if plan.dungeon_cells().size() != int(Data.balance.floor.rooms) or plan._far_ends(plan.dungeon_cells()).size() < 2 * picked.size():
 			continue
 		for i in SCATTERS:
 			if plan._scatter_biomes(rng, pulls.duplicate()) and plan._place_ends(rng) and plan._place_elites(rng):
@@ -202,7 +219,7 @@ func _scatter_biomes(rng: RandomNumberGenerator, pulls: Dictionary) -> bool:
 func _spread(rng: RandomNumberGenerator) -> Dictionary[Vector2i, String]:
 	var found: Dictionary[Vector2i, String] = {}
 	var left := dungeon_cells()
-	for biome: String in Data.biomes:
+	for biome in biomes:
 		found[left.pop_at(rng.randi() % left.size())] = biome
 	while not left.is_empty():
 		var at := rng.randi() % left.size()
@@ -223,7 +240,7 @@ func _far_ends(cells: Array[Vector2i]) -> Array[Vector2i]:
 func _place_ends(rng: RandomNumberGenerator) -> bool:
 	var limits: Dictionary = Data.balance.floor
 	var safe: Array[Vector2i] = []
-	for biome: String in Data.biomes:
+	for biome in biomes:
 		var ends: Array[Vector2i] = []
 		for cell in _far_ends(biome_cells(biome)):
 			ends.insert(rng.randi_range(0, ends.size()), cell)

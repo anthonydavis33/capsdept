@@ -8,6 +8,7 @@ enum State { IDLE, CHASE, WINDUP, ROLL, DIZZY, OPEN }
 const BODY_RADIUS := 12.0
 const ELITE_SIZE := 1.35
 const ENEMIES := "enemies"
+const HEDGE := "hedge"  # only in the player's way
 const FROZEN_COLOR := Color(0.55, 0.9, 1.6)
 const PROTECTED_COLOR := Color(0.85, 0.65, 1.35)
 const FLEE_LOOK := 48.0  # pixels ahead that must be free
@@ -25,6 +26,8 @@ var spawn: Callable  # (kind, where) -> a new enemy in the room
 var steal: Callable  # () -> an item from the bag, or ""
 var far_spot: Callable  # () -> a spot by the walls, far from the player
 var carrying := ""  # a stolen item, dropped when it dies
+var find_food: Callable  # () -> the ingredients on the floor of the room
+var eaten: Array[String] = []  # items, dropped when it dies
 var asleep := 0.0  # seconds before it does anything
 var _state_left := 0.0  # seconds until a wind-up or dizziness ends
 var _cooldown := 0.0
@@ -75,6 +78,8 @@ func toughen(damage: float, quick: float) -> void:
 
 func _ready() -> void:
 	add_to_group(ENEMIES)
+	for hedge in get_tree().get_nodes_in_group(HEDGE):
+		add_collision_exception_with(hedge)
 	_start(_max_health)
 	marker.visible = false
 	_set_size(_size)
@@ -300,7 +305,7 @@ func _make_room() -> void:
 	collision_mask = WORLD_LAYER | ENEMY_WALL_LAYER
 	if state == State.ROLL:
 		return
-	var inside := _enemies_inside()
+	var inside: Array[Node2D] = _enemies_inside().filter(func(other: Node2D) -> bool: return not other.is_in_group(HEDGE))
 	if inside.is_empty():
 		collision_mask |= ENEMY_LAYER
 	for other in inside:

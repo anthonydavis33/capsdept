@@ -41,9 +41,15 @@ func _run() -> void:
 	await _test_honey()
 	await _test_dough()
 	await _test_dough_joins()
+	await _test_cactus()
+	await _test_scarab()
+	await _test_scorpion()
+	await _test_vulture()
+	await _test_twister()
 	await _test_beetrice()
 	await _test_calamari()
 	await _test_baron()
+	await _test_cobra()
 	await _test_big()
 	await _test_practice_turns()
 	await _test_debug_text()
@@ -857,6 +863,307 @@ func _test_dough_joins() -> void:
 	check(main.room.enemies.size() == 2, "kept apart, they don't")
 
 
+func small_ones() -> Array:
+	return main.room.enemies.filter(func(enemy: Enemy) -> bool: return enemy._stats.name == "Small cactus")
+
+
+func _test_cactus() -> void:
+	var player := main.player
+	await clear_enemy()
+	main._clear_shots()
+	await ready_player(at(4, 4))
+	var cactus := await new_enemy(at(-2, 4), "cactus")
+	cactus._cooldown = 0.0
+	await until(cactus, Enemy.State.WINDUP)
+	await until(cactus, Enemy.State.CHASE)
+	cactus._cooldown = 1000.0
+	await frames(30)
+	await shot("cactus_seeds")
+	check(small_ones().is_empty(), "seeds are shown first")
+	await frames(40)
+	check(small_ones().size() == 5 and small_ones().all(func(small: Enemy) -> bool: return small.global_position.x > at(5, 0).x), "a row grows behind you (%d)" % small_ones().size())
+	check(player.vitals.health == 100.0, "which doesn't hurt if you stay out of it")
+	key(KEY_D, true)
+	await frames(50)
+	check(player.global_position.x < at(5.5, 0).x, "it's in the way (%.1f)" % (player.global_position.x / TILE))
+	key(KEY_D, false)
+	# Others walk through.
+	player.global_position = at(0, 4)
+	var other := add_enemy("scorpion", at(8, 4))
+	other._cooldown = 1000.0
+	await frames(75)
+	check(other.global_position.x < at(4.5, 0).x, "but not in theirs (%.1f)" % ((other.global_position.x - at(0, 0).x) / TILE))
+	other.vitals.kill()
+	await ready_player(at(4, 4))
+	for small: Enemy in small_ones().filter(func(it: Enemy) -> bool: return absf(it.global_position.y - at(0, 4).y) < 0.6 * TILE):
+		small.take_hit(Hit.new(15.0))
+	key(KEY_D, true)
+	await frames(40)
+	key(KEY_D, false)
+	check(player.global_position.x > at(6.5, 0).x, "cut one down and you're out (%.1f)" % (player.global_position.x / TILE))
+	await ready_player(at(4, 4))
+	# The fourth goes straight at you.
+	for i in 3:
+		cactus._cooldown = 0.0
+		await frames(90)
+	await shot("cactus_rows")
+	check(player.vitals.health == 86.0, "standing still costs 14 (%s)" % player.vitals.health)
+	check(small_ones().size() <= 15, "never too many (%d)" % small_ones().size())
+	cactus.take_hit(Hit.new(1000.0))
+	await frames(3)
+	check(main.room.enemies.is_empty(), "they go with it")
+
+
+func balls() -> Array:
+	return main.room.enemies.filter(func(enemy: Enemy) -> bool: return enemy._stats.name == "Date ball")
+
+
+func from_front(who: Node2D, damage: float) -> Hit:
+	var hit := Hit.new(damage)
+	hit.from = who.global_position + who.facing * 100.0
+	hit.push = -who.facing * 10.0
+	return hit
+
+
+func _test_scarab() -> void:
+	var player := main.player
+	await ready_player(at(8, 4))
+	var scarab := await new_enemy(at(-8, 4), "scarab")
+	await frames(20)
+	var small: float = scarab.ball
+	await frames(60)
+	check(scarab.ball > small + 0.1, "its ball grows on the way (%.2f)" % scarab.ball)
+	scarab.take_hit(from_front(scarab, 10.0))
+	check(lost(scarab) == 0.0 and not scarab.is_weak(), "and stops hits from the front")
+	for i in 10:
+		if scarab.ball > 0.0:
+			scarab.take_hit(from_front(scarab, 10.0))
+	check(lost(scarab) == 0.0 and scarab.state == Enemy.State.DIZZY and scarab.is_weak(), "until they break it")
+	scarab.take_hit(from_front(scarab, 10.0))
+	check(lost(scarab) == 15.0, "then it's dizzy (%s)" % lost(scarab))
+	# Standing still, you get rolled over.
+	scarab = await new_enemy(at(1, 4), "scarab")
+	scarab._cooldown = 0.0
+	scarab.ball = 0.6
+	await until(scarab, Enemy.State.WINDUP)
+	await frames(30)
+	await shot("scarab_aims")
+	await until(scarab, Enemy.State.OPEN)
+	await frames(25)
+	await shot("scarab_ball")
+	check(balls().size() == 1 and scarab.is_weak(), "it lets the ball roll, and has none")
+	await frames(60)
+	check(player.vitals.health < 85.0 and player.vitals.health > 75.0, "which hurts (%s)" % player.vitals.health)
+	await frames(60)
+	check(balls().is_empty(), "and breaks at the wall")
+	# Hit it back.
+	await ready_player(at(8, 4))
+	scarab = await new_enemy(at(1, 4), "scarab")
+	var beside := still_enemy(at(3, 4))
+	beside.global_position = at(-2, 4)
+	scarab._cooldown = 0.0
+	scarab.ball = 0.8
+	await until(scarab, Enemy.State.OPEN)
+	await frames(15)
+	var ball: Enemy = balls()[0]
+	var hit := Hit.new(10.0)
+	hit.push = Vector2(-10, 0)
+	ball.take_hit(hit)
+	check(ball.is_yours and lost(ball) == 0.0, "a hit turns the ball round")
+	await frames(6)
+	await shot("scarab_ball_back")
+	await frames(30)
+	check(lost(scarab) > 30.0 and scarab.state == Enemy.State.DIZZY, "it rolls over the Scarab (%s)" % lost(scarab))
+	check(lost(beside) > 30.0 and player.vitals.health == 100.0, "and others, but not you (%s)" % lost(beside))
+
+
+func _test_scorpion() -> void:
+	var player := main.player
+	for cured: bool in [false, true]:
+		await clear_enemy()
+		await ready_player(at(0, 4))
+		var scorpion := await new_enemy(at(-3, 4), "scorpion")
+		await until(scorpion, Enemy.State.ROLL)
+		await until(scorpion, Enemy.State.CHASE)
+		check(player.vitals.health == 96.0 and scorpion.venom > 3.0, "the sting hardly hurts (%s)" % player.vitals.health)
+		check("Stung" in main.message.text, "but you're told")
+		await frames(60)
+		await shot("scorpion_venom")
+		check(scorpion.global_position.distance_to(player.global_position) > 3.0 * TILE, "then it runs")
+		if cured:
+			scorpion.take_hit(Hit.new(1.0))
+			check(scorpion.venom == 0.0, "any hit cures you")
+			scorpion._cooldown = 1000.0
+		await frames(200)
+		check(player.vitals.health == (96.0 if cured else 68.0), "%s venom (%s)" % ["no" if cured else "28 from the", player.vitals.health])
+	await ready_player(at(0, 4))
+	var missed := await new_enemy(at(-3, 4), "scorpion")
+	player._safe_left = 100.0
+	await until(missed, Enemy.State.ROLL)
+	await until(missed, Enemy.State.CHASE)
+	check(missed.venom == 0.0, "a dodged sting does nothing")
+	player._safe_left = 0.0
+
+
+func _test_vulture() -> void:
+	var player := main.player
+	await ready_player(at(0, 4))
+	var vulture := await new_enemy(at(5, 4), "vulture")
+	vulture._cooldown = 1000.0
+	await frames(120)
+	var away := vulture.global_position.distance_to(player.global_position) / TILE
+	check(away > 4.0 and away < 7.0 and player.vitals.health == 100.0, "circles around you (%.1f)" % away)
+	vulture._cooldown = 0.0
+	await until(vulture, Enemy.State.WINDUP)
+	await frames(25)
+	await shot("vulture_aims")
+	await until(vulture, Enemy.State.OPEN)
+	check(player.vitals.health == 82.0 and vulture.is_weak(), "dives at you, then sits there (%s)" % player.vitals.health)
+	await until(vulture, Enemy.State.CHASE)
+	vulture._cooldown = 0.0
+	await until(vulture, Enemy.State.WINDUP)
+	await ready_player(at(0, -3))
+	await until(vulture, Enemy.State.OPEN)
+	check(player.vitals.health == 100.0, "unless you've moved")
+	# Something to eat.
+	vulture._cooldown = 1000.0
+	main.room._add_pickup("egg:3", Vector2(-160, 128))
+	for i in 300:
+		if vulture._eating:
+			break
+		await frames(1)
+	await frames(30)
+	await shot("vulture_eats")
+	check(vulture.eaten.is_empty() and vulture.progress() > 0.3, "eating takes a moment")
+	await frames(50)
+	check(vulture.eaten == (["egg:3"] as Array[String]) and pickups_left() == 0 and vulture._power() == 23.0, "then it's stronger (%s)" % vulture._power())
+	main.room._add_pickup("salt:1", Vector2(-160, 128))
+	for i in 300:
+		if vulture._eating:
+			break
+		await frames(1)
+	player.global_position = at(-5, 4)
+	await frames(4)
+	check(pickups_left() == 0 and not vulture._eating and vulture.eaten.size() == 1, "you can be faster")
+	# Dying gives it all back, even over a wall, as in a dungeon room.
+	player.global_position = at(0, -3)
+	main.room.info.kind = FloorPlan.Kind.FIGHT
+	vulture.global_position = at(17.9, -8.9)
+	vulture.take_hit(Hit.new(1000.0))
+	await frames(3)
+	main.room.info.kind = FloorPlan.Kind.PRACTICE
+	var left := main.room.get_children().filter(func(node: Node) -> bool: return "item" in node and node.count > 0)
+	check(left.any(func(pickup: Node) -> bool: return pickup.item == "egg:3"), "it drops what it ate (%d)" % left.size())
+	for pickup: Node in left:
+		check(not main.room.is_solid(main.room.cell_at(pickup.global_position)), "where you can get it")
+		pickup.queue_free()
+
+
+func pickups_left() -> int:
+	return main.room._food().filter(func(pickup: Node) -> bool: return not pickup.is_queued_for_deletion()).size()
+
+
+func _test_twister() -> void:
+	var player := main.player
+	await ready_player(at(3, 4))
+	var twister := await new_enemy(at(-1, 4), "twister")
+	twister._cooldown = 0.0
+	await until(twister, Enemy.State.WINDUP)
+	var from := player.global_position.x
+	await frames(40)
+	check(player.global_position.x == from, "the wind is shown first")
+	await until(twister, Enemy.State.OPEN)
+	# A shot straight at it misses.
+	await aim_at(twister)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(12)
+	await shot("twister_blows")
+	await frames(20)
+	check(lost(twister) == 0.0 or shots != "", "shots bend away (%s)" % lost(twister))
+	check(player.global_position.x < from - 0.5 * TILE, "it pulls you in")
+	key(KEY_D, true)
+	var here := player.global_position.x
+	await frames(30)
+	check(player.global_position.x > here, "but you can walk against it")
+	key(KEY_D, false)
+	await frames(100)
+	check(player.vitals.health < 100.0, "touching it hurts (%s)" % player.vitals.health)
+	await until(twister, Enemy.State.DIZZY)
+	check(twister.is_weak() and not twister.is_blowing(), "then it's out of breath")
+	twister.global_position = at(-1, 4)
+	await ready_player(at(3, 4))
+	await aim_at(twister)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(20)
+	check(lost(twister) == 10.0, "and shots go straight again (%s)" % lost(twister))
+
+
+func coils() -> Array:
+	return get_nodes_in_group("shots").filter(func(node: Node) -> bool: return "gap_size" in node and not node.is_queued_for_deletion())
+
+
+func _test_cobra() -> void:
+	var player := main.player
+	await clear_enemy()
+	main._clear_shots()
+	await ready_player(at(4, 4))
+	var cobra: Node2D = await new_enemy(at(0, 4), "cobra")
+	cobra._cooldown = 0.0
+	await until(cobra, Enemy.State.WINDUP)
+	await frames(20)
+	await shot("cobra_aims")
+	check(player.vitals.health == 100.0, "strikes are shown first")
+	var strikes := 0
+	for i in 3:
+		await until(cobra, Enemy.State.ROLL)
+		strikes += 1
+		while cobra.state == Enemy.State.ROLL:
+			await frames(1)
+	check(cobra.state == Enemy.State.CHASE, "three in a row")
+	check(player.vitals.health <= 82.0, "standing still costs 18 or more (%s)" % player.vitals.health)
+	# Out through the gap.
+	for how: String in ["gap", "stay"]:
+		await ready_player(at(4, 2))
+		cobra._turn = 1
+		cobra.global_position = at(0, 2)
+		cobra.state = Enemy.State.CHASE
+		cobra._cooldown = 0.0
+		await until(cobra, Enemy.State.OPEN)
+		await frames(2)
+		var coil: Node2D = coils()[0]
+		await frames(55)
+		await shot("cobra_coil_shown")
+		check(player.vitals.health == 100.0 and not coil.is_real(), "the coil is shown first")
+		if how == "gap":
+			var way := Vector2.from_angle(coil.gap)
+			for i in 50:
+				player.global_position = coil.global_position + way * 3.6 * i
+				await frames(1)
+		await frames(40)
+		await shot("cobra_coil_" + how)
+		await frames(130)
+		if how == "gap":
+			check(player.vitals.health == 100.0 and cobra.state == Enemy.State.DIZZY, "out of the gap you're safe, and it's dizzy (%s)" % player.vitals.health)
+			await shot("cobra_dizzy")
+		else:
+			check(player.vitals.health == 68.0 and cobra.state != Enemy.State.DIZZY, "or it squeezes you (%s)" % player.vitals.health)
+	# There's always a way out without a wall, from every open spot where one exists.
+	cobra._cooldown = 1000.0
+	cobra.vitals.health = 200.0
+	await frames(2)
+	check(cobra.angry, "furious at half health")
+	await ready_player(at(4, 4))
+	cobra.state = Enemy.State.CHASE
+	cobra._turn = 1
+	cobra._cooldown = 0.0
+	await until(cobra, Enemy.State.OPEN)
+	await frames(2)
+	check(coils()[0].turn != 0.0, "then the gap goes round")
+	cobra.take_hit(Hit.new(1000.0))
+	await frames(3)
+	check(coils().is_empty() and main.room.enemies.is_empty(), "it all goes with it")
+
+
 func _test_beetrice() -> void:
 	var player := main.player
 	await ready_player(at(-8, 1))
@@ -1016,7 +1323,7 @@ func _test_baron() -> void:
 
 ## What works on others hardly works on them.
 func _test_big() -> void:
-	for kind: String in ["beetrice", "calamari", "baron"]:
+	for kind: String in ["beetrice", "calamari", "baron", "cobra"]:
 		await ready_player(at(-10, 5))
 		var boss := await new_enemy(at(4, 3), kind)
 		boss.asleep = 100.0
@@ -1037,10 +1344,10 @@ func _test_big() -> void:
 	await frames(2)
 	check(not main.boss_bar.visible, "the bar goes away")
 	var names: Array[String] = []
-	for i in 4:
+	for i in 5:
 		await tap(KEY_F7)
 		names.append(main.message.text)
-	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel." and names[3] == "Now fighting: The Critic.", "F7 brings them (%s)" % [names])
+	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel." and names[3] == "Now fighting: Chili Cobra." and names[4] == "Now fighting: The Critic.", "F7 brings them (%s)" % [names])
 	await clear_enemy()
 	main._clear_shots()
 
@@ -1050,10 +1357,10 @@ func _test_practice_turns() -> void:
 	await ready_player(at(-10, 3))
 	main.room._practice_turn = 0
 	var seen: Array[String] = []
-	for i in 16:
+	for i in 21:
 		await tap(KEY_F6)
 		seen.append(main.message.text.trim_prefix("Now fighting: ").trim_suffix("."))
-	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat", "Lemon", "Kettle", "Pufferfish", "Honey", "Dough"], "F6 goes through every kind (%s)" % [seen])
+	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat", "Lemon", "Kettle", "Pufferfish", "Honey", "Dough", "Cactus", "Scarab", "Scorpion", "Vulture", "Twister"], "F6 goes through every kind (%s)" % [seen])
 	for i in 6:
 		await tap(KEY_F6)
 	check(main.room.enemies.size() == 2, "garlic brings someone to protect")

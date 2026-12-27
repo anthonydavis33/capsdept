@@ -40,6 +40,8 @@ func _run() -> void:
 		await _test_blooms()
 		await _test_dash_shot()
 		await _test_jet()
+		await _test_ball()
+		await _test_beat()
 		await _test_ghost()
 		await _test_ghost_weapons()
 		await _test_everything()
@@ -54,6 +56,7 @@ func _run() -> void:
 		await _test_spines()
 		await _test_doughballs()
 		await _test_frost()
+		await _test_desert()
 		await _test_feast()
 		await _test_echo()
 		await _test_specials()
@@ -506,6 +509,72 @@ func _test_frost() -> void:
 	check(not boss.is_frozen() and is_equal_approx(boss._pace(), 0.75), "minibosses only slow down")
 
 
+func _test_ball() -> void:
+	await ready(at(-6, 4), {"main_dish/carb/0": "date:2"})
+	var near := still_enemy(at(-3, 4))
+	var far := still_enemy(at(-1, 4))
+	acted.clear()
+	await aim_at(near)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(18)
+	await shot("form_ball")
+	check(get_nodes_in_group("balls/main_dish").size() == 1, "an attack rolls a ball")
+	await frames(70)
+	check(lost(near) > 12.0 and lost(far) > 5.0, "through everyone (%s, %s)" % [lost(near), lost(far)])
+	check(get_nodes_in_group("balls/main_dish").is_empty(), "then it breaks")
+
+
+func _test_beat() -> void:
+	await ready(at(-6, 4), {"main_dish/protein/0": "drumstick:2"})
+	main.player.attacks.beats.clear()
+	var enemy := still_enemy(at(-2, 4))
+	var beside := still_enemy(at(-2, 5.3))
+	for i in 3:
+		check(lost(beside) == 0.0, "nothing on hit %d" % i)
+		await aim_at(enemy)
+		await click(MOUSE_BUTTON_LEFT)
+		await frames(45)
+	await shot("form_beat")
+	check(is_equal_approx(lost(beside), 8.0), "every third hit drums (%s)" % lost(beside))
+
+
+func _test_desert() -> void:
+	# Prickly Pear
+	await ready(at(-10, 5), {})
+	var enemy := still_enemy(at(0, 4))
+	moment(at(0, 4), ["cactus"])
+	await frames(15)
+	await shot("flavor_cactus")
+	check(lost(enemy) >= 4.0 and enemy.global_position != at(0, 4), "cacti prick and push (%s)" % lost(enemy))
+	# Paprika
+	await ready(at(-10, 5), {})
+	enemy = still_enemy(at(0, 4))
+	moment(at(0, 4), ["sting"], [enemy])
+	await frames(60)
+	check(lost(enemy) == 0.0, "a sting waits")
+	enemy.global_position = at(6, 2)
+	await frames(70)
+	check(is_equal_approx(lost(enemy), 10.0), "then hurts, wherever they are (%s)" % lost(enemy))
+	# Curry
+	await ready(at(-10, 5), {})
+	enemy = still_enemy(at(0, 4))
+	moment(at(-0.5, 4), ["twister"], [], Vector2.RIGHT)
+	await frames(40)
+	await shot("flavor_twister")
+	await frames(60)
+	check(enemy.global_position.x > at(3, 0).x and lost(enemy) >= 5.0, "a twister takes them along (%.1f, %s)" % [enemy.global_position.x / TILE, lost(enemy)])
+	check(get_nodes_in_group("whirls").is_empty(), "for a while")
+	# Cobra Pepper
+	await ready(at(-10, 5), {})
+	enemy = still_enemy(at(1.3, 4))
+	moment(at(0, 4), ["coil"])
+	await frames(12)
+	await shot("flavor_coil")
+	check(lost(enemy) == 0.0, "a coil closes first")
+	await frames(30)
+	check(lost(enemy) >= 6.0 and enemy.vitals.stacks("fire") == 1 and enemy.global_position.distance_to(at(0, 4)) < 0.9 * TILE, "then burns and gathers them (%s)" % lost(enemy))
+
+
 func _test_feast() -> void:
 	await ready(at(-6, 4), {"main_dish/spice/0": "saffron:2", "main_dish/spice/1": "chili:2"})
 	var enemy := still_enemy(at(-2, 4))
@@ -633,7 +702,7 @@ func _test_every_pair() -> void:
 			count += 1
 			await _attack_with(form, [flavor], "main_dish", MOUSE_BUTTON_LEFT)
 			check(form in acted, "%s with %s had its moment (%s)" % [form, flavor, acted])
-	check(count == 153, "153 pairs (%d)" % count)
+	check(count == 231, "231 pairs (%d)" % count)
 
 
 ## Every form with all flavors at once, so every pair is tried with every weapon.
@@ -669,6 +738,7 @@ func _attack_with(form: String, flavors: Array, dish: String, which: MouseButton
 	if form in ["burst", "feast"]:
 		target.vitals.health = 1.0
 	acted.clear()
+	main.player.attacks.beats[dish] = 2
 	await aim_at(target)
 	await click(which)
 	for i in 75:

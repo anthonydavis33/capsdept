@@ -14,6 +14,8 @@ const Strings := preload("res://scripts/game/strings.gd")
 const Imp := preload("res://scripts/game/imp.gd")
 const Spines := preload("res://scripts/game/spines.gd")
 const Doughball := preload("res://scripts/game/doughball.gd")
+const Whirl := preload("res://scripts/game/whirl.gd")
+const ClosingRing := preload("res://scripts/game/closing_ring.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHOTS := "flavor_shots"
@@ -32,6 +34,8 @@ const WINE := Color(0.6, 0.12, 0.3, 0.45)
 const ECHO := Color(1.0, 1.0, 1.0, 0.4)
 const SPINES := Color(1.0, 0.75, 0.35, 0.55)
 const FROST := Color(0.5, 0.85, 1.0, 0.45)
+const CACTUS := Color(0.45, 0.75, 0.25, 0.4)
+const STING := Color(0.85, 0.2, 0.15, 0.45)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
 const FLASH_SHOWN := 0.14
@@ -128,6 +132,10 @@ func _do(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vec
 			"tipsy": _tipsy(dish, rules, level, spot, victims, amount)
 			"spines": _spines(dish, rules, level, spot, victims, amount)
 			"frost": _frost(dish, rules, level, spot, victims)
+			"cactus": _cactus(dish, rules, level, spot, amount)
+			"sting": _sting(dish, rules, level, spot, victims, amount)
+			"twister": _twister(dish, rules, level, spot, way, victims, amount)
+			"coil": _coil(dish, rules, level, spot, amount)
 			"doughballs": _doughballs(dish, rules, level, spot, victims, amount)
 
 
@@ -395,6 +403,61 @@ func _doughballs(dish: String, rules: Dictionary, count: float, spot: Vector2, _
 		_attacks.add(ball)
 
 
+## The first one right there, the others around it.
+func _cactus(dish: String, rules: Dictionary, count: float, spot: Vector2, amount: float) -> void:
+	var turn := randf() * TAU
+	for i in int(count):
+		var where := spot
+		if i > 0:
+			where += Vector2.from_angle(turn + TAU * i / (int(count) - 1)) * Data.pixels(rules.apart)
+		var patch := _patch(where, rules.seconds, Data.pixels(rules.radius), CACTUS, func(enemy: Node2D) -> void:
+			var hit := Hit.new(amount * rules.damage)
+			var away := where.direction_to(enemy.global_position)
+			hit.push = (away if away != Vector2.ZERO else player.global_position.direction_to(where)) * Data.pixels(rules.push)
+			_hurt(dish, hit, enemy), rules.again)
+		var plant := Sprite2D.new()
+		plant.texture = Data.icon("prickly_pear")
+		plant.scale = Vector2.ONE * 0.75
+		patch.add_child(plant)
+
+
+## Everyone there gets hurt again a while later, wherever they are by then.
+func _sting(dish: String, rules: Dictionary, times: float, spot: Vector2, victims: Array[Node2D], amount: float) -> void:
+	_flash(spot, Data.pixels(rules.radius), STING)
+	var there := _near(spot, rules.radius)
+	for victim in victims:
+		if victim not in there:
+			there.append(victim)
+	for enemy: Variant in there:
+		later(rules.seconds, func() -> void:
+			if is_instance_valid(enemy) and not enemy.vitals.is_dead():
+				_flash(enemy.global_position, 18.0, STING)
+				_hurt(dish, Hit.new(amount * times), enemy))
+
+
+## Goes the way it was heading, or else at the nearest other enemy.
+func _twister(dish: String, rules: Dictionary, seconds: float, spot: Vector2, way: Vector2, victims: Array[Node2D], amount: float) -> void:
+	if get_tree().get_nodes_in_group(Whirl.WHIRLS).size() >= int(rules.most):
+		return
+	if way == Vector2.ZERO:
+		var next: Node2D = _attacks.nearest(spot, _ids(victims), Data.pixels(1000))
+		way = spot.direction_to(next.global_position) if next != null else Vector2.from_angle(randf() * TAU)
+	var whirl := Whirl.new()
+	whirl.setup(spot, way.normalized(), Data.pixels(rules.speed), seconds, Data.pixels(rules.radius), rules.again, func(enemy: Node2D) -> void:
+		_hurt(dish, Hit.new(amount * rules.damage), enemy))
+	_attacks.add(whirl)
+
+
+func _coil(dish: String, rules: Dictionary, size: float, spot: Vector2, amount: float) -> void:
+	var radius: float = rules.radius + rules.radius_per_size * size
+	var ring := ClosingRing.new()
+	ring.setup(spot, Data.pixels(radius), rules.seconds, func() -> void:
+		for enemy in _near(spot, radius):
+			_push(enemy, (spot - enemy.global_position) * rules.pull)
+			_hurt(dish, Hit.new(amount * rules.damage, ["fire"] as Array[String]), enemy))
+	_attacks.add(ring)
+
+
 # What the flavors above are made of.
 
 
@@ -439,7 +502,7 @@ func _size(rules: Dictionary, form: String) -> float:
 
 
 ## The oldest one goes if there are too many.
-func _patch(spot: Vector2, seconds: float, radius: float, color: Color, touch: Callable = Callable(), again: float = INF) -> void:
+func _patch(spot: Vector2, seconds: float, radius: float, color: Color, touch: Callable = Callable(), again: float = INF) -> Patch:
 	var there := get_tree().get_nodes_in_group(Patch.PATCHES)
 	if there.size() >= int(Data.twists.most_patches):
 		there[0].queue_free()
@@ -448,6 +511,7 @@ func _patch(spot: Vector2, seconds: float, radius: float, color: Color, touch: C
 	patch.setup(spot, seconds, radius, color, touch)
 	patch.again = again
 	_attacks.add(patch)
+	return patch
 
 
 ## Patches in a line, up to the first wall.

@@ -183,7 +183,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 30 and Data.pantry().size() == 10 and Data.rare().size() == 6 and Data.rare(7).size() == 4 and Data.rare(4).is_empty(), "ten ingredients, fourteen only from enemies and six rare ones, two of those from level 8")
+	check(Data.ingredients.size() == 36 and Data.pantry().size() == 10 and Data.rare().size() == 6 and Data.rare(7).size() == 4 and Data.rare(4).is_empty(), "ten ingredients, twenty only from enemies and six rare ones, two of those from level 8")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -402,7 +402,8 @@ func _test_floor() -> void:
 			if room.kind == FloorPlan.Kind.SAFE:
 				safe.append(cell)
 				check(room.depth >= 3 and room.doors.size() == 1 and room.stew != null, "safe rooms are dead ends away from the kitchen")
-		for biome: String in Data.biomes:
+		check(plan.biomes.size() == 3 and plan.dungeon_cells().all(func(cell: Vector2i) -> bool: return plan.rooms[cell].biome in plan.biomes), "three biomes")
+		for biome in plan.biomes:
 			var cells := plan.biome_cells(biome)
 			check(cells.size() >= 4, "every biome has at least four rooms")
 			var together: Array[Vector2i] = [cells[0]]
@@ -431,7 +432,7 @@ func _test_floor() -> void:
 				if cell + side not in reached:
 					reached.append(cell + side)
 		check(reached.size() == 20, "every room can be reached")
-	check(shapes.size() > 140 and first.size() == 3, "floors differ (%d of 150), and can start in any biome" % shapes.size())
+	check(shapes.size() > 140 and first.size() == Data.biomes.size(), "floors differ (%d of 150), and can start in any biome" % shapes.size())
 
 
 func _test_refill() -> void:
@@ -675,7 +676,7 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 10 * 17 + 6, "176 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 12 * 21 + 6, "258 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
 			var c := RunState.new().cooking
@@ -814,7 +815,9 @@ func _test_grown_floors() -> void:
 			var fed: Array[String] = []
 			if how != "none":
 				fed.assign(["crab:1", "salt:1", "crab:1"] if how == "table" else ["crab:3", "salt:3", "corn:3"])
-			fed_share[how] += FloorPlan.with_dungeon(rng, {"level": 1, "mods": ["twin"]}, fed).biome_cells("shore").size()
+			var plan: FloorPlan = FloorPlan.with_dungeon(rng, {"level": 1, "mods": ["twin"]}, fed)
+			fed_share[how] += plan.biome_cells("shore").size()
+			check(how == "none" or "shore" in plan.biomes, "what it was fed with is sure to be there")
 	check(fed_share.prime > fed_share.none * 1.25 and fed_share.table > fed_share.none * 1.05, "feeding gets you more of a biome (%s)" % fed_share)
 	print("Shore rooms out of 18: %.1f normally, %.1f fed Table, %.1f fed Prime" % [fed_share.none / 40.0, fed_share.table / 40.0, fed_share.prime / 40.0])
 	for i in 40:

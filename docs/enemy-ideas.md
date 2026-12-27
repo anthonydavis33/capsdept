@@ -82,19 +82,24 @@ Every attack is shown first and can be dodged. All three chefs must be able to b
 **14. Dough, the splitter.** Splits in two, then four. After 2 seconds, pieces of the same size that stay together join up again, with the health they had left. Only the first one drops anything.
 - *Learn:* push the pieces apart, and finish the small ones.
 
+**15. Cactus, the hedge.** Seeds land in marked rows and grow into small cacti, around you and then right at you.
+- *Learn:* keep a way out open.
+
+**16. Scarab, the ball.** Its ball grows as it pushes it, and stops hits from the front until it breaks. Rolling, it can be hit back.
+- *Learn:* stop it early, or send the ball back.
+
+**17. Scorpion, the late sting.** The venom only hurts after 4 seconds, and hitting the Scorpion cures it.
+- *Learn:* turn and fight instead of running.
+
+**18. Vulture, the scavenger.** Eats ingredients off the floor and gets stronger with each.
+- *Learn:* pick things up during the fight.
+
+**19. Twister, the wind.** Pulls you in and bends shots.
+- *Learn:* walk and aim against it, or wait until it's out of breath.
+
 ## Ideas for the next biomes
 
-Not built, and not decided. There is base art for all of them, in `game/art` under the names used here (`frozen_shrimp`, `desert_1`, and so on). Each has a mechanic that no enemy in the game has yet.
-
-**Spice Desert**, miniboss: a cobra made of chilies (`cobra`)
-
-| Enemy | What it does | What you learn | Drops |
-|---|---|---|---|
-| Cactus | Plants rows of small cacti that block the way until you break them | Keep your way out open | Prickly Pear |
-| Scarab | Rolls a date ball that grows the further it rolls, and that shots can't get through | Stop it early, or knock the ball back | Date |
-| Scorpion | Its sting hurts only after 4 seconds, and hitting the Scorpion in time cures it | Turn and fight instead of running | Paprika |
-| Vulture | Circles out of reach and eats ingredients off the floor, which makes it stronger | Pick things up during the fight | Drumstick |
-| Twister | Pulls you in, and bends shots that pass it | Walk and aim against the pull | Curry |
+Not built, and not decided. There is base art for all of them, in `game/art` under the names used here (`frozen_shrimp`, `bakery_1`, and so on). Each has a mechanic that no enemy in the game has yet.
 
 **Bakery**, miniboss: a layer cake queen (`cake_queen`)
 
@@ -119,12 +124,6 @@ Not built, and not decided. There is base art for all of them, in `game/art` und
 Their rooms, ready for `biomes.json`:
 
 ```json
-"desert": {
-	"looks": [{"walls": "desert_1", "patches": ["desert_1_patch_1", "desert_1_patch_2"], "decor": ["bones", "lantern"]}, {"walls": "desert_2", "patches": ["desert_2_patch_1", "desert_2_patch_2"], "decor": ["rug", "lantern"]}],
-	"obstacles": ["desert_cacti", "desert_urn", "desert_spice_sacks", "desert_sandstone", "desert_skull"],
-	"big": ["desert_big_saguaro", "desert_big_pillar", "desert_big_market"],
-	"bits": ["desert_bit_1", "desert_bit_2", "desert_bit_3", "desert_bit_4", "desert_bit_5", "desert_bit_6"]
-},
 "bakery": {
 	"looks": [{"walls": "bakery_1", "patches": ["bakery_1_patch_1", "bakery_1_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}, {"walls": "bakery_2", "patches": ["bakery_2_patch_1", "bakery_2_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}],
 	"obstacles": ["bakery_gumdrops", "bakery_cookies", "bakery_candy_canes", "bakery_flour", "bakery_cupcake"],
@@ -139,9 +138,9 @@ Their rooms, ready for `biomes.json`:
 }
 ```
 
-The minibosses would drop `cobra_pepper`, `queens_cherry` and `golem_scoop`.
+The minibosses would drop `queens_cherry` and `golem_scoop`.
 
-To decide first: whether a run still has three biomes, picked from six, or more rooms.
+A run has three biomes, picked from all there are, so new ones only need their entry.
 
 ## Room hazards
 

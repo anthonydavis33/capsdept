@@ -251,6 +251,66 @@
 			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
 		}
 	},
+	"prickly_pear": {
+		"name": "Prickly Pear", "color": "#d8404c", "found_only": true,
+		"food_tags": ["fruit", "herb"],
+		"flavor": "cactus", "fits": ["topping", "base", "garnish", "liquid"],
+		"effects": {
+			"main_dish": {"stats": {"crit_chance": [4, 6, 10]}},
+			"appetizer": {"stats": {"armor": [4, 6, 10]}},
+			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
+			"side": {"stats": {"armor": [5, 8, 12]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+		}
+	},
+	"date": {
+		"name": "Date", "color": "#8a4a20", "found_only": true,
+		"food_tags": ["fruit", "sweet"],
+		"fits": ["carb", "base", "sweetener", "enhancement"],
+		"effects": {
+			"main_dish": {"form": "ball", "stats": {"attack_damage": [1, 2, 3]}},
+			"appetizer": {"form": "ball", "stats": {"secondary_damage": [3, 4, 6]}},
+			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
+			"side": {"stats": {"max_health": [7, 10, 15]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+		}
+	},
+	"paprika": {
+		"name": "Paprika", "color": "#c8321e", "found_only": true,
+		"food_tags": ["spice", "heat"],
+		"flavor": "sting", "fits": ["spice", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"grants": ["poison"], "stats": {"attack_damage": [1, 2, 3]}},
+			"appetizer": {"grants": ["poison"], "stats": {"secondary_damage": [2, 3, 5]}},
+			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
+			"side": {"stats": {"move_speed": [60, 90, 120]}},
+			"drink": {"grants": ["poison"]}
+		}
+	},
+	"drumstick": {
+		"name": "Drumstick", "color": "#a8502c", "found_only": true,
+		"food_tags": ["protein", "umami"],
+		"fits": ["protein", "base", "flavor"],
+		"effects": {
+			"main_dish": {"form": "beat", "stats": {"max_health": [7, 10, 15]}},
+			"appetizer": {"form": "beat", "stats": {"max_health": [7, 10, 15]}},
+			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
+			"side": {"stats": {"max_health": [10, 15, 20]}},
+			"drink": {"stats": {"potion_heal": [20, 25, 35]}}
+		}
+	},
+	"curry": {
+		"name": "Curry", "color": "#d8a020", "found_only": true,
+		"food_tags": ["spice", "herb"],
+		"flavor": "twister", "fits": ["spice", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"stats": {"attack_damage": [3, 5, 8]}},
+			"appetizer": {"stats": {"secondary_damage": [4, 6, 9]}},
+			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
+			"side": {"stats": {"move_speed": [80, 120, 160]}},
+			"drink": {"stats": {"potion_charges": 1}}
+		}
+	},
 	"beet_heart": {
 		"name": "Beetrice's Heart", "color": "#b0265e", "found_only": true,
 		"food_tags": ["sweet", "herb"],
@@ -285,6 +345,18 @@
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
 			"side": {"stats": {"move_speed": [80, 120, 160]}},
 			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20]}}
+		}
+	},
+	"cobra_pepper": {
+		"name": "Cobra Pepper", "color": "#e04818", "found_only": true,
+		"food_tags": ["heat", "spice"],
+		"flavor": "coil", "fits": ["spice", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"grants": ["fire"], "stats": {"attack_damage": [4, 6, 9]}},
+			"appetizer": {"grants": ["fire"], "stats": {"secondary_damage": [4, 6, 9]}},
+			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
+			"side": {"stats": {"move_speed": [100, 150, 200]}},
+			"drink": {"grants": ["fire"], "stats": {"potion_heal": [15, 20, 30]}}
 		}
 	},
 	"ice": {

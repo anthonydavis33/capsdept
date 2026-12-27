@@ -32,6 +32,10 @@ const ENEMY_SCENES := {
 	"pufferfish": preload("res://scenes/pufferfish.tscn"), "honey": preload("res://scenes/honey.tscn"),
 	"dough": preload("res://scenes/dough.tscn"), "dough_half": preload("res://scenes/dough.tscn"),
 	"dough_quarter": preload("res://scenes/dough.tscn"),
+	"cactus": preload("res://scenes/cactus.tscn"), "cactling": preload("res://scenes/cactling.tscn"),
+	"scarab": preload("res://scenes/scarab.tscn"), "date_ball": preload("res://scenes/date_ball.tscn"),
+	"scorpion": preload("res://scenes/scorpion.tscn"), "vulture": preload("res://scenes/vulture.tscn"),
+	"twister": preload("res://scenes/twister.tscn"), "cobra": preload("res://scenes/cobra.tscn"),
 	"critic": preload("res://scenes/critic.tscn"), "plate": preload("res://scenes/plate.tscn"),
 	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
 	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
@@ -293,6 +297,7 @@ func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	enemy.find_way = next_step
 	enemy.spawn = func(what: String, where: Vector2) -> Enemy: return spawn_enemy(what, to_local(where), health_factor)
 	enemy.steal = _steal
+	enemy.find_food = _food
 	enemy.far_spot = _far_spot
 	enemy.died.connect(_on_enemy_died.bind(enemy))
 	enemy.left.connect(_on_enemy_left.bind(enemy))
@@ -317,6 +322,14 @@ func _spawn_spots() -> Array[Vector2]:
 ## In practice it only pretends.
 func _steal() -> String:
 	return run.lose_one(_rng) if run.in_dungeon else "butter:2"
+
+
+func _food() -> Array[Node2D]:
+	var found: Array[Node2D] = []
+	for node in get_children():
+		if node is Pickup and node.count > 0:
+			found.append(node)
+	return found
 
 
 ## Next to a wall, as far from the player as possible.
@@ -350,6 +363,8 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		_leave_blast(enemy.position)
 	if enemy.carrying != "":
 		_add_pickup(enemy.carrying, to_local(centre_of(_free_tile_near(cell_at(enemy.global_position)))))
+	for item in enemy.eaten:
+		_add_pickup(item, to_local(centre_of(_free_tile_near(cell_at(enemy.global_position)))))
 	if enemy.ingredient() != "":
 		_drop_loot(cell_at(enemy.global_position), enemy.ingredient())
 	if enemies.is_empty() and not info.cleared:
@@ -474,10 +489,12 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 			taken.append(cell_at(node.global_position))
 	var queue: Array[Vector2i] = [start]
 	for cell in queue:
-		if cell not in taken:
+		var on_floor := not is_door(cell) and not is_solid(cell)
+		if cell not in taken and on_floor:
 			return cell
 		for side in FloorPlan.SIDES:
-			if cell + side not in queue and not is_door(cell + side) and not is_solid(cell + side):
+			# What flies can die over a wall, and then the way to the floor leads through it.
+			if cell + side not in queue and not is_door(cell + side) and (not on_floor or not is_solid(cell + side)):
 				queue.append(cell + side)
 	return start
 

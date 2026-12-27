@@ -117,7 +117,7 @@ func _draw_legend() -> void:
 	for biome in found_biomes():
 		draw_rect(Rect2(x, 16, 14, 14), Color(str(Data.biomes[biome].color)))
 		draw_string(font, Vector2(x + 20, 29), Data.biomes[biome].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT)
-		x += 100.0
+		x += maxf(100.0, 36.0 + font.get_string_size(Data.biomes[biome].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
 	x = 20.0
 	for entry: Array in LEGEND:
 		draw_rect(Rect2(x, size.y - 30, 14, 14), entry[0])

@@ -83,6 +83,13 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+## Something bends its way.
+func steer(angle: float) -> void:
+	_direction = _direction.rotated(angle)
+	if texture != null:
+		$Sprite.rotation = _direction.angle()
+
+
 ## Tiles are square, so walls only face four ways.
 func _bounce(step: float) -> void:
 	bounces -= 1

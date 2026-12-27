@@ -3,6 +3,7 @@ extends Node2D
 
 const SPOKE_LENGTH := 34.0
 const SPOKE_WIDTH := 5.0
+const EDGE := 2.0  # a darker line around it, so it shows on any floor
 
 var radius := 0.0:
 	set(value):
@@ -28,10 +29,14 @@ var fan := TAU:  # the spokes only cover this much, around the right
 
 
 func _draw() -> void:
+	var edge := Color(color.darkened(0.6), minf(color.a * 3.0, 0.9))
 	if lane > 0.0:
 		draw_rect(Rect2(0.0, -radius, lane, radius * 2.0), color)
+		draw_rect(Rect2(0.0, -radius, lane, radius * 2.0), edge, false, EDGE)
 		return
 	draw_circle(Vector2.ZERO, radius, color)
+	if radius > EDGE:
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, edge, EDGE)
 	for i in spokes:
 		var direction := Vector2.from_angle(TAU * i / spokes if fan >= TAU else fan * (i / (spokes - 1.0) - 0.5))
 		draw_line(direction * radius, direction * (radius + SPOKE_LENGTH), color, SPOKE_WIDTH)
