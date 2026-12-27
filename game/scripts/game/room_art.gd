@@ -8,7 +8,8 @@ extends Node2D
 ## four cells have it: 1 upper left, 2 upper right, 4 lower left, 8 lower right.
 
 const Data := preload("res://scripts/core/data.gd")
-const OLD_TILES := preload("res://art/tiles/kitchen.png")  # torches and the way out
+const OLD_TILES := preload("res://art/tiles/kitchen.png")  # torches
+const Ring := preload("res://scripts/game/ring.gd")
 const DOOR := preload("res://art/props/door.png")
 const DANGER_DOOR := preload("res://art/props/danger_door.png")
 const SKULL := preload("res://art/ui/skull.png")
@@ -55,7 +56,7 @@ var _torches: Array[Vector2i] = []
 var _bits: Array[Array] = []  # picture, spot, flipped
 var _shadows: Array[Rect2] = []
 var _shade: ImageTexture
-var _way_out := false
+var _crates: Array[Vector2i] = []
 
 
 ## The same room always looks the same.
@@ -70,6 +71,7 @@ func setup(tiles: TileMapLayer, biome: String, cell: Vector2i, doors: Array[Vect
 	var look: Dictionary = place.looks[rng.randi() % place.looks.size()]
 	_look = _tile_set(look.walls)
 	var crates: Array[Vector2i] = []
+	var way_out := false
 	var ground: Array[Vector2i] = []
 	for spot in tiles.get_used_cells():
 		var tile := tiles.get_cell_atlas_coords(spot)
@@ -79,7 +81,7 @@ func setup(tiles: TileMapLayer, biome: String, cell: Vector2i, doors: Array[Vect
 		if tile == CRATE:
 			crates.append(spot)
 		elif tile == WAY_OUT:
-			_way_out = true
+			way_out = true
 		ground.append(spot)
 	_pick_tiles(look.walls)
 	for id: String in look.patches:
@@ -98,6 +100,9 @@ func setup(tiles: TileMapLayer, biome: String, cell: Vector2i, doors: Array[Vect
 	shade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	shade.scale = Vector2.ONE * SIZE
 	add_child(shade)
+	_crates = crates
+	if way_out:
+		show_way_out()
 
 
 static func _tile_set(id: String) -> Texture2D:
@@ -288,15 +293,14 @@ func _make_shade(ground: Array[Vector2i]) -> void:
 	_shade = ImageTexture.create_from_image(image)
 
 
-## Above a carpet, if there is one.
 func show_way_out() -> void:
-	var picture := AtlasTexture.new()
-	picture.atlas = OLD_TILES
-	picture.region = Rect2(WAY_OUT.x * SIZE, 0, SIZE, SIZE)
-	var hatch := Sprite2D.new()
-	hatch.texture = picture
-	hatch.z_index = 2
-	add_child(hatch)
+	var ring := Ring.new()
+	ring.grow(_is_free)
+	add_child(ring)
+
+
+func _is_free(cell: Vector2i) -> bool:
+	return not _is_wall(cell) and cell not in _crates
 
 
 func set_doors(open: bool) -> void:
@@ -343,8 +347,6 @@ func _draw() -> void:
 		draw_texture(_decor[spot], (Vector2(spot) * SIZE + Vector2(-size.x / 2.0, SIZE / 2.0 - 1.0 - size.y)).round())
 	for side in _doors:
 		_draw_door(side)
-	if _way_out:
-		_draw_old(Vector2i.ZERO, WAY_OUT.x, Rect2(0, 0, SIZE, SIZE))
 
 
 ## The light comes from the upper left.

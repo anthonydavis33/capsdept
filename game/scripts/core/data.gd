@@ -23,6 +23,8 @@ static var biomes: Dictionary = _read("biomes")
 static var spores: Dictionary = _read("spores")
 static var opening: Dictionary = _read("opening")  # the first night, see FloorPlan.first_night
 static var tiles: Dictionary = _read("tiles")  # which picture of a tile set fits where, see room_art.gd
+static var grown: Dictionary = _read("grown")  # rooms with high ground, in letters, see room.gd
+static var moves: Dictionary = _read("moves")  # where the animations of a chef are on their sheet, see fighter.gd
 static var slots: Array[String] = _all_slots()
 
 
@@ -53,12 +55,7 @@ static func weapon_art(id: String) -> Texture2D:
 	return load("res://art/weapons/%s.png" % id)
 
 
-static var tall_chefs := false  # look test, see look_test.gd
-
-
 static func chef_art(id: String) -> Texture2D:
-	if tall_chefs:
-		return load("res://art/characters/tall/%s.png" % id)
 	return load("res://art/characters/%s.png" % id)
 
 

@@ -405,7 +405,7 @@
 		"layouts": ["open", "crates", "pillars", "lanes", "corners", "scatter", "cross", "twins", "cloister", "zigzag", "diamond", "clover", "winding", "islands", "chambers", "cave"],
 		"health_per_room": 0.2, "enemy_damage": 1.25, "damage_per_room": 0.1, "damage_rooms_most": 5,
 		"enemies_base": 2, "enemies_per_depth": 0.5, "enemies_max": 7,
-		"most_kinds": 3,
+		"most_kinds": 3, "map_share": 0.55,
 		"wake_seconds": 0.6, "miniboss_wakes": 1.2, "miniboss_health_per_room": 0.1
 	},
 	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},

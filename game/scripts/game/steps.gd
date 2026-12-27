@@ -1,7 +1,7 @@
 extends Node2D
 ## What a room of the first night teaches, on its floor: one thing at a time, which makes way for the
 ## next once you've done it. The steps are in opening.json. A step is done when its `until` is true
-## (see _is_met), and its `arrow` points at a door ("left", "right") or at the way out ("hatch").
+## (see _is_met), and its `arrow` points at a door ("left", "right") or at the way out ("ring").
 
 const Data := preload("res://scripts/core/data.gd")
 const Player := preload("res://scripts/game/player.gd")
@@ -102,7 +102,7 @@ func _draw() -> void:
 			_arrow(Vector2(1.0 - Data.ROOM_HALF.x, 0) * Data.TILE_PIXELS + push, 0.0)
 		"right":
 			_arrow(Vector2(Data.ROOM_HALF.x - 1.0, 0) * Data.TILE_PIXELS + push, PI)
-		"hatch":
+		"ring":
 			_arrow(Vector2(0, -24.0 + push.x), -PI / 2.0)
 
 

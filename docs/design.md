@@ -93,7 +93,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Nothing is animated yet. There is base art for one more biome, the Freezer, which nothing in the game uses yet: see enemy-ideas.md.
 - Six mushrooms eat in the kitchen and give tips. You can't play as them.
 - Safe rooms use the kitchen tiles, so they feel like a bit of home.
-- **All of this art is a stand-in.** The look test room and its three tall chefs are the approved look: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
+- **Art in the old style is a stand-in.** The Garden, the mushroom ring and the three tall chefs have the approved look, and the rest follows biome by biome: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
 
 **A run**
 - The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the big door to the Critic is at the top, open from the first run.
@@ -226,7 +226,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **First Night**, how a new game starts (`opening.json`, `FloorPlan.first_night`)
 - The kitchen is dark and cold, the pantry empty, and only the left door is open. Behind it are always the same five rooms in a row, each about one thing: a Tomato to shoot and sidestep, two walls of fire to dash through, a fight with three enemies that leaves the first ingredients, a safe room to leave from, and Beetrice, who will probably win.
-- All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step on the hatch, then choose; cut down sprouts, stand between the roots.
+- All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step into the mushroom ring, then choose; cut down sprouts, stand between the roots.
 - An arrow points at the next door as soon as you can use it, and back home after Beetrice.
 - It's over once you've seen the safe room and got home, dead or alive. Before that, it starts again.
 - Then the kitchen opens up, one run at a time, won or lost: after the first the hearth is lit, with four ingredients on the shelf, and practice opens. After the second the other chefs, the weapon stands and the guests are there. After the third the Critic's door is unlocked.

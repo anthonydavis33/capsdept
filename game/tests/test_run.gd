@@ -199,7 +199,7 @@ func _test_whole_floor() -> void:
 	var size: int = main.run.bag_size()
 	check(size >= 9, "found plenty (%d)" % size)
 	var plan := main.plan
-	await tap(KEY_E)
+	await take_way_out()
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and not main.run.in_dungeon and main.plan != plan, "back in the kitchen, with a new dungeon")
 	for item: String in bag:
 		check(main.run.cooking.count(item) == stock_before.get(item, 0) + bag[item], "kept every " + item)
@@ -355,8 +355,12 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 		await shot("elite")
 	var expected := room.enemies.map(func(enemy: Node) -> String: return enemy.ingredient()).filter(func(id: String) -> bool: return id != "")
 	main.player.vitals.health = 50.0
+	var bag_before: Dictionary = main.run.bag.duplicate()
 	await defeat_all()
 	var dropped := pickups().map(func(pickup: Node) -> String: return pickup.item.get_slice(":", 0))
+	for item: String in main.run.bag:  # one that fell at the player's feet is in the bag already
+		for i in main.run.bag[item] - bag_before.get(item, 0):
+			dropped.append(item.get_slice(":", 0))
 	for id: String in expected:
 		check(dropped.count(id) >= expected.count(id), "every enemy drops its own (%s in %s)" % [id, dropped])
 	check(info.cleared and not room.is_solid(side * Room.HALF), "doors open once it's clear")

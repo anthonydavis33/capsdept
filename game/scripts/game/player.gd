@@ -17,7 +17,10 @@ const SECONDARY := "appetizer"
 const BLINK_SECONDS := 0.06
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
-const TALL_OFFSET := -22.0
+const HAND := Vector2(0, -17)  # only where the weapon is drawn, not where shots start
+const HAND_SIDE := 7.0  # the right hand, seen from the front or the back
+const BUBBLE_MIDDLE := Vector2(0, -20)
+const BACKWARDS := -0.35  # aiming this much away from where you go
 const CHEST := Attacks.CHEST
 const SWING_SHOWN := Attacks.SWING_SHOWN
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
@@ -57,6 +60,11 @@ var _dash_shots := 0  # still to fire during this dash
 var _safe_left := 0.0
 var _hurt_safe := 0.0  # after getting hurt, so a group can't hit you all at once
 var _stats: Dictionary = Data.balance.player
+var _breath := 0.0  # how far the animations are, from 0 to 1
+var _stride := 0.0
+var _dash_shown := 0.0
+var _dash_way := Vector2.RIGHT
+var _hurt_shown := 0.0
 
 var attacks := Attacks.new()
 
@@ -116,9 +124,7 @@ func _on_rim() -> bool:
 
 func _on_loadout_changed() -> void:
 	_charge_left = 0.0
-	sprite.texture = Data.chef_art(run.chef)
-	if Data.tall_chefs:  # look test
-		sprite.offset.y = TALL_OFFSET
+	dress(sprite, run.chef)
 
 
 func _apply_meal() -> void:
@@ -214,7 +220,7 @@ func _physics_process(delta: float) -> void:
 			_dash_left = 0.0
 			if _hops and _on_rim():  # all the way down
 				_dash_left = delta
-				_dash_velocity = Vector2.DOWN * _dash_velocity.length()
+				_dash_velocity = global_position.direction_to(room.landing(global_position)) * _dash_velocity.length()
 			else:
 				_hops = false
 	if _charge_left > 0.0:
@@ -239,6 +245,7 @@ func _physics_process(delta: float) -> void:
 		if _pressed[action] <= 0.0:
 			_pressed.erase(action)
 	_show_weapon()
+	_animate(delta)
 	if _safe_left > 0.0:
 		sprite.modulate = SAFE_COLOR
 	elif is_held():
@@ -247,6 +254,28 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = RUSH_COLOR
 	elif _hurt_safe > 0.0 and fmod(_hurt_safe, BLINK_SECONDS * 2.0) < BLINK_SECONDS:
 		sprite.modulate.a = 0.35
+
+
+## The body looks where you aim, and the legs run backwards if you go the other way. Only a dash
+## turns it.
+func _animate(delta: float) -> void:
+	var moves: Dictionary = Data.moves.get(run.chef, {})
+	if moves.is_empty():
+		return
+	sprite.position.y = 0.0
+	_dash_shown = maxf(_dash_shown - delta, 0.0)
+	_hurt_shown = maxf(_hurt_shown - delta, 0.0)
+	_breath = fmod(_breath + delta / moves.idle.seconds, 1.0)
+	var on_the_way := velocity.length() * delta / float(moves.run.pixels)
+	_stride = fposmod(_stride + (-on_the_way if velocity.normalized().dot(aim_direction) < BACKWARDS else on_the_way), 1.0)
+	if _dash_shown > 0.0:
+		sprite.frame = move_frame(run.chef, "dash", 1.0 - _dash_shown / moves.dash.seconds, _dash_way)
+	elif _hurt_shown > 0.0:
+		sprite.frame = move_frame(run.chef, "hurt", 1.0 - _hurt_shown / moves.hurt.seconds, aim_direction)
+	elif on_the_way > 0.0:
+		sprite.frame = move_frame(run.chef, "run", _stride, aim_direction)
+	else:
+		sprite.frame = move_frame(run.chef, "idle", _breath, aim_direction)
 
 
 ## How much longer until the secondary works again, from 1 to 0.
@@ -269,7 +298,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, DASH_RING + 7.0 * (1.0 - left), 0.0, TAU, 32, Color(DASH_COLOR, DASH_COLOR.a * left), 3.0)
 	draw_set_transform(Vector2.ZERO)
 	for i in blocks:
-		draw_arc(CHEST, 22.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
+		draw_arc(BUBBLE_MIDDLE, 34.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
 
 
 func _wants(action: String) -> bool:
@@ -295,6 +324,7 @@ func _show_weapon() -> void:
 	held.texture = Data.weapon_art(run.weapon_id(dish))
 	held.offset.x = held.texture.get_width() / 2.0 + 9.0
 	held.visible = dish == PRIMARY or run.weapon(dish).kind in ["swing", "charge"]
+	held.position = HAND + Vector2(-HAND_SIDE * aim_direction.y, 0)
 	held.rotation = aim_direction.angle()
 	held.show_behind_parent = aim_direction.y < -0.4
 	if _swing_shown > 0.0 and run.weapon(dish).kind == "swing":
@@ -338,6 +368,8 @@ func _dodge(direction: Vector2) -> void:
 	_dash_left = _stats.dodge_seconds
 	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
 	_dash_touched.clear()
+	_dash_way = direction
+	_dash_shown = Data.moves.get(run.chef, {}).get("dash", {}).get("seconds", 0.0)
 	_hops = room != null and room.is_high(global_position)
 	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
@@ -396,7 +428,10 @@ func take_hit(hit: Hit) -> float:
 			blocks -= 1
 			Feel.sound("block")
 			return 0.0
-	return super(hit)
+	var done := super(hit)
+	if done > 0.0:
+		_hurt_shown = Data.moves.get(run.chef, {}).get("hurt", {}).get("seconds", 0.0)
+	return done
 
 
 func _react(_hit: Hit, damage: float) -> void:

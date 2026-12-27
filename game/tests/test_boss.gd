@@ -273,7 +273,7 @@ func _test_winning() -> void:
 	main.player.global_position = at(0, 0)
 	await frames(2)
 	check("leave" in main.prompt.text, "a way out opens")
-	await tap(KEY_E)
+	await take_way_out()
 	await frames(3)
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and main.run.bag.is_empty() and not main.run.in_dungeon, "back home with all of it")
 	main.free()

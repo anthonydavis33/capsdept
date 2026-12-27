@@ -3,7 +3,6 @@ extends Node
 ## Keeps running while the game is paused, so the cooking screen can be closed.
 
 const Data := preload("res://scripts/core/data.gd")
-const LookTest := preload("res://scripts/game/look_test.gd")
 const Threads := preload("res://scripts/game/threads.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
@@ -51,7 +50,6 @@ var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
 var _boss_spore_before := {}  # when the Mycelium was opened
 var _skip_asked := false
-var _look: LookTest
 var _deepest_before := 0  # when facing the Critic
 var _extras_before := 0  # when the stockpot was opened
 
@@ -72,9 +70,6 @@ var _extras_before := 0  # when the stockpot was opened
 
 func _ready() -> void:
 	feel.setup(camera)
-	if LookTest.wanted():
-		_start_look_test()
-		return
 	if not SaveFile.restore(run, save_path) and with_opening:
 		run.begin()
 	_set_up()
@@ -95,19 +90,6 @@ func _set_up() -> void:
 	run.loadout_changed.connect(_save_in_kitchen)
 
 
-func _start_look_test() -> void:
-	save_path = LookTest.SAVE
-	Data.tall_chefs = true
-	_look = LookTest.new()
-	_look.main = self
-	add_child(_look)
-	_set_up()
-	run.in_dungeon = true
-	_start_plan(LookTest.plan(), LookTest.ROOM)
-	player.position = room.position + Vector2(9, 1) * Data.TILE_PIXELS
-	say("Look test. 1, 2, 3: chef. 4: enemies. Stairs go up, dash to jump down. Mushroom ring: E to go home.")
-
-
 ## With a new dungeon behind the left door.
 func go_to_kitchen(text: String, at_door: bool = false) -> void:
 	_grow_dungeon()
@@ -118,9 +100,6 @@ func go_to_kitchen(text: String, at_door: bool = false) -> void:
 
 func _grow_dungeon() -> void:
 	_grown_from = [run.planted.duplicate(true), run.fed.duplicate()]
-	if _look != null:
-		_start_plan(LookTest.plan(), FloorPlan.HOME)
-		return
 	if run.nights == 0:
 		_start_plan(FloorPlan.first_night(), FloorPlan.HOME)
 		return
@@ -420,18 +399,18 @@ func _go_under() -> void:
 	_between_rooms = true
 	player.position = room.position
 	await Threads.carry(player, true)
-	_extract("The Mycelium brought you home")
+	if room.info.kind == FloorPlan.Kind.BOSS:
+		_extract("You beat the Critic, and the Mycelium brought you home")
+	else:
+		_extract("The Mycelium brought you home" if run.is_mycelium_awake() else "Something under the floor carried you home")
 	player.position = room.position + room.get_node("Mycelium").position + Vector2(0, 58)
 	await Threads.carry(player, false)
 	_between_rooms = false
 
 
 func _interact() -> void:
-	if room.is_at_way_out() and room.has_threads():
-		_go_under()
-		return
 	if room.is_at_way_out():
-		_extract("You beat the Critic and left" if room.info.kind == FloorPlan.Kind.BOSS else "You got out")
+		_go_under()
 		return
 	var usable := room.usable_nearby()
 	if usable != null:

@@ -13,6 +13,7 @@ const LEDGE_LAYER := 16  # the edge of high ground, which stops anyone who walks
 const Feel := preload("res://scripts/game/feel.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const DIRECTIONS := 8
+const SOLES := 11.0  # how far below its position a chef's feet are drawn
 const OVERLAP_RADIUS := 10.0  # a bit less than a body, so only touching doesn't count
 const FLASH := Color(3.0, 3.0, 3.0)
 const FLASH_SECONDS := 0.1
@@ -94,6 +95,26 @@ func _update_vitals(delta: float) -> void:
 ## Character sheets hold 8 directions, clockwise from right.
 static func direction_frame(direction: Vector2) -> int:
 	return posmod(roundi(direction.angle() / TAU * DIRECTIONS), DIRECTIONS)
+
+
+## Puts a chef on a sprite. The rows of the sheet below the first one are its animations.
+static func dress(on: Sprite2D, chef: String) -> void:
+	on.frame = 0
+	on.texture = Data.chef_art(chef)
+	on.hframes = DIRECTIONS
+	on.vframes = 1
+	for move: Dictionary in Data.moves.get(chef, {}).values():
+		on.vframes += int(move.frames)
+	on.offset.y = SOLES + Data.moves.below_feet.get(chef, 0) - on.texture.get_height() / on.vframes / 2.0
+
+
+## The picture of an animation in a direction. `share` goes from 0 to 1. Chefs without it stand still.
+static func move_frame(chef: String, move: String, share: float, direction: Vector2) -> int:
+	var moves: Dictionary = Data.moves.get(chef, {})
+	if not moves.has(move):
+		return direction_frame(direction)
+	var count := int(moves[move].frames)
+	return (int(moves[move].row) + clampi(int(share * count), 0, count - 1)) * DIRECTIONS + direction_frame(direction)
 
 
 ## The newest effect's colour.

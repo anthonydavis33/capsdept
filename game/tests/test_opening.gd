@@ -227,7 +227,7 @@ func _test_way_out() -> void:
 	await frames(10)
 	await shot("opening_safe")
 	check(main.plan.has_found_way_out(), "found the way out")
-	check(step().get("arrow") == "hatch", "shows the way out")
+	check(step().get("arrow") == "ring", "shows the way out")
 	main.player.position = main.room.position
 	await frames(40)
 	check(says("go home") and step().get("arrow") == "left", "and that you can choose")

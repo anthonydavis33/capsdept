@@ -20,6 +20,7 @@ static func carry(player: Node2D, down: bool) -> void:
 	player.set_physics_process(false)
 	var material_ := ShaderMaterial.new()
 	material_.shader = SINK
+	material_.set_shader_parameter("rows", float(player.sprite.vframes))
 	player.sprite.material = material_
 	player.sprite.modulate = Color.WHITE
 	player.held.visible = false

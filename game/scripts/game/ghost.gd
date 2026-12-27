@@ -19,7 +19,7 @@ func setup(attacks: Node, player: Fighter, seconds: float) -> void:
 	_attacks = attacks
 	_left = seconds
 	position = player.global_position
-	for property: String in ["texture", "hframes", "frame", "offset"]:
+	for property: String in ["texture", "hframes", "vframes", "frame", "offset"]:
 		_sprite.set(property, player.sprite.get(property))
 	_sprite.modulate = COLOR
 	add_child(_sprite)

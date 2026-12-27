@@ -7,7 +7,7 @@
 		"bits": ["garden_bit_1", "garden_bit_2", "garden_bit_3", "garden_bit_4", "garden_bit_5", "garden_bit_6"],
 		"enemies": ["tomato", "carrot", "pea_pod", "chili", "honey"],
 		"pantry": ["pepper", "chili", "honey"],
-		"miniboss": "beetrice"
+		"maps": ["terrace", "hill", "shelves", "bank"], "safe_map": "hollow", "miniboss": "beetrice"
 	},
 	"shore": {
 		"name": "Shore", "color": "#3f9fc4",

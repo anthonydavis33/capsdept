@@ -5,8 +5,12 @@ shader_type canvas_item;
 uniform sampler2D cells : filter_nearest, repeat_disable;  // red: ground, green: high, blue: ledge
 uniform sampler2D soft : filter_linear, repeat_disable;
 uniform vec2 room = vec2(1248.0, 672.0);
+uniform float drift = 0.0;  // so no two rooms are the same
 uniform int light_count = 0;
 uniform vec3 lights[40];
+uniform int door_count = 0;
+uniform vec3 doors[4];  // x, y, and 1 if it is a dangerous one
+uniform float doors_open = 0.0;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -49,8 +53,8 @@ void fragment() {
 	vec3 cell = texture(cells, uv).rgb;
 	float dither = bayer(p);
 	float open = openness(uv);
-	float shade = clouds(p / 70.0) * 1.7 + open * 1.5 - 0.75 + cell.g * 0.75;
-	float moss = clouds(p / 95.0 + 20.0);
+	float shade = clouds(p / 70.0 + drift) * 1.7 + open * 1.5 - 0.75 + cell.g * 0.75;
+	float moss = clouds(p / 95.0 + 20.0 + drift);
 	float level = floor(clamp(shade, 0.0, 2.99) + (dither - 0.5) * 0.55);
 	level = clamp(level, 0.0, 3.0);
 	vec3 soil[4] = vec3[4](vec3(0.075, 0.11, 0.145), vec3(0.105, 0.16, 0.185), vec3(0.14, 0.205, 0.215), vec3(0.18, 0.25, 0.24));
@@ -74,5 +78,10 @@ void fragment() {
 	}
 	float lit = floor(clamp(light, 0.0, 1.0) * 4.0 + (dither - 0.5) * 0.95 + 0.5) / 4.0;
 	color += vec3(0.05, 0.3, 0.3) * lit * 0.62 + color * lit * 0.35;
+	for (int i = 0; i < door_count; i++) {
+		float far = 1.0 - length(p - room / 2.0 - doors[i].xy) / 118.0;
+		float day = floor(clamp(far, 0.0, 1.0) * 5.0 + (dither - 0.5) * 0.95 + 0.5) / 5.0 * doors_open;
+		color += mix(vec3(0.42, 0.34, 0.16), vec3(0.5, 0.05, 0.07), doors[i].z) * day;
+	}
 	COLOR = vec4(color, cell.r);
 }

@@ -7,6 +7,7 @@ const Fighter := preload("res://scripts/game/fighter.gd")
 enum Pastime { DRINK, FLIP_PAN, JUGGLE }
 
 const BREATH_SECONDS := 0.55
+const BREATHS_SECONDS := 1.4  # with an animation
 const LOOKS: Array[Vector2] = [Vector2(0, 1), Vector2(0, 1), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1)]
 const LOOK_SECONDS := 1.3
 
@@ -22,7 +23,7 @@ var _time := randf() * 10.0
 
 
 func _ready() -> void:
-	sprite.texture = Data.chef_art(chef)
+	Fighter.dress(sprite, chef)
 	if not at_table:
 		$Table.queue_free()
 	if pastime != Pastime.DRINK:
@@ -51,8 +52,9 @@ func use() -> String:
 
 func _process(delta: float) -> void:
 	_time += delta
-	sprite.position.y = int(_time / BREATH_SECONDS) % 2
-	sprite.frame = Fighter.direction_frame(LOOKS[int(_time / LOOK_SECONDS) % LOOKS.size()])
+	if not Data.moves.has(chef):
+		sprite.position.y = int(_time / BREATH_SECONDS) % 2
+	sprite.frame = Fighter.move_frame(chef, "idle", fmod(_time / BREATHS_SECONDS, 1.0), LOOKS[int(_time / LOOK_SECONDS) % LOOKS.size()])
 	match pastime:
 		Pastime.DRINK:
 			# On the table most of the time, then up for a sip.

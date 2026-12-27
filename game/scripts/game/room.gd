@@ -71,6 +71,7 @@ const FIRE := {"damage": 10.0, "radius": 24.0, "apart": 22.0}
 const WAY_OUT := Vector2i(7, 0)
 const WALL := Vector2i(3, 0)
 const FLOOR := Vector2i(0, 0)
+const CRATE := Vector2i(4, 0)
 const SPAWN_DISTANCE := 6.0  # tiles
 
 signal cleared
@@ -96,6 +97,7 @@ var _cell: Vector2i  # on the floor plan
 var _art := RoomArt.new()
 var rims: Dictionary[Vector2i, bool] = {}  # edges of high ground: nobody walks there, shots fly over
 var high: Dictionary[Vector2i, bool] = {}
+var stairs: Dictionary[Vector2i, bool] = {}
 
 @onready var tiles: TileMapLayer = $Tiles
 
@@ -122,10 +124,17 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 
 
 func _ready() -> void:
+	if info.map != "":
+		_paint(Data.grown[info.map])
 	if info.kind == FloorPlan.Kind.SAFE:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
-	if info.staged.has("map"):
-		_grow_ledges()
+	if info.biome != "" and Data.biomes[info.biome].has("maps"):
+		var grown := GrownArt.new()
+		_art = grown
+		grown.high = high
+		grown.rims = rims
+		grown.stairs = stairs
+		grown.grow(tiles, "%s %s" % [info.biome, _cell], info.doors, elite_doors)
 	else:
 		_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)
 	add_child(_art)
@@ -257,18 +266,23 @@ static func lair_kinds(plan: FloorPlan, lair: FloorPlan.RoomInfo) -> Array[Strin
 	return kinds
 
 
-## From a map in letters, see look_test.json: # wall, ^ high ground, = its edge, s stairs.
-func _grow_ledges() -> void:
-	var grown := GrownArt.new()
-	_art = grown
+## A map from grown.json in letters: # wall, o something large, ^ high ground, = its edge, s stairs.
+func _paint(map: Dictionary) -> void:
 	for y in range(-HALF.y, HALF.y + 1):
 		for x in range(-HALF.x, HALF.x + 1):
 			var cell := Vector2i(x, y)
-			var wall: bool = info.staged.map[y + HALF.y][x + HALF.x] in ["#", "o"]
-			tiles.set_cell(cell, 0, WALL if wall else FLOOR)
-	grown.grow(tiles, info.staged, info.doors)
-	rims = grown.rims
-	high = grown.high
+			var letter: String = map.map[y + HALF.y][(-x if info.mirrored else x) + HALF.x]
+			tiles.set_cell(cell, 0, WALL if letter == "#" else CRATE if letter == "o" else FLOOR)
+			if letter == "^":
+				high[cell] = true
+			elif letter == "=":
+				rims[cell] = true
+			elif letter == "s":
+				stairs[cell] = true
+	for side in info.doors:
+		_dig_from(side)
+	if map.has("stockpot") and has_node("Stockpot"):
+		$Stockpot.position = Vector2(-map.stockpot[0] if info.mirrored else map.stockpot[0], map.stockpot[1]) * Data.TILE_PIXELS
 	var ledge := StaticBody2D.new()
 	ledge.collision_layer = Player.LEDGE_LAYER | Player.ENEMY_WALL_LAYER
 	ledge.collision_mask = 0
@@ -281,17 +295,34 @@ func _grow_ledges() -> void:
 	add_child(ledge)
 
 
+## Every door gets a way in, three tiles wide, through whatever wall the map has there.
+func _dig_from(side: Vector2i) -> void:
+	var across := Vector2i(side.y, side.x)
+	var cell := side * (HALF - Vector2i.ONE)
+	while tiles.get_cell_atlas_coords(cell) != FLOOR or rims.has(cell):
+		for i in [-1, 0, 1]:
+			var part: Vector2i = cell + across * i
+			var by_ledge := FloorPlan.SIDES.any(func(next: Vector2i) -> bool: return high.has(part + next) or rims.has(part + next))
+			if tiles.get_cell_atlas_coords(part) != FLOOR and (i == 0 or not by_ledge):
+				tiles.set_cell(part, 0, FLOOR)
+		cell -= side
+
+
 func is_rim(point: Vector2) -> bool:
 	return rims.has(cell_at(point))
 
 
+## The nearest place below to land, for someone on the edge.
+func landing(point: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for cell in floor_cells():
+		if not high.has(cell) and centre_of(cell).distance_to(point) < best.distance_to(point):
+			best = centre_of(cell)
+	return best
+
+
 func is_high(point: Vector2) -> bool:
 	return high.has(cell_at(point))
-
-
-## Here the Mycelium takes you home, instead of a hatch.
-func has_threads() -> bool:
-	return info.staged.has("map")
 
 
 ## Stops everything in here and remembers what was left on the floor.

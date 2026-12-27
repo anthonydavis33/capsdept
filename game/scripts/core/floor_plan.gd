@@ -20,6 +20,8 @@ class RoomInfo:
 	var kind: Kind
 	var biome := ""  # see biomes.json. A secret until you've been there.
 	var layout: String  # a scene in scenes/rooms
+	var map := ""  # in grown.json, painted over the layout
+	var mirrored := false  # that map, left to right
 	var depth := 0  # rooms from the kitchen
 	var elite := false  # tougher group, better drops
 	var mod := ""  # one more modifier, only for this elite room
@@ -88,6 +90,8 @@ static func first_night() -> RefCounted:
 		room.depth = int(staged.depth)
 		room.biome = Data.opening.biome
 		room.cleared = room.kind != Kind.MINIBOSS and staged.get("enemies", []).is_empty()
+		if room.kind == Kind.SAFE:
+			room.map = Data.biomes[room.biome].get("safe_map", "")
 	return plan
 
 
@@ -119,6 +123,7 @@ static func with_dungeon(rng: RandomNumberGenerator, from_spore: Dictionary = {}
 		for i in SCATTERS:
 			if plan._scatter_biomes(rng, pulls.duplicate()) and plan._place_ends(rng) and plan._place_elites(rng):
 				plan._pick_layouts(rng)
+				plan._pick_maps(rng)
 				plan._give_elites_mods(rng)
 				return plan
 			plan._forget_places()
@@ -357,3 +362,18 @@ func _pick_layouts(rng: RandomNumberGenerator) -> void:
 			if left.is_empty():
 				left = Data.balance.floor.layouts.duplicate()
 			room.layout = left.pop_at(rng.randi() % left.size())
+
+
+## Some biomes have rooms with high ground, and a safe room of their own.
+func _pick_maps(rng: RandomNumberGenerator) -> void:
+	var left: Array = []
+	for cell in dungeon_cells():
+		var room := rooms[cell]
+		var place: Dictionary = Data.biomes[room.biome]
+		room.mirrored = rng.randf() < 0.5
+		if room.kind == Kind.SAFE:
+			room.map = place.get("safe_map", "")
+		elif room.kind == Kind.FIGHT and place.has("maps") and rng.randf() < Data.balance.floor.map_share:
+			if left.is_empty():
+				left = place.maps.duplicate()
+			room.map = left.pop_at(rng.randi() % left.size())

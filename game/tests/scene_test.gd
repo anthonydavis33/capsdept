@@ -143,6 +143,16 @@ func toggle_station() -> void:
 	main.player.position = from
 
 
+## E on the way out, and then the Mycelium takes a moment.
+func take_way_out() -> void:
+	await tap(KEY_E)
+	for i in 300:
+		if not main._between_rooms:
+			break
+		await frames(1)
+	await frames(3)
+
+
 func aim_at(target: Node2D) -> void:
 	await point_at(screen(target.global_position))
 

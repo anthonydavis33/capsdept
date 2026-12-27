@@ -33,8 +33,8 @@
 			]},
 		{"kind": "safe", "layout": "safe", "depth": 1,
 			"steps": [
-				{"x": 0, "y": -4, "text": "You found a way home. Step on the hatch.", "until": "way_out", "arrow": "hatch"},
-				{"x": 0, "y": -4, "text": "E  go home with everything in your bag\nOr go on. There's more in there, but if you fall, half your bag is gone.", "arrow": "left"}
+				{"x": 3, "y": 3, "text": "You found a way home. Step into the mushroom ring.", "until": "way_out", "arrow": "ring"},
+				{"x": 3, "y": 3, "text": "E  go home with everything in your bag\nOr go on. There's more in there,\nbut if you fall, half your bag is gone.", "arrow": "left"}
 			]},
 		{"kind": "miniboss", "layout": "open", "depth": 2,
 			"steps": [

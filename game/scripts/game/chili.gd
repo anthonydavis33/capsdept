@@ -4,6 +4,7 @@ extends "res://scripts/game/enemy.gd"
 
 const Flame := preload("res://scripts/game/flame.gd")
 const FLAME_GAP := 20.0  # pixels
+const TOO_FAR := 1.15  # times its circle, and then it walks around what is in between
 const LOOK_AHEAD := 0.6  # radians round the circle
 
 var _turning := 1.0  # which way round
@@ -20,6 +21,8 @@ func _act(to_target: Vector2, delta: float) -> void:
 		State.CHASE:
 			var round_you := (-to_target).angle() + _turning * LOOK_AHEAD
 			var goal := target.global_position + Vector2.from_angle(round_you) * Data.pixels(_stats.circle_radius)
+			if to_target.length() > goal.distance_to(target.global_position) * TOO_FAR and not _is_way_clear():
+				goal = find_way.call(global_position, target.global_position)
 			var wanted := global_position.direction_to(goal)
 			var way := _free_way(wanted)
 			if way.dot(wanted) < 0.0:
