@@ -158,7 +158,7 @@ func _test_going_in() -> void:
 	main._face_boss()
 	await frames(25)
 	check(not run.planted.is_empty() and not "Level 5" in main.pack.text(), "facing the Critic keeps it planted")
-	check(main.room.enemies[0].vitals.max_health == 6000.0, "and doesn't change him")
+	check(main.room.enemies[0].vitals.max_health == 5000.0, "and doesn't change him")
 	main.player.take_hit(Hit.new(1000.0))
 	await frames(120)
 	check(main.plan.rules.level == 5, "still there after losing")
@@ -180,8 +180,8 @@ func _test_twin() -> void:
 	check(bosses.size() == 2 and bosses[0]._stats != bosses[1]._stats, "two different minibosses")
 	check(" and " in main.message.text and main.boss_bar.bosses.size() == 2, "both are announced")
 	for boss: Enemy in bosses:
-		check(absf(boss.vitals.max_health - boss._stats.stats.max_health * 1.7 * 0.7 * (1.0 + 0.1 * main.room.info.depth)) <= 0.51, "each a bit weaker")
-		check(boss._damage == roundf(boss._stats.stats.attack_damage * 1.2), "level 5 hits harder")
+		check(absf(boss.vitals.max_health - boss._stats.stats.max_health * 1.5 * 0.7 * (1.0 + 0.1 * main.room.info.depth)) <= 0.51, "each a bit weaker")
+		check(boss._damage == roundf(boss._stats.stats.attack_damage * (1.1 * main.room._damage_factor())), "level 5 hits harder")
 		check(not main.room.is_solid(main.room.cell_at(boss.global_position)), "not in a wall")
 	await frames(60)
 	await shot("twin")
@@ -211,8 +211,8 @@ func _test_fights() -> void:
 	var info := main.room.info
 	check(main.room.enemies.size() >= 4, "Crowded: more of them (%d)" % main.room.enemies.size())
 	for enemy in main.room.enemies:
-		check(is_equal_approx(enemy.vitals.max_health, roundf(enemy._stats.stats.max_health * 1.5 * (1.0 + 0.2 * info.depth))), "level 4 health")
-		check(enemy._damage == roundf(enemy._stats.stats.attack_damage * 1.1) and enemy._quick == 1.25, "level 4 damage, and Caffeinated")
+		check(is_equal_approx(enemy.vitals.max_health, roundf(enemy._stats.stats.max_health * 1.35 * (1.0 + 0.2 * info.depth))), "level 4 health")
+		check(enemy._damage == roundf(enemy._stats.stats.attack_damage * (1.05 * main.room._damage_factor())) and enemy._quick == 1.25, "level 4 damage, and Caffeinated")
 	var tomato := still_enemy(at(0, 0))
 	check(is_equal_approx(tomato._speed(), 4.5 * TILE * 1.25), "faster (%s)" % tomato._speed())
 	await beat_all()
@@ -238,7 +238,7 @@ func _test_volatile() -> void:
 	check(player.vitals.health == player.vitals.max_health and lost(other) == 0.0, "shown first")
 	await frames(35)
 	check(player.vitals.max_health - player.vitals.health == 13.0, "then it hurts you (%s)" % (player.vitals.max_health - player.vitals.health))
-	check(lost(other) == 54.0, "and enemies (%s)" % lost(other))
+	check(lost(other) == 50.0, "and enemies (%s)" % lost(other))
 	player._hurt_safe = 0.0
 	player.vitals.heal(1000.0)
 	other.take_hit(Hit.new(100000.0))
@@ -312,7 +312,7 @@ func _test_rewards() -> void:
 func _test_high_levels() -> void:
 	await go(9, ["famine", "restless"], FloorPlan.Kind.MINIBOSS)
 	var boss := main.room.enemies[0]
-	check(boss.angry and boss._damage == roundf(boss._stats.stats.attack_damage * 1.5), "from level 6 minibosses start furious")
+	check(boss.angry and absf(boss._damage - boss._stats.stats.attack_damage * 1.3 * main.room._damage_factor()) <= 0.51, "from level 6 minibosses start furious")
 	await go(5, ["famine"], FloorPlan.Kind.MINIBOSS)
 	check(not main.room.enemies[0].angry, "but not before")
 	await go(8, ["famine", "restless"], FloorPlan.Kind.FIGHT, true)

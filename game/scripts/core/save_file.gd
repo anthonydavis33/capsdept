@@ -34,6 +34,7 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"critic_wins": run.critic_wins,
 		"boss_level": run.boss_level,
 		"spores": spores,
+		"nights": run.nights,
 	}
 	# Written beside the old save first, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
@@ -57,6 +58,7 @@ static func restore(run: RunState, path: String) -> bool:
 		return false
 	var content: Dictionary = json.data
 	run.critic_wins = maxi(int(content.get("critic_wins", 0)), 0)
+	run.nights = clampi(int(content.get("nights", RunState.ALL_OPEN)), 0, RunState.ALL_OPEN)
 	run.spores.clear()
 	run.boss_level = clampi(int(content.get("boss_level", 0)), 0, int(Data.spores.highest))
 	run.use_spore()

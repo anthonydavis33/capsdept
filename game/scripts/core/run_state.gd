@@ -7,6 +7,8 @@ const Data := preload("res://scripts/core/data.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
 
+const ALL_OPEN := 99
+
 signal loadout_changed
 
 var cooking := Cooking.new()
@@ -25,6 +27,8 @@ var planted := {}  # what the next dungeon grows from, or {}
 var planted_boss := {}  # what changes the Critic next time, or {}
 var boss_level := 0  # the highest boss Spore he was beaten with
 var second_wind_used := false
+var has_walked := false  # the first thing the first night teaches, once per visit
+var nights := ALL_OPEN  # runs behind you, which open the kitchen up at the start of a game
 var fed: Array[String] = []  # ingredients given along with it
 
 
@@ -32,10 +36,43 @@ func _init() -> void:
 	unlocked.assign(Data.balance.starting_secondaries)
 	home_secondary = unlocked[0]
 	secondary = home_secondary
-	var start: Dictionary = Data.balance.starting_stock
-	for id in Data.pantry():
-		cooking.add(Data.make_item(id, int(start.quality)), int(start.count))
+	_fill_pantry()
 	cooking.eaten.connect(refill_potions)
+
+
+## A new game: nothing in the pantry, and hardly anything open.
+func begin() -> void:
+	nights = 0
+	cooking.stock.clear()
+
+
+## Has played before. Everything is open, with a little in the pantry.
+func skip_opening() -> void:
+	nights = ALL_OPEN
+	_fill_pantry()
+
+
+## Whether something in the kitchen is there yet. See opening.json.
+func is_open(what: String) -> bool:
+	return what == "" or nights >= int(Data.opening.open_after[what])
+
+
+## Returns what that opened.
+func end_night() -> Array[String]:
+	var before: Array = Data.opening.open_after.keys().filter(is_open)
+	nights = mini(nights + 1, ALL_OPEN)
+	if nights == 1:
+		for item: String in Data.opening.shelf:
+			cooking.add(item)
+	var opened: Array[String] = []
+	opened.assign(Data.opening.open_after.keys().filter(func(what: String) -> bool: return is_open(what) and what not in before))
+	return opened
+
+
+func _fill_pantry() -> void:
+	var start_with: Dictionary = Data.balance.starting_stock
+	for id in Data.pantry():
+		cooking.add(Data.make_item(id, int(start_with.quality)), int(start_with.count))
 
 
 func start() -> void:

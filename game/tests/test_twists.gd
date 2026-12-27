@@ -42,6 +42,8 @@ func _run() -> void:
 		await _test_jet()
 		await _test_ball()
 		await _test_beat()
+		await _test_line()
+		await _test_cherry()
 		await _test_ghost()
 		await _test_ghost_weapons()
 		await _test_everything()
@@ -57,6 +59,7 @@ func _run() -> void:
 		await _test_doughballs()
 		await _test_frost()
 		await _test_desert()
+		await _test_bakery()
 		await _test_feast()
 		await _test_echo()
 		await _test_specials()
@@ -538,6 +541,91 @@ func _test_beat() -> void:
 	check(is_equal_approx(lost(beside), 8.0), "every third hit drums (%s)" % lost(beside))
 
 
+func _test_line() -> void:
+	await ready(at(0, 2), {"main_dish/protein/0": "almond:2"})
+	main.player.attacks.ends.clear()
+	acted.clear()
+	var left := still_enemy(at(-3, 4))
+	var middle := still_enemy(at(0, 4))
+	var right := still_enemy(at(3, 4))
+	for enemy: Enemy in [left, right]:
+		check(lost(middle) == 0.0, "one hit only starts a line")
+		await aim_at(enemy)
+		await click(MOUSE_BUTTON_LEFT)
+		await frames(30)
+		if enemy == left:
+			await frames(15)
+	check(lost(middle) > 5.0, "the second joins them up (%s)" % lost(middle))
+	main.player.attacks._join("main_dish", at(-4, 4), 10.0)
+	main.player.attacks._join("main_dish", at(4, 4), 10.0)
+	await frames(3)
+	await shot("form_line")
+
+
+func _test_cherry() -> void:
+	await ready(at(-6, 4), {"main_dish/carb/0": "queens_cherry:2"})
+	var weak := still_enemy(at(-2, 4))
+	var strong := still_enemy(at(1, 5))
+	weak.vitals.health = 60.0
+	await aim_at(weak)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(25)
+	await shot("form_cherry")
+	check(lost(strong) == 0.0, "a cherry takes a moment")
+	await frames(40)
+	check(lost(strong) > 8.0, "and falls on the healthiest (%s)" % lost(strong))
+
+
+func _test_bakery() -> void:
+	# Ginger
+	await ready(at(0, 4), {})
+	var enemy := still_enemy(at(-3, 4))
+	moment(at(3, 4), ["mirror"])
+	await frames(3)
+	await shot("flavor_mirror")
+	check(is_equal_approx(lost(enemy), 6.0), "ginger hits on your other side (%s)" % lost(enemy))
+	# Sugar
+	await ready(at(0, 4), {})
+	moment(at(3, 4), ["rush"])
+	check(main.player.rush_left > 0.5, "sugar makes you faster")
+	var from := main.player.global_position.x
+	key(KEY_D, true)
+	await frames(30)
+	key(KEY_D, false)
+	var walked := main.player.global_position.x - from
+	check(walked > Data.pixels(main.run.stat("move_speed")) * 0.5 * 1.25, "by a third (%.0f)" % walked)
+	await frames(120)
+	check(main.player.rush_left == 0.0, "for a moment")
+	# Strawberry
+	await ready(at(0, 4), {})
+	moment(at(3, 4), ["frosting"])
+	check(get_nodes_in_group("treats/main_dish").is_empty(), "no frosting without a fight")
+	still_enemy(at(-10, -6))
+	moment(at(3, 4), ["frosting"])
+	moment(at(3, 4), ["frosting"])
+	check(get_nodes_in_group("treats/main_dish").size() == 1, "one at a time")
+	await frames(15)
+	await shot("flavor_frosting")
+	main.player.vitals.health = 50.0
+	main.player.global_position = at(3, 4)
+	await frames(5)
+	check(main.player.vitals.health > 50.0 and main.player.vitals.health <= 54.0, "it heals you (%s)" % main.player.vitals.health)
+	moment(at(3, 4), ["frosting"])
+	check(get_nodes_in_group("treats/main_dish").size() == 1, "and there's no other right away")
+	# Flour
+	await ready(at(-10, 5), {})
+	enemy = still_enemy(at(0.8, 4))
+	moment(at(0, 4), ["dust"])
+	main.player.attacks.flavors.blow_up_dust(at(0, 4))
+	check(lost(enemy) == 0.0, "flour has to settle")
+	await frames(25)
+	await shot("flavor_dust")
+	main.player.attacks.flavors.blow_up_dust(at(5, 4))
+	check(lost(enemy) == 0.0, "and be hit")
+	main.player.attacks.flavors.blow_up_dust(at(0, 4))
+	check(is_equal_approx(lost(enemy), 9.0), "then it blows up (%s)" % lost(enemy))
+
+
 func _test_desert() -> void:
 	# Prickly Pear
 	await ready(at(-10, 5), {})
@@ -702,7 +790,7 @@ func _test_every_pair() -> void:
 			count += 1
 			await _attack_with(form, [flavor], "main_dish", MOUSE_BUTTON_LEFT)
 			check(form in acted, "%s with %s had its moment (%s)" % [form, flavor, acted])
-	check(count == 231, "231 pairs (%d)" % count)
+	check(count == 325, "325 pairs (%d)" % count)
 
 
 ## Every form with all flavors at once, so every pair is tried with every weapon.
@@ -739,6 +827,7 @@ func _attack_with(form: String, flavors: Array, dish: String, which: MouseButton
 		target.vitals.health = 1.0
 	acted.clear()
 	main.player.attacks.beats[dish] = 2
+	main.player.attacks.ends[dish] = {"spot": at(-1.5, 5.3), "frame": Engine.get_physics_frames()}
 	await aim_at(target)
 	await click(which)
 	for i in 75:

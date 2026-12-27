@@ -46,6 +46,12 @@ func _run() -> void:
 	await _test_scorpion()
 	await _test_vulture()
 	await _test_twister()
+	await _test_gingerbread()
+	await _test_donut()
+	await _test_cupcake()
+	await _test_croissant()
+	await _test_macaron()
+	await _test_cake_queen()
 	await _test_beetrice()
 	await _test_calamari()
 	await _test_baron()
@@ -1164,6 +1170,250 @@ func _test_cobra() -> void:
 	check(coils().is_empty() and main.room.enemies.is_empty(), "it all goes with it")
 
 
+func _test_gingerbread() -> void:
+	var player := main.player
+	await ready_player(at(4, 4))
+	var ginger := await new_enemy(at(-4, 4), "gingerbread")
+	ginger._cooldown = 1000.0
+	await frames(5)
+	var y := ginger.global_position.y
+	key(KEY_W, true)
+	await frames(30)
+	key(KEY_W, false)
+	check(ginger.global_position.y < y - 1.0 * TILE, "steps aside like you (%.1f)" % ((ginger.global_position.y - y) / TILE))
+	await frames(5)
+	var x := ginger.global_position.x
+	key(KEY_D, true)
+	await frames(30)
+	key(KEY_D, false)
+	check(ginger.global_position.x < x - 0.3 * TILE, "and walks off when you do (%.1f)" % ((ginger.global_position.x - x) / TILE))
+	# Standing still, you're out of its reach. Walk to the middle and it lands on you.
+	for meet: bool in [false, true]:
+		await ready_player(at(3, 4))
+		ginger.global_position = at(-1.5, 4)
+		ginger.state = Enemy.State.CHASE
+		ginger._cooldown = 0.0
+		await until(ginger, Enemy.State.WINDUP)
+		await frames(34)
+		await shot("gingerbread_aims")
+		if meet:
+			player.global_position = ginger._spot
+		await until(ginger, Enemy.State.OPEN)
+		check(player.vitals.health == (80.0 if meet else 100.0), "leaps where you'd meet (%s)" % player.vitals.health)
+		check(ginger.is_weak(), "and is stuck there")
+
+
+func _test_donut() -> void:
+	var player := main.player
+	await ready_player(at(-4, 4))
+	var donut := await new_enemy(at(2, 4), "donut")
+	donut._cooldown = 1000.0
+	await frames(30)
+	donut._cooldown = 1000.0
+	donut.global_position = at(2, 4)
+	await aim_at(donut)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(30)
+	check(lost(donut) == 0.0, "shots from the front fly through the hole (%s)" % lost(donut))
+	donut.asleep = 1000.0
+	donut.facing = Vector2.UP
+	await aim_at(donut)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(30)
+	check(lost(donut) == 10.0, "from the side they hit (%s)" % lost(donut))
+	donut.asleep = 0.0
+	await ready_player(at(-4, 4))
+	donut.global_position = at(2, 4)
+	donut.state = Enemy.State.CHASE
+	donut._cooldown = 0.0
+	await until(donut, Enemy.State.WINDUP)
+	await frames(20)
+	await shot("donut_aims")
+	await until(donut, Enemy.State.ROLL)
+	var slow: float = donut.roll_speed()
+	player.global_position = at(-10, -5)
+	player._safe_left = 100.0
+	for i in 400:
+		if donut.bounced >= 2:
+			break
+		await frames(1)
+	await shot("donut_rolls")
+	check(donut.roll_speed() > slow * 1.4 and donut.pips() == 4, "every wall makes it faster (%d)" % donut.bounced)
+	await until(donut, Enemy.State.DIZZY)
+	check(donut.is_weak() and not donut.lets_through(donut.facing), "until it's dizzy, without a way through")
+	player._safe_left = 0.0
+
+
+func _frostings() -> Array:
+	return get_nodes_in_group("shots").filter(func(node: Node) -> bool: return "_heals_you" in node and not node.is_queued_for_deletion())
+
+
+func _test_cupcake() -> void:
+	var player := main.player
+	for how: String in ["friend", "you", "gone"]:
+		await clear_enemy()
+		main._clear_shots()
+		await ready_player(at(0, -5))
+		var friend := still_enemy(at(5, 4))
+		friend.vitals.health = 20.0
+		var cupcake := add_enemy("cupcake", at(-5, 4))
+		cupcake._cooldown = 0.0
+		for i in 120:
+			if not _frostings().is_empty():
+				break
+			await frames(1)
+		check(_frostings().size() == 1, "throws frosting to a hurt friend")
+		cupcake._cooldown = 1000.0
+		player.vitals.health = 50.0
+		await frames(20)
+		await shot("cupcake_frosting")
+		if how == "you":
+			player.global_position = at(0, 4)
+		elif how == "gone":
+			friend.take_hit(Hit.new(1000.0))
+		await frames(170)
+		check(_frostings().is_empty(), "it gets there")
+		if how == "friend":
+			check(friend.vitals.health == 50.0, "and heals it (%s)" % friend.vitals.health)
+		elif how == "you":
+			check(friend.vitals.health == 20.0 and player.vitals.health == 58.0, "or you, if you get in between (%s, %s)" % [friend.vitals.health, player.vitals.health])
+	await ready_player(at(0, 4))
+	var alone := await new_enemy(at(-6, 4), "cupcake")
+	alone._cooldown = 0.0
+	await until(alone, Enemy.State.WINDUP)
+	await until(alone, Enemy.State.CHASE)
+	alone._cooldown = 1000.0
+	await frames(30)
+	check(player.vitals.health == 100.0, "alone it lobs cherries, which you see coming")
+	await frames(40)
+	check(player.vitals.health == 88.0, "at you (%s)" % player.vitals.health)
+
+
+func _test_croissant() -> void:
+	var player := main.player
+	for how: String in ["stay", "dodge"]:
+		await ready_player(at(1, 4))
+		var croissant := await new_enemy(at(-4, 4), "croissant")
+		croissant._cooldown = 0.0
+		await until(croissant, Enemy.State.WINDUP)
+		var from := croissant.global_position
+		check(croissant.spot_at(0.5).distance_to(player.global_position) < 1.0, "its curve goes through you")
+		await frames(20)
+		await shot("croissant_aims")
+		if how == "dodge":
+			player.global_position = at(-1.5, 4)  # inside the loop
+		await until(croissant, Enemy.State.ROLL)
+		check(player.vitals.health == 100.0, "shown first")
+		await frames(20)
+		await shot("croissant_flies")
+		await until(croissant, Enemy.State.OPEN)
+		check(croissant.global_position.distance_to(from) < 2.0 and croissant.is_weak(), "comes back to where it was")
+		check(player.vitals.health == (83.0 if how == "stay" else 100.0), "%s (%s)" % [how, player.vitals.health])
+
+
+func _test_macaron() -> void:
+	var player := main.player
+	await ready_player(at(0, 2))
+	var first := await new_enemy(at(-4, 2), "macaron")
+	first._cooldown = 1000.0
+	await frames(200)
+	var second: Node2D = first.other
+	check(main.room.enemies.size() == 2 and second.other == first, "there are two")
+	var between := Geometry2D.get_closest_point_to_segment(player.global_position, first.global_position, second.global_position)
+	check(between.distance_to(player.global_position) < 0.7 * TILE, "with you in the middle")
+	first._cooldown = 0.0
+	await until(first, Enemy.State.WINDUP)
+	await frames(35)
+	await shot("macaron_aims")
+	check(player.vitals.health == 100.0, "the cream is shown first")
+	await until(first, Enemy.State.OPEN)
+	await frames(5)
+	await shot("macaron_cream")
+	check(player.vitals.health == 85.0, "then it hurts (%s)" % player.vitals.health)
+	player.global_position = at(0, -6)
+	# One alone comes back.
+	first.take_hit(Hit.new(1000.0))
+	await frames(100)
+	await shot("macaron_down")
+	check(first.is_down and main.room.enemies.size() == 2 and first.collision_layer == 0, "one alone only falls apart")
+	await frames(90)
+	check(not first.is_down and first.vitals.health == 45.0, "and is back after 3 seconds (%s)" % first.vitals.health)
+	second.take_hit(Hit.new(1000.0))
+	await frames(30)
+	check(second.is_down, "either of them")
+	first.take_hit(Hit.new(1000.0))
+	await frames(3)
+	check(main.room.enemies.is_empty(), "both at once are gone")
+
+
+func cuts() -> Array:
+	return get_nodes_in_group("shots").filter(func(node: Node) -> bool: return "steps" in node and not node.is_queued_for_deletion())
+
+
+func _test_cake_queen() -> void:
+	var player := main.player
+	await clear_enemy()
+	main._clear_shots()
+	await ready_player(at(4, 2))
+	var queen: Node2D = await new_enemy(at(0, 2), "cake_queen")
+	queen._cooldown = 0.0
+	await until(queen, Enemy.State.WINDUP)
+	await frames(30)
+	await shot("queen_aims")
+	check(player.vitals.health == 100.0, "hops are shown first")
+	await until(queen, Enemy.State.ROLL)
+	await until(queen, Enemy.State.WINDUP)
+	check(player.vitals.health == 80.0, "she lands on you (%s)" % player.vitals.health)
+	await ready_player(at(8, 2))
+	await until(queen, Enemy.State.ROLL)
+	await until(queen, Enemy.State.CHASE)
+	# The cake, by heart and without thinking.
+	for knows: bool in [true, false]:
+		await ready_player(at(4, 2))
+		queen.global_position = at(0, 2)
+		queen.state = Enemy.State.CHASE
+		queen._turn = 1
+		queen._cooldown = 0.0
+		await until(queen, Enemy.State.OPEN)
+		await frames(20)
+		await shot("queen_shows")
+		var cake: Node2D = cuts()[0]
+		check(cake.global_position.distance_to(player.room_centre) < 0.2 * TILE, "in the middle of the room")
+		check(cake.steps.size() == 3, "three to remember")
+		for step in 3:
+			var good := Vector2.from_angle(TAU * (cake.steps[step] + 1) / 6.0) * 2.5 * TILE
+			player.global_position = cake.global_position + (good if knows else -good)
+			while is_instance_valid(cake) and cake._done <= step:
+				await frames(1)
+			if step == 0:
+				await frames(3)
+				await shot("queen_cuts")
+		await frames(30)
+		if knows:
+			check(player.vitals.health == 100.0, "the slices she left out are safe (%s)" % player.vitals.health)
+		else:
+			check(player.vitals.health == 40.0, "the others aren't (%s)" % player.vitals.health)
+		check(queen.state == Enemy.State.DIZZY, "then she's out of breath")
+	for i in 50:
+		var order: Array[int] = queen.order(4)
+		for step in range(1, 4):
+			var apart := posmod(order[step] - order[step - 1], 6)
+			check(apart != 0 and mini(apart, 6 - apart) <= 2, "the next safe place is never far")
+	queen.vitals.health = 200.0
+	await frames(2)
+	check(queen.angry, "furious at half health")
+	queen._turn = 1
+	queen.state = Enemy.State.CHASE
+	queen._cooldown = 0.0
+	await ready_player(at(4, 2))
+	await until(queen, Enemy.State.OPEN)
+	await frames(2)
+	check(cuts()[0].steps.size() == 4, "then there's one more")
+	queen.take_hit(Hit.new(1000.0))
+	await frames(3)
+	check(cuts().is_empty() and main.room.enemies.is_empty(), "it all goes with her")
+
+
 func _test_beetrice() -> void:
 	var player := main.player
 	await ready_player(at(-8, 1))
@@ -1172,12 +1422,12 @@ func _test_beetrice() -> void:
 	await frames(6)
 	check(queen.sprouts.size() == 3 and main.room.enemies.size() == 4, "plants three sprouts")
 	queen._cooldown = 1000.0
-	queen.vitals.health = 300.0
+	queen.vitals.health = 700.0
 	await frames(120)
-	check(queen.vitals.health == 300.0, "which take a while to grow")
+	check(queen.vitals.health == 700.0, "which take a while to grow")
 	await frames(100)
 	await shot("beetrice_sprouts")
-	check(queen.vitals.health > 303.0, "then they heal her (%s)" % queen.vitals.health)
+	check(queen.vitals.health > 703.0, "then they heal her (%s)" % queen.vitals.health)
 	for sprout: Enemy in queen.sprouts:
 		sprout.take_hit(Hit.new(30.0))
 	await frames(3)
@@ -1323,7 +1573,7 @@ func _test_baron() -> void:
 
 ## What works on others hardly works on them.
 func _test_big() -> void:
-	for kind: String in ["beetrice", "calamari", "baron", "cobra"]:
+	for kind: String in ["beetrice", "calamari", "baron", "cobra", "cake_queen"]:
 		await ready_player(at(-10, 5))
 		var boss := await new_enemy(at(4, 3), kind)
 		boss.asleep = 100.0
@@ -1344,10 +1594,10 @@ func _test_big() -> void:
 	await frames(2)
 	check(not main.boss_bar.visible, "the bar goes away")
 	var names: Array[String] = []
-	for i in 5:
+	for i in 6:
 		await tap(KEY_F7)
 		names.append(main.message.text)
-	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel." and names[3] == "Now fighting: Chili Cobra." and names[4] == "Now fighting: The Critic.", "F7 brings them (%s)" % [names])
+	check(names[0] == "Now fighting: Beetrice." and names[2] == "Now fighting: Baron Barrel." and names[3] == "Now fighting: Chili Cobra." and names[4] == "Now fighting: Queen Gateau." and names[5] == "Now fighting: The Critic.", "F7 brings them (%s)" % [names])
 	await clear_enemy()
 	main._clear_shots()
 
@@ -1357,10 +1607,10 @@ func _test_practice_turns() -> void:
 	await ready_player(at(-10, 3))
 	main.room._practice_turn = 0
 	var seen: Array[String] = []
-	for i in 21:
+	for i in 26:
 		await tap(KEY_F6)
 		seen.append(main.message.text.trim_prefix("Now fighting: ").trim_suffix("."))
-	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat", "Lemon", "Kettle", "Pufferfish", "Honey", "Dough", "Cactus", "Scarab", "Scorpion", "Vulture", "Twister"], "F6 goes through every kind (%s)" % [seen])
+	check(seen == ["Tomato", "Onion", "Crab", "Popcorn", "Pea Pod", "Garlic", "Egg", "Clam", "Carrot", "Chili", "Rat", "Lemon", "Kettle", "Pufferfish", "Honey", "Dough", "Cactus", "Scarab", "Scorpion", "Vulture", "Twister", "Gingerbread", "Donut", "Cupcake", "Croissant", "Macaron"], "F6 goes through every kind (%s)" % [seen])
 	for i in 6:
 		await tap(KEY_F6)
 	check(main.room.enemies.size() == 2, "garlic brings someone to protect")

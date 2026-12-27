@@ -28,6 +28,7 @@ class RoomInfo:
 	var visited := false
 	var refilled := false  # enemies came back, and they drop less
 	var stew: Stew  # safe rooms only
+	var staged := {}  # what is set up by hand in here, see opening.json
 	var drops: Array[Dictionary] = []  # what was left on the floor: {"item", "position"}
 
 	## Behind a door with a skull.
@@ -44,6 +45,7 @@ var biomes: Array[String] = []  # the ones in this dungeon, out of all there are
 var spore := {}  # what it grew from, or {} for the regular dungeon
 var rules := Spore.rules({})
 var boss_spore := {}  # see add_boss
+var is_first_night := false
 
 
 ## Which biomes a dungeon has, those that something pulls towards first.
@@ -65,6 +67,33 @@ static func kitchen() -> RefCounted:
 	plan.rooms[HOME].doors.assign([PRACTICE_CELL])
 	plan.rooms[PRACTICE_CELL].doors.assign([-PRACTICE_CELL])
 	return plan
+
+
+## The one dungeon that is always the same, for a new game: a few rooms in a row, each about one thing.
+static func first_night() -> RefCounted:
+	var plan := new()
+	plan.is_first_night = true
+	plan.biomes.assign([Data.opening.biome])
+	plan.rules.refills = 0
+	plan.rules.refills_deep = 0
+	plan.rooms[HOME] = RoomInfo.new(Kind.KITCHEN, "kitchen")
+	var cell := HOME
+	for staged: Dictionary in Data.opening.rooms:
+		plan._add_fight(cell, ENTRANCE)
+		cell += ENTRANCE
+		var room: RoomInfo = plan.rooms[cell]
+		room.staged = staged
+		room.kind = {"fight": Kind.FIGHT, "safe": Kind.SAFE, "miniboss": Kind.MINIBOSS}[staged.kind]
+		room.layout = staged.layout
+		room.depth = int(staged.depth)
+		room.biome = Data.opening.biome
+		room.cleared = room.kind != Kind.MINIBOSS and staged.get("enemies", []).is_empty()
+	return plan
+
+
+## The first night has taught what it's there for once you've seen the way out.
+func has_found_way_out() -> bool:
+	return rooms.values().any(func(room: RoomInfo) -> bool: return room.kind == Kind.SAFE and room.visited)
 
 
 ## Those two with a new dungeon, trying again until everything has a place. Ingredients fed to the

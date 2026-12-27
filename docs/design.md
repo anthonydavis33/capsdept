@@ -56,9 +56,9 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Forms and flavors** (all in `twists.json`, all first guesses)
 - They change how you fight, not how much damage you do. They are the main reason to pick an ingredient, and its numbers are a small extra.
-- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 11 forms and 21 flavors are 231 attack pairs.
-- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), Mushroom leaves puffballs that pop when an enemy steps on them (each pop), Beetrice's Heart grows flowers that shoot (each of their hits), and Coffee blows a jet of steam that sweeps across where you aim (when it ends). Date rolls a ball that grows on its way through enemies (when it breaks), and Drumstick drums on every third hit (each drumbeat).
-- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking. Fish sticks spines in them, and every third one bursts. Bread sends out balls of dough that hop at the nearest enemy, and hit as one if they meet on the way. Prickly Pear grows cacti that prick and push. Paprika stings, which hurts 2 seconds later. Curry sends off a twister that carries enemies along. Cobra Pepper coils up, gathers everyone in it and burns them.
+- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 13 forms and 25 flavors are 325 attack pairs.
+- Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), Mushroom leaves puffballs that pop when an enemy steps on them (each pop), Beetrice's Heart grows flowers that shoot (each of their hits), and Coffee blows a jet of steam that sweeps across where you aim (when it ends). Date rolls a ball that grows on its way through enemies (when it breaks), and Drumstick drums on every third hit (each drumbeat). Almond joins every second hit to the one before with a line of cream (each line), and the Queen's Cherry drops a cherry on the healthiest enemy (each cherry).
+- Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking. Fish sticks spines in them, and every third one bursts. Bread sends out balls of dough that hop at the nearest enemy, and hit as one if they meet on the way. Prickly Pear grows cacti that prick and push. Paprika stings, which hurts 2 seconds later. Curry sends off a twister that carries enemies along. Cobra Pepper coils up, gathers everyone in it and burns them. Ginger also hits on your other side. Sugar makes you faster for a moment. Strawberry drops frosting that heals you a little, one at a time and only during a fight. Flour leaves a cloud that your next hit there blows up.
 - A form alone works plainly. In an attack, a flavor without a form only has its simple effect, such as burning.
 - In Dessert the moment is each dash, and in Side it is every few steps, so flavors always work there. Pepper in Dessert fires your primary instead. Egg in Dessert leaves a ghost that copies your attacks at half power, and flavors happen again when it fades.
 - Special mixes do something extra: Sticky Shell (Clam, Honey), Popcorn (Corn, Butter), Crab Melt (Crab, Cheese), Deviled Egg (Egg, Chili), Stink Garden (Mushroom, Garlic) and Chowder (Clam, Corn, Lemon).
@@ -90,10 +90,10 @@ There are no fixed recipes. Discovering combinations is the fun.
 - One room fills the screen: 27 x 15 floor tiles inside walls, 32 pixels per tile, drawn at 1x. It was 13 x 7 at 2x, which was too tight for interesting fights. The view is straight. A diagonal one was mocked up and turned down.
 - Movement is free, not tile by tile, and the mouse still aims.
 - The kitchen is a warm wood and plaster tavern, and the dungeon is stone with torches. A forest could be a second area later.
-- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Nothing is animated yet. There is base art for two more biomes, Bakery and Freezer, which nothing in the game uses yet: see enemy-ideas.md.
+- Characters are about 45 pixels tall and face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Nothing is animated yet. There is base art for one more biome, the Freezer, which nothing in the game uses yet: see enemy-ideas.md.
 - Six mushrooms eat in the kitchen and give tips. You can't play as them.
 - Safe rooms use the kitchen tiles, so they feel like a bit of home.
-- **All of this art is a stand-in.** The final look isn't settled. Get the gameplay and combat feeling great before spending effort on art or animation.
+- **All of this art is a stand-in.** The look test room and its three tall chefs are the approved look: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
 
 **A run**
 - The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the big door to the Critic is at the top, open from the first run.
@@ -106,25 +106,25 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Practice costs nothing, and its enemies drop nothing.
 
 **Biomes**
-- Garden, Shore, Cellar and Spice Desert. Each dungeon has three of them, picked at random (`floor.biomes`). Each is one cluster of rooms of random size (at least 4) and shape, anywhere in the dungeon, even right at the entrance. You don't know which one you're walking into: the map only colours rooms you've been in, and you're told the first time you find each.
+- Garden, Shore, Cellar, Spice Desert and Bakery. Each dungeon has three of them, picked at random (`floor.biomes`). Each is one cluster of rooms of random size (at least 4) and shape, anywhere in the dungeon, even right at the entrance. You don't know which one you're walking into: the map only colours rooms you've been in, and you're told the first time you find each.
 - Each has its own enemies, its own pantry for extra drops, one safe room and one miniboss at its farthest dead end.
-- Garden: Tomato, Carrot, Pea Pod, Chili and Honey, with Pepper, Chili and Honey. Shore: Crab, Clam, Popcorn, Lemon and Pufferfish, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat, Egg, Kettle and Dough, with Garlic, Mushroom, Egg and Vinegar. Spice Desert: Cactus, Scarab, Scorpion, Vulture and Twister, with Paprika, Curry and Date, which are only found there.
+- Garden: Tomato, Carrot, Pea Pod, Chili and Honey, with Pepper, Chili and Honey. Shore: Crab, Clam, Popcorn, Lemon and Pufferfish, with Salt, Lemon and Butter. Cellar: Onion, Garlic, Rat, Egg, Kettle and Dough, with Garlic, Mushroom, Egg and Vinegar. Spice Desert: Cactus, Scarab, Scorpion, Vulture and Twister, with Paprika, Curry and Date, which are only found there. Bakery: Gingerbread, Donut, Cupcake, Croissant and Macaron, with Sugar, Flour and Strawberry, also only found there.
 - Each has two looks, picked per room, with its own walls, ground with patches of two other kinds, things to hide behind and small things on the ground. The scenery goes on outside the room and gets darker. They are in `biomes.json`, and `_scatter_biomes` in `floor_plan.gd` places them.
 - A room fills the whole screen. There is no panel of text: your health, dishes, weapons and bag are small icons in the corners that fade when you walk under them, and the rest is in the world. A ring at your feet fills until you can dash, a bubble is a blocked hit, stars mean an enemy is weak, better ingredients glow, and the screen edge stays red below 30% health. Tab shows the map with your meal, bag and Spore.
 - Rooms have 16 shapes, such as a cave, two halls with a passage, a cross and winding paths. None is a plain rectangle. Every shape is used once before one comes back, and miniboss lairs always use the open one.
 
 **The Critic**, the first boss (numbers are first guesses)
 
-- Can be tried at any time. Going in uses up the meal, like a run. There is no way out until he's beaten. Losing costs only the meal, and says how much health he had left. Winning gives six Prime ingredients and is saved right away. He can be fought again.
+- Can be tried at any time once his door is unlocked (see First Night). Going in uses up the meal, like a run. There is no way out until he's beaten. Losing costs only the meal, and says how much health he had left. Winning gives six Prime ingredients and is saved right away. He can be fought again.
 - He sits behind his table and never moves. Every attack is shown first: a fork with room between its prongs, a knife through where you stand, rings of wine, and a slam if you sit on his lap, never twice in a row.
 - He sends back a dish of your meal: it does nothing until you smash its plate, except that its health stays. With all plates gone he's lost for words for 2.5 seconds and takes 50% more damage.
 - At each quarter of his health nothing hurts him until the plates are gone, so the best meals can't skip the fight. From half health he sends back two at once. Without a meal there is nothing to send back, and he is never protected.
-- He has 6000 health. Never missing and never dodging, that is about 2 to 4 minutes without a meal, 35 to 70 seconds with a Choice one, and about 20 with a full Prime one.
+- He has 5000 health and his attacks cost 26. Meals are weaker than when he was first tuned, so he lasts longer against one. How long still has to be playtested.
 
 **The Mycelium and its Spores** (numbers are first guesses, in `spores.json`)
 - The dungeon grows out of a fungus under the kitchen floor. It sleeps until the Critic is beaten for the first time, which also gives the first Spore.
 - Plant a Spore at the mushrooms in the kitchen, and the next dungeon grows from it. It's used up when you go in, win or lose. Without one you get the regular dungeon, always. Facing the Critic doesn't use it, and only a boss Spore changes him.
-- Levels go up to 10. Enemies have 10, 20, 35, 50 and 70% more health at levels 1 to 5, and 100, 130, 160, 190 and 230% at 6 to 10. They hit 10% harder from level 3, 20% at 5, 35% from 6, 50% from 8 and 70% at 10. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
+- Levels go up to 10. Enemies have 7, 14, 25, 35 and 50% more health at levels 1 to 5, and 70, 90, 110, 135 and 160% at 6 to 10. They hit 5% harder from level 3, 10% at 5, 20% from 6, 30% from 8 and 40% at 10, on top of what depth does. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
 - From level 6 minibosses are furious from the start. From level 8 a Spore has at least two modifiers, and every elite room gets one more of its own (Volatile, Caffeinated or Crowded). At level 10 a Spore always has three.
 - Spores above level 5 can't be found until the Critic is beaten with a boss Spore of level 5 or higher.
 - A Spore's quality is its number of modifiers: Table 1, Choice 2, Prime 3. Each makes the dungeon harder in one way and better in another. The third one is "???" until you go in.
@@ -187,9 +187,11 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Sounds are stand-ins made by script.
 
 **Going deeper** (depth = rooms from the kitchen)
-- Enemies get 20% more health per room, and groups get bigger, up to 5.
+- Enemies get 20% more health per room, and groups get bigger, from 3 or 4 up to 7. They hit 25% harder than their own number (which is what practice shows), and another 10% per room, up to 50%. How long an attack is shown never changes: dangerous, not unfair.
+- A good first meal (Table egg, butter and chili) makes your hits 2.5 times as strong, and what is on the shelf after First Night 1.5 times. Before, it was more than 4 times, and everything died before it could attack.
+- Checked with a simple bot that circles, aims perfectly and never dashes: with a first meal it loses about 9 health in the first room and 94 in one four rooms deep. Before, that was 0 and 9.
 - Every enemy drops 1 or 2 ingredients, and elites one more. The first is always its own: the one it is named after, except Peas from the Pea Pod, Corn from Popcorn and Cheese from the Rat. The rest come from the biome's pantry.
-- The pantry is the first ten ingredients, which you start with. Tomato, Onion, Crab, Peas, Corn, Clam, Carrot and Cheese only come from their enemy, so you go looking for it.
+- The pantry is the first ten ingredients. Tomato, Onion, Crab, Peas, Corn, Clam, Carrot and Cheese only come from their enemy, so you go looking for it.
 - Drops go from 5% Prime at depth 1 to 40% at depth 5.
 
 **Enemies**
@@ -211,10 +213,24 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Vulture, the scavenger: circles you in the air, dives at where you stand and sits there for 1.1 seconds. It prefers ingredients on the floor. Each takes 1 second to eat and makes it bigger, 30% stronger and healthier, up to three. It drops all it ate.
 - Twister, the wind: for 4.5 seconds it drags you in, hurts on touch and bends every shot nearby, always the same way round. Then it's out of breath for 2 seconds. Bombs, swings and charges aren't bent.
 - Chili Cobra, the desert's miniboss: strikes three times in a row, each at where you are by then. Then its tail coils around you with a gap and closes in. Leave through the gap or dash through, and it's dizzy. Stay and it squeezes. Furious, the gap goes round and strikes leave fire.
-- A room has at most three kinds, with one each of Garlic, Pea Pod, Chili and Rat, two each of Crab, Egg, Clam and Carrot, three Popcorns, and one each of Cactus, Vulture and Twister and two Scarabs at most. Tomato, Onion, Crab and Popcorn start at depth 1, Chili at 3 and the rest at 2. The numbers are with each enemy in `balance.json`.
+- Gingerbread, the mirror: does your steps mirrored, so it comes when you come and steps aside when you do. It marks the spot halfway between you, leaps there, and is stuck for 1.2 seconds. You decide where that is.
+- Donut, the bouncer: rolls straight on and gets 20% faster with each wall, for six bounces. Arrows show where it's going, and dots how many are left. Shots from the front or behind fly through its hole, but not once it's dizzy, for 2.2 seconds.
+- Cupcake, the healer: throws slow frosting at the friend who is hurt the most, which heals 30. Get in between and it heals you 8 instead. Alone it lobs cherries at you.
+- Croissant, the boomerang: flies a loop that passes through where you stood and comes back on the other side. The whole loop is shown. Inside the loop is safe, and it rests 1.3 seconds where it lands.
+- Macaron, the pair: two that keep you between them and pull a line of cream tight, which hurts. If one falls, the other brings it back after 3 seconds with half its health, so hurt both evenly. Only one of them drops something.
+- Queen Gateau, the Bakery's miniboss: hops on you twice, then hops to the middle and shows which slices of the floor she'll cut, three times. Then she cuts in the same order. Dots over her head count along. After that she's dizzy. Furious there are four, and her hops leave frosting that burns.
+- A room has at most three kinds, with one each of Garlic, Pea Pod, Chili and Rat, two each of Crab, Egg, Clam and Carrot, three Popcorns, and one each of Cactus, Vulture and Twister and two Scarabs at most. In the Bakery it's one Cupcake and one Macaron pair, and two of each of the others. Tomato, Onion, Crab and Popcorn start at depth 1, Chili at 3 and the rest at 2. The numbers are with each enemy in `balance.json`.
 - Rooms only pick from the kinds of their biome. In practice they take turns, and F6 brings the next one.
 - [enemy-ideas.md](enemy-ideas.md) has ideas for more.
 - Standing in an enemy never shoves you: you can walk out of it, and overlapping enemies drift apart.
+
+**First Night**, how a new game starts (`opening.json`, `FloorPlan.first_night`)
+- The kitchen is dark and cold, the pantry empty, and only the left door is open. Behind it are always the same five rooms in a row, each about one thing: a Tomato to shoot and sidestep, two walls of fire to dash through, a fight with three enemies that leaves the first ingredients, a safe room to leave from, and Beetrice, who will probably win.
+- All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step on the hatch, then choose; cut down sprouts, stand between the roots.
+- An arrow points at the next door as soon as you can use it, and back home after Beetrice.
+- It's over once you've seen the safe room and got home, dead or alive. Before that, it starts again.
+- Then the kitchen opens up, one run at a time, won or lost: after the first the hearth is lit, with four ingredients on the shelf, and practice opens. After the second the other chefs, the weapon stands and the guests are there. After the third the Critic's door is unlocked.
+- Enter, twice, skips it in the cold kitchen. Then everything is open, with one Table of each pantry ingredient. Saves from before there was a First Night have everything open too.
 
 **Saving**
 - Stock, discoveries, the current meal, the chef and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
@@ -227,7 +243,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Open questions
 
-1. (Answered: nothing opens the boss door, it is always open.)
+1. (Answered: the boss door opens after the third run of a new game.)
 2. Should chefs also differ in health or speed?
 3. Should the Mushroom ingredient be renamed, now that the chefs are mushrooms?
 4. Should extra or better Peppers in Main Dish do anything? Fire is on or off, so they add nothing now.

@@ -31,32 +31,39 @@ tile_set = ExtResource("2_sqdrw")
 
 [node name="Button" parent="." instance=ExtResource("chef")]
 position = Vector2(-288, 40)
+opens_with = "chefs"
 
 [node name="Portobello" parent="." instance=ExtResource("chef")]
 position = Vector2(336, -172)
+opens_with = "chefs"
 chef = "portobello"
 pastime = 1
 at_table = false
 
 [node name="Enoki" parent="." instance=ExtResource("chef")]
 position = Vector2(352, 142)
+opens_with = "chefs"
 chef = "enoki"
 pastime = 2
 
 [node name="BigLadleStand" parent="." instance=ExtResource("stand")]
 position = Vector2(-280, -288)
+opens_with = "stands"
 weapon = "big_ladle"
 
 [node name="RollingPinStand" parent="." instance=ExtResource("stand")]
 position = Vector2(-216, -288)
+opens_with = "stands"
 weapon = "rolling_pin"
 
 [node name="PotLidStand" parent="." instance=ExtResource("stand")]
 position = Vector2(-152, -288)
+opens_with = "stands"
 weapon = "pot_lid"
 
 [node name="PepperBombStand" parent="." instance=ExtResource("stand")]
 position = Vector2(-88, -288)
+opens_with = "stands"
 weapon = "pepper_bomb"
 
 [node name="Shelf" type="Sprite2D" parent="."]
@@ -75,36 +82,42 @@ position = Vector2(240, -297)
 
 [node name="Shiitake" parent="." instance=ExtResource("guest")]
 position = Vector2(80, 150)
+opens_with = "guests"
 picture = ExtResource("shiitake")
 title = "Shiitake"
 tip = "Mix flavors with forms. One tells your attack what to do, the other what happens then."
 
 [node name="Morel" parent="." instance=ExtResource("guest")]
 position = Vector2(-432, 118)
+opens_with = "guests"
 picture = ExtResource("morel")
 title = "Morel"
 tip = "Rooms you've cleared don't stay empty. Check your map before walking back."
 
 [node name="Chanterelle" parent="." instance=ExtResource("guest")]
 position = Vector2(432, -138)
+opens_with = "guests"
 picture = ExtResource("chanterelle")
 title = "Chanterelle"
 tip = "The baron shows you exactly where he'll roll. Be somewhere else."
 
 [node name="Truffle" parent="." instance=ExtResource("guest")]
 position = Vector2(-432, -152)
+opens_with = "guests"
 picture = ExtResource("truffle")
 title = "Truffle"
 tip = "Put something in a stockpot early. It gets better the more rooms you clear."
 
 [node name="FlyAgaric" parent="." instance=ExtResource("guest")]
 position = Vector2(-80, 232)
+opens_with = "guests"
 picture = ExtResource("fly_agaric")
 title = "Fly Agaric"
 tip = "Always cut the sprouts first. The beet can wait."
 
 [node name="Oyster" parent="." instance=ExtResource("guest")]
 position = Vector2(496, 40)
+opens_with = "guests"
 picture = ExtResource("oyster")
 title = "Oyster"
 tip = "When the captain pulls, walk away from him. Then hit him while his arms are stuck."

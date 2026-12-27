@@ -152,12 +152,14 @@ func _test_stands() -> void:
 
 func _test_weapon_drop() -> void:
 	await defeat_all()
+	for other: Node in places("weapon_drop.gd"):  # an enemy may have dropped one closer by
+		other.free()
 	main.room.add_weapon("pot_lid", Vector2(96, 0))
 	main.player.position = at(3, 0)
 	await frames(2)
 	await shot("weapon_drop")
 	await tap(KEY_E)
-	check(main.run.secondary == "pot_lid", "E takes the weapon")
+	check(main.run.secondary == "pot_lid", "E takes the weapon (%s, %s in %s at %s, %s)" % [main.run.secondary, main.prompt.text, main.room.info.layout, (main.player.position - main.room.position) / TILE, main.message.text])
 	var side := main.room.info.doors[1]  # the first one leads home
 	await walk(side)
 	await defeat_all()
@@ -336,11 +338,11 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 		return
 	var room := main.room
 	check(room.enemies.all(func(enemy: Node) -> bool: return Data.biomes[info.biome].enemies.any(func(kind: String) -> bool: return Data.balance.enemies[kind] == enemy._stats)), "only enemies from the " + info.biome)
-	check(room.enemies.size() >= (3 if info.elite else 2) and room.enemies.size() <= (6 if info.elite else 5), "has a group (%d)" % room.enemies.size())
+	check(room.enemies.size() >= (4 if info.elite else 3) and room.enemies.size() <= (9 if info.elite else 8), "has a group (%d)" % room.enemies.size())
 	for enemy in room.enemies:
 		var base: float = enemy._stats.stats.max_health
 		check(is_equal_approx(enemy.vitals.max_health, roundf(base * (1.0 + 0.2 * info.depth) * (1.5 if info.elite else 1.0))), "health grows with depth")
-		check(enemy._damage == roundf(enemy._stats.stats.attack_damage * (1.4 if info.elite else 1.0)), "elites hit harder")
+		check(enemy._damage == roundf(roundf(enemy._stats.stats.attack_damage * (1.4 if info.elite else 1.0)) * (1.25 * (1.0 + 0.1 * mini(info.depth - 1, 5)))), "deeper enemies hit harder, and elites even more")
 		check(enemy.position.distance_to(main.player.position - room.position) > 5.0 * TILE, "nobody starts on top of you")
 	if info.biome not in seen_biomes:
 		seen_biomes.append(info.biome)

@@ -330,7 +330,7 @@ func _test_rolling_pin() -> void:
 	await click(MOUSE_BUTTON_RIGHT)
 	await frames(30)
 	check(absf(player.global_position.x - at(0.8, 0).x) < 6.0, "it covers 3.8 tiles (%.2f)" % (player.global_position.x / TILE + 3.0))
-	check(player.collision_mask == 5, "then enemies block the way again")
+	check(player.collision_mask & 5 == 5, "then enemies block the way again")
 
 
 func _test_pot_lid() -> void:
@@ -533,7 +533,7 @@ func _test_dummy() -> void:
 	check(main.room.enemies.is_empty(), "no enemies while they're off")
 	var size := stock_size()
 	await tap(KEY_F3)
-	check(stock_size() == size + 108, "F3 adds one of everything")
+	check(stock_size() == size + 126, "F3 adds one of everything")
 
 
 func _test_new_reaction() -> void:

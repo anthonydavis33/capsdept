@@ -358,7 +358,7 @@ func _free_way(wanted: Vector2) -> Vector2:
 func _is_way_clear() -> bool:
 	var side := global_position.direction_to(target.global_position).orthogonal() * BODY_RADIUS
 	for offset: Vector2 in [side, -side]:
-		var sight := PhysicsRayQueryParameters2D.create(global_position + offset, target.global_position + offset, WORLD_LAYER)
+		var sight := PhysicsRayQueryParameters2D.create(global_position + offset, target.global_position + offset, WORLD_LAYER | ENEMY_WALL_LAYER)
 		if not get_world_2d().direct_space_state.intersect_ray(sight).is_empty():
 			return false
 	return true

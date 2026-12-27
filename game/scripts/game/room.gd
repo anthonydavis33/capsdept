@@ -20,6 +20,10 @@ const Spore := preload("res://scripts/core/spore.gd")
 const Mycelium := preload("res://scripts/game/mycelium.gd")
 const SporePickup := preload("res://scripts/game/spore_pickup.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
+const Chalk := preload("res://scripts/game/chalk.gd")
+const GrownArt := preload("res://scripts/game/grown_art.gd")
+const Steps := preload("res://scripts/game/steps.gd")
+const Flame := preload("res://scripts/game/flame.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const ENEMY_SCENES := {
 	"tomato": preload("res://scenes/tomato.tscn"), "onion": preload("res://scenes/onion.tscn"),
@@ -36,6 +40,13 @@ const ENEMY_SCENES := {
 	"scarab": preload("res://scenes/scarab.tscn"), "date_ball": preload("res://scenes/date_ball.tscn"),
 	"scorpion": preload("res://scenes/scorpion.tscn"), "vulture": preload("res://scenes/vulture.tscn"),
 	"twister": preload("res://scenes/twister.tscn"), "cobra": preload("res://scenes/cobra.tscn"),
+	"gingerbread": preload("res://scenes/gingerbread.tscn"),
+	"donut": preload("res://scenes/donut.tscn"),
+	"cupcake": preload("res://scenes/cupcake.tscn"),
+	"croissant": preload("res://scenes/croissant.tscn"),
+	"macaron": preload("res://scenes/macaron.tscn"),
+	"cake_queen": preload("res://scenes/cake_queen.tscn"),
+	"macaron_twin": preload("res://scenes/macaron.tscn"),
 	"critic": preload("res://scenes/critic.tscn"), "plate": preload("res://scenes/plate.tscn"),
 	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
 	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
@@ -55,7 +66,11 @@ const CLOSED_DOOR := Vector2i(5, 0)  # tiles in kitchen.tres and dungeon.tres
 const OPEN_DOOR := Vector2i(6, 0)
 const CLOSED_ELITE_DOOR := Vector2i(9, 0)
 const OPEN_ELITE_DOOR := Vector2i(10, 0)
+const COLD := Color(0.5, 0.52, 0.68)  # the kitchen before the hearth is lit
+const FIRE := {"damage": 10.0, "radius": 24.0, "apart": 22.0}
 const WAY_OUT := Vector2i(7, 0)
+const WALL := Vector2i(3, 0)
+const FLOOR := Vector2i(0, 0)
 const SPAWN_DISTANCE := 6.0  # tiles
 
 signal cleared
@@ -79,6 +94,8 @@ var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
 var _cell: Vector2i  # on the floor plan
 var _art := RoomArt.new()
+var rims: Dictionary[Vector2i, bool] = {}  # edges of high ground: nobody walks there, shots fly over
+var high: Dictionary[Vector2i, bool] = {}
 
 @onready var tiles: TileMapLayer = $Tiles
 
@@ -107,7 +124,10 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 func _ready() -> void:
 	if info.kind == FloorPlan.Kind.SAFE:
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
-	_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)
+	if info.staged.has("map"):
+		_grow_ledges()
+	else:
+		_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)
 	add_child(_art)
 	for prop in _art.props:
 		add_child(prop)
@@ -130,6 +150,53 @@ func _ready() -> void:
 		else:
 			_add_pickup(drop.item, drop.position)
 	info.drops.clear()
+	if info.staged.has("steps"):
+		_teach(info.staged.steps)
+	if info.kind == FloorPlan.Kind.KITCHEN:
+		_show_what_is_open()
+
+
+func _teach(lessons: Array) -> void:
+	var steps := Steps.new()
+	steps.steps = lessons
+	steps.room = self
+	steps.modulate = Color(1.0 / modulate.r, 1.0 / modulate.g, 1.0 / modulate.b)
+	add_child(steps)
+
+
+func _write(text: String, spot: Vector2) -> void:
+	var chalk := Chalk.new()
+	chalk.text = text
+	chalk.strong = true
+	chalk.font_size = 17
+	chalk.modulate = Color(1.0 / modulate.r, 1.0 / modulate.g, 1.0 / modulate.b)  # readable in the dark
+	chalk.position = spot
+	add_child(chalk)
+
+
+## A new game starts in a cold, empty kitchen that opens up run by run.
+func _show_what_is_open() -> void:
+	if not run.is_open("hearth"):
+		modulate = COLD
+	$ToPractice.visible = info.doors.has(FloorPlan.PRACTICE_CELL)
+	$Chalk.visible = run.is_open("hearth")
+	if not run.is_open("hearth"):
+		_teach(Data.opening.kitchen)
+		_write("Played before?  Press Enter to skip the first night.", Vector2(0, 240))
+
+
+## A wall of fire from top to bottom, too wide to walk through unharmed.
+func _light_fires() -> void:
+	for x: float in info.staged.get("fires", []):
+		var y := -HALF.y * Data.TILE_PIXELS
+		while y < HALF.y * Data.TILE_PIXELS:
+			var spot := Vector2(x * Data.TILE_PIXELS + 5.0 * sin(y * 0.09), y)
+			if not is_solid(cell_at(to_global(spot))) and not is_door(cell_at(to_global(spot))):
+				var flame := Flame.new()
+				flame.position = spot
+				flame.setup(player, FIRE.damage, FIRE.radius, 0.01, INF)
+				add_child(flame)
+			y += FIRE.apart
 
 
 ## The player has arrived.
@@ -139,10 +206,15 @@ func enter(who: Player) -> void:
 	_active = true
 	player.start_room()
 	player.room_centre = global_position
+	player.room = self
+	_light_fires()
 	if info.kind == FloorPlan.Kind.MINIBOSS and not info.cleared:
 		_spawn_minibosses()
 	elif info.kind == FloorPlan.Kind.BOSS:
 		_spawn_critic()
+	elif not info.cleared and info.staged.has("enemies"):
+		for one: Dictionary in info.staged.enemies:
+			spawn_enemy(one.kind, Vector2(one.x, one.y) * Data.TILE_PIXELS, _health_factor()).asleep = Data.balance.floor.wake_seconds
 	elif not info.cleared:
 		_spawn_group()
 
@@ -183,6 +255,43 @@ static func lair_kinds(plan: FloorPlan, lair: FloorPlan.RoomInfo) -> Array[Strin
 	if plan.has_mod("twin"):
 		kinds.append(all[(all.find(own) + 1) % all.size()])
 	return kinds
+
+
+## From a map in letters, see look_test.json: # wall, ^ high ground, = its edge, s stairs.
+func _grow_ledges() -> void:
+	var grown := GrownArt.new()
+	_art = grown
+	for y in range(-HALF.y, HALF.y + 1):
+		for x in range(-HALF.x, HALF.x + 1):
+			var cell := Vector2i(x, y)
+			var wall: bool = info.staged.map[y + HALF.y][x + HALF.x] in ["#", "o"]
+			tiles.set_cell(cell, 0, WALL if wall else FLOOR)
+	grown.grow(tiles, info.staged, info.doors)
+	rims = grown.rims
+	high = grown.high
+	var ledge := StaticBody2D.new()
+	ledge.collision_layer = Player.LEDGE_LAYER | Player.ENEMY_WALL_LAYER
+	ledge.collision_mask = 0
+	for cell in rims:
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		shape.shape.size = Vector2.ONE * Data.TILE_PIXELS
+		shape.position = Vector2(cell) * Data.TILE_PIXELS
+		ledge.add_child(shape)
+	add_child(ledge)
+
+
+func is_rim(point: Vector2) -> bool:
+	return rims.has(cell_at(point))
+
+
+func is_high(point: Vector2) -> bool:
+	return high.has(cell_at(point))
+
+
+## Here the Mycelium takes you home, instead of a hatch.
+func has_threads() -> bool:
+	return info.staged.has("map")
 
 
 ## Stops everything in here and remembers what was left on the floor.
@@ -287,11 +396,20 @@ func _health_factor() -> float:
 	return rules.health * (1.0 + info.depth * (limits.miniboss_health_per_room if info.kind == FloorPlan.Kind.MINIBOSS else limits.health_per_room))
 
 
+## Enemies hit harder the further from the kitchen they are, up to a point. The Critic's numbers
+## are his own.
+func _damage_factor() -> float:
+	if info.kind == FloorPlan.Kind.BOSS:
+		return 1.0
+	var limits: Dictionary = Data.balance.floor
+	return limits.enemy_damage * (1.0 + limits.damage_per_room * clampf(info.depth - 1, 0, limits.damage_rooms_most))
+
+
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENES[kind].instantiate()
 	enemy.setup(kind, health_factor, info.elite)
 	if info.kind in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.BOSS]:
-		enemy.toughen(rules.damage, rules.quick)
+		enemy.toughen(rules.damage * _damage_factor(), rules.quick)
 	enemy.position = spot
 	enemy.target = player
 	enemy.find_way = next_step
@@ -430,6 +548,8 @@ func _clear() -> void:
 	_set_doors(true)
 	if info.kind == FloorPlan.Kind.BOSS:
 		_reward()
+	for item: String in info.staged.get("gifts", []):
+		_add_pickup(item, _spot_near(Vector2i.ZERO))
 	cleared.emit()
 
 
@@ -536,6 +656,8 @@ func is_door(cell: Vector2i) -> bool:
 
 
 func is_solid(cell: Vector2i) -> bool:
+	if rims.has(cell):
+		return true
 	var tile := tiles.get_cell_tile_data(cell)
 	return tile == null or tile.get_collision_polygons_count(0) > 0
 

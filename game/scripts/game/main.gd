@@ -3,6 +3,8 @@ extends Node
 ## Keeps running while the game is paused, so the cooking screen can be closed.
 
 const Data := preload("res://scripts/core/data.gd")
+const LookTest := preload("res://scripts/game/look_test.gd")
+const Threads := preload("res://scripts/game/threads.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
@@ -28,8 +30,15 @@ const SLIDE_SECONDS := 0.25
 const PROMPT_ABOVE := 46.0
 const PROMPT_TOP := 70.0  # higher than this, it goes below you instead
 const MESSAGE_SECONDS := 4.0
+const COLD_KITCHEN := "First Night. The hearth is out and the pantry is empty. Only the left door is open."
+const NEWS := {
+	"hearth": "The hearth is lit. Cook what you brought, and go back in stronger.",
+	"chefs": "Two more chefs have come in from the dark. Walk up to one to play as them.",
+	"boss_door": "The big door is unlocked. Somebody behind it is hungry.",
+}
 
 @export var save_path := "user://save.json"
+@export var with_opening := true  # tests start later
 
 var run := RunState.new()
 var plan: FloorPlan
@@ -41,6 +50,8 @@ var _message_left := 0.0
 var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
 var _boss_spore_before := {}  # when the Mycelium was opened
+var _skip_asked := false
+var _look: LookTest
 var _deepest_before := 0  # when facing the Critic
 var _extras_before := 0  # when the stockpot was opened
 
@@ -61,7 +72,16 @@ var _extras_before := 0  # when the stockpot was opened
 
 func _ready() -> void:
 	feel.setup(camera)
-	SaveFile.restore(run, save_path)
+	if LookTest.wanted():
+		_start_look_test()
+		return
+	if not SaveFile.restore(run, save_path) and with_opening:
+		run.begin()
+	_set_up()
+	go_to_kitchen("Cook a meal at the hearth, then take the left door into the dungeon." if run.nights > 0 else COLD_KITCHEN)
+
+
+func _set_up() -> void:
 	status.run = run
 	pack.run = run
 	station.setup(run.cooking)
@@ -73,7 +93,19 @@ func _ready() -> void:
 	stockpot_menu.ate.connect(_on_stew_eaten)
 	run.cooking.eaten.connect(_save_in_kitchen)
 	run.loadout_changed.connect(_save_in_kitchen)
-	go_to_kitchen("Cook a meal at the hearth, then take the left door into the dungeon.")
+
+
+func _start_look_test() -> void:
+	save_path = LookTest.SAVE
+	Data.tall_chefs = true
+	_look = LookTest.new()
+	_look.main = self
+	add_child(_look)
+	_set_up()
+	run.in_dungeon = true
+	_start_plan(LookTest.plan(), LookTest.ROOM)
+	player.position = room.position + Vector2(9, 1) * Data.TILE_PIXELS
+	say("Look test. 1, 2, 3: chef. 4: enemies. Stairs go up, dash to jump down. Mushroom ring: E to go home.")
 
 
 ## With a new dungeon behind the left door.
@@ -86,6 +118,12 @@ func go_to_kitchen(text: String, at_door: bool = false) -> void:
 
 func _grow_dungeon() -> void:
 	_grown_from = [run.planted.duplicate(true), run.fed.duplicate()]
+	if _look != null:
+		_start_plan(LookTest.plan(), FloorPlan.HOME)
+		return
+	if run.nights == 0:
+		_start_plan(FloorPlan.first_night(), FloorPlan.HOME)
+		return
 	_start_plan(FloorPlan.with_dungeon(_rng, run.planted, run.fed), FloorPlan.HOME)
 
 
@@ -175,7 +213,7 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 		lines.append("Level %d." % plan.spore.level)  # the map screen has the modifiers
 		if Spore.has_secret(plan.spore):
 			lines.append(Spore.secret_text(plan.spore))
-	if new_biome:
+	if new_biome and not plan.is_first_night:
 		lines.append("You've found the %s." % Data.biomes[room.info.biome].name)
 	if room.info.kind == FloorPlan.Kind.SAFE:
 		lines.append("A safe room. Leave with everything, or %sgo deeper." % ("use the stockpot and " if room.info.stew != null else ""))
@@ -189,7 +227,7 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 		lines.append("Elite room: tougher enemies, better ingredients." if room.info.mod == "" else "%s elite room: %s." % [Data.spores.mods[room.info.mod].name, Data.spores.mods[room.info.mod].danger.to_lower()])
 	elif not filled.is_empty():
 		lines.append("Something is moving again in %s." % ("a room behind you" if filled.size() == 1 else "rooms behind you"))
-	elif here == FloorPlan.ENTRANCE and plan.spore.is_empty():
+	elif here == FloorPlan.ENTRANCE and plan.spore.is_empty() and not plan.is_first_night:
 		lines.append("Find a safe room, or fight your way back home.")
 	say(" ".join(lines))
 
@@ -261,11 +299,12 @@ func _extract(how: String, at_door: bool = false) -> void:
 	var is_new := run.secondary not in run.unlocked
 	var spores := run.spore_bag.size()
 	var kept := run.extract()
+	var news := _end_night()
 	SaveFile.store(run, save_path, true)
 	var text := "%s with %d ingredient%s%s." % [how, kept, "" if kept == 1 else "s", _spores_text(spores)]
 	if is_new:
 		text += " The %s is yours now." % run.weapon("appetizer").name
-	go_to_kitchen(text, at_door)
+	go_to_kitchen(text + news, at_door)
 
 
 func _on_player_died() -> void:
@@ -283,11 +322,23 @@ func _on_player_died() -> void:
 	var lost := run.secondary
 	var spores := ceili(run.spore_bag.size() / 2.0)
 	var kept := run.die(_rng)
+	var news := _end_night()
 	SaveFile.store(run, save_path, true)
 	var text := "Knocked out. You kept %d of the %d ingredients you found%s." % [kept, found, _spores_text(spores)]
 	if lost not in run.unlocked:
 		text += " You lost the %s." % Data.weapons[lost].name
-	go_to_kitchen(text)
+	go_to_kitchen(text + news)
+
+
+## Another run is over, which may open something in the kitchen. Returns what to say about it.
+func _end_night() -> String:
+	if plan.is_first_night and not plan.has_found_way_out():
+		return "\nTry again. There must be a way out somewhere behind that door."
+	var text := ""
+	for what in run.end_night():
+		if NEWS.has(what):
+			text += "\n" + NEWS[what]
+	return text
 
 
 func _spores_text(amount: int) -> String:
@@ -304,9 +355,10 @@ func _save_in_kitchen() -> void:
 		SaveFile.store(run, save_path, true)
 
 
+## Longer texts stay longer.
 func say(text: String) -> void:
 	message.text = text
-	_message_left = MESSAGE_SECONDS
+	_message_left = maxf(MESSAGE_SECONDS, text.length() * 0.055)
 
 
 ## Uses _input, not _unhandled_input, so no control can swallow a key.
@@ -330,6 +382,8 @@ func _input(event: InputEvent) -> void:
 		DebugLabel.shown = not DebugLabel.shown
 	elif event.is_action_pressed("interact") and not _between_rooms and not player.vitals.is_dead():
 		_interact()
+	elif run.nights == 0 and not run.in_dungeon and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER:
+		_skip_opening()
 	elif event.is_action_pressed("next_weapon") and practice:
 		_try_next_weapon()
 	elif event.is_action_pressed("toggle_enemies") and practice:
@@ -350,7 +404,32 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Asks twice, like the big door.
+func _skip_opening() -> void:
+	if not _skip_asked:
+		_skip_asked = true
+		say("Skip the first night, with everything open? Press Enter again.")
+		return
+	run.skip_opening()
+	SaveFile.store(run, save_path, true)
+	go_to_kitchen("Cook a meal at the hearth, then take the left door into the dungeon.")
+
+
+## The Mycelium pulls you under, and lets you go next to itself in the kitchen.
+func _go_under() -> void:
+	_between_rooms = true
+	player.position = room.position
+	await Threads.carry(player, true)
+	_extract("The Mycelium brought you home")
+	player.position = room.position + room.get_node("Mycelium").position + Vector2(0, 58)
+	await Threads.carry(player, false)
+	_between_rooms = false
+
+
 func _interact() -> void:
+	if room.is_at_way_out() and room.has_threads():
+		_go_under()
+		return
 	if room.is_at_way_out():
 		_extract("You beat the Critic and left" if room.info.kind == FloorPlan.Kind.BOSS else "You got out")
 		return
@@ -408,6 +487,8 @@ func _place_prompt() -> void:
 
 
 func _prompt_text() -> String:
+	if _between_rooms:
+		return ""
 	if room.is_at_way_out():
 		return "E: leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
 	var usable := room.usable_nearby()

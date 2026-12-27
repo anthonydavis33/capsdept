@@ -69,7 +69,7 @@ func _test_door() -> void:
 	await eat(MEAL)
 	await enter()
 	check(main.room.info.kind == FloorPlan.Kind.BOSS and main.room.enemies.size() == 1, "with a meal it doesn't ask")
-	check(main.boss_bar.visible and "The Critic" in main.message.text and critic.vitals.max_health == 6000.0, "there he is")
+	check(main.boss_bar.visible and "The Critic" in main.message.text and critic.vitals.max_health == 5000.0, "there he is")
 	check(main.player.global_position.y > at(0, 5).y and main.room.info.doors.is_empty(), "you start far away, and there is no way back")
 	check(main.room.usable_nearby() == null and not main.room.is_at_way_out(), "no way out yet")
 	await frames(20)
@@ -85,7 +85,7 @@ func _test_fork() -> void:
 	await shot("critic_fork")
 	check(get_nodes_in_group("shots").size() == 3 and player.vitals.health == player.vitals.max_health, "three prongs, shown first")
 	await frames(30)
-	check(player.vitals.max_health - player.vitals.health == 20.0, "standing still costs 20 (%s)" % (player.vitals.max_health - player.vitals.health))
+	check(player.vitals.max_health - player.vitals.health == 26.0, "standing still costs 26 (%s)" % (player.vitals.max_health - player.vitals.health))
 	await calm(at(0, 3))
 	critic._turn = 0
 	critic._cooldown = 0.0
@@ -104,7 +104,7 @@ func _test_knife() -> void:
 	await shot("critic_knife")
 	check(get_nodes_in_group("shots").all(func(piece: Node2D) -> bool: return piece.z_index > main.room.get_node("Carpet").z_index), "the carpet never hides a warning")
 	await frames(10)
-	check(player.vitals.max_health - player.vitals.health == 20.0, "the knife comes down where you were")
+	check(player.vitals.max_health - player.vitals.health == 26.0, "the knife comes down where you were")
 	await calm(at(-9, 2))
 	critic._turn = 1
 	critic._cooldown = 0.0
@@ -141,7 +141,7 @@ func _test_slam() -> void:
 	await shot("critic_slam")
 	check(player.vitals.health == player.vitals.max_health and critic.marker.radius > 100.0, "sitting on his lap makes him slam the table")
 	await frames(25)
-	check(player.vitals.max_health - player.vitals.health == 20.0, "which costs 20")
+	check(player.vitals.max_health - player.vitals.health == 26.0, "which costs 26")
 	await frames(10)
 	critic._cooldown = 0.0
 	await frames(3)
@@ -203,24 +203,24 @@ func _test_send_back() -> void:
 
 func _test_guard() -> void:
 	await calm(at(0, 5))
-	critic.vitals.health = 4600.0
+	critic.vitals.health = 3900.0
 	critic.take_hit(Hit.new(3000.0))
 	await frames(2)
-	check(critic.guarded and critic.vitals.health == 4500.0 and critic.plates.size() == 1, "even a huge hit stops at three quarters (%s)" % critic.vitals.health)
+	check(critic.guarded and critic.vitals.health == 3750.0 and critic.plates.size() == 1, "even a huge hit stops at three quarters (%s)" % critic.vitals.health)
 	critic.take_hit(Hit.new(500.0, ["fire"] as Array[String]))
 	await frames(40)
-	check(critic.vitals.health == 4500.0 and "Nothing hurts him" in main.message.text, "then nothing hurts him")
+	check(critic.vitals.health == 3750.0 and "Nothing hurts him" in main.message.text, "then nothing hurts him")
 	await calm(at(0, 5))
 	critic.plates[0].take_hit(Hit.new(1000.0))
 	critic.take_hit(Hit.new(100.0))
-	check(not critic.guarded and critic.vitals.health == 4350.0, "until the plate is smashed (%s)" % critic.vitals.health)
+	check(not critic.guarded and critic.vitals.health == 3600.0, "until the plate is smashed (%s)" % critic.vitals.health)
 
 
 func _test_furious() -> void:
 	await calm(at(0, 5))
-	critic.vitals.health = 2900.0
+	critic.vitals.health = 2450.0
 	await frames(20)
-	check(critic.angry and critic.vitals.health == 3000.0, "half his health gone makes him furious")
+	check(critic.angry and critic.vitals.health == 2500.0, "half his health gone makes him furious")
 	await shot("critic_furious")
 	check(critic.plates.size() == 2 and main.run.cooking.sent_back.size() == 2, "two dishes go back at once")
 	critic.plates[0].take_hit(Hit.new(1000.0))

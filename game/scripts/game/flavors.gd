@@ -16,10 +16,12 @@ const Spines := preload("res://scripts/game/spines.gd")
 const Doughball := preload("res://scripts/game/doughball.gd")
 const Whirl := preload("res://scripts/game/whirl.gd")
 const ClosingRing := preload("res://scripts/game/closing_ring.gd")
+const Treat := preload("res://scripts/game/treat.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHOTS := "flavor_shots"
 const ECHOES := "echoes"
+const DUST := "dust"
 const ATTACKS := ["main_dish", "appetizer"]
 const POISON := Color(0.6, 0.25, 0.9, 0.6)
 const ACID := Color(0.65, 0.95, 0.15, 0.5)
@@ -36,6 +38,9 @@ const SPINES := Color(1.0, 0.75, 0.35, 0.55)
 const FROST := Color(0.5, 0.85, 1.0, 0.45)
 const CACTUS := Color(0.45, 0.75, 0.25, 0.4)
 const STING := Color(0.85, 0.2, 0.15, 0.45)
+const GINGER := Color(0.85, 0.55, 0.25, 0.5)
+const FLOUR := Color(1.0, 0.98, 0.9, 0.55)
+const FLOUR_BLAST := Color(1.0, 0.8, 0.45, 0.75)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
 const FLASH_SHOWN := 0.14
@@ -136,6 +141,10 @@ func _do(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vec
 			"sting": _sting(dish, rules, level, spot, victims, amount)
 			"twister": _twister(dish, rules, level, spot, way, victims, amount)
 			"coil": _coil(dish, rules, level, spot, amount)
+			"mirror": _mirror(dish, rules, level, spot, amount)
+			"rush": player.rush(level, rules.speed)
+			"frosting": _frosting(dish, rules, level, spot)
+			"dust": _dust(dish, rules, level, spot, amount)
 			"doughballs": _doughballs(dish, rules, level, spot, victims, amount)
 
 
@@ -456,6 +465,53 @@ func _coil(dish: String, rules: Dictionary, size: float, spot: Vector2, amount: 
 			_push(enemy, (spot - enemy.global_position) * rules.pull)
 			_hurt(dish, Hit.new(amount * rules.damage, ["fire"] as Array[String]), enemy))
 	_attacks.add(ring)
+
+
+## The same spot seen from the other side of you. Right next to you there is no other side.
+func _mirror(dish: String, rules: Dictionary, size: float, spot: Vector2, amount: float) -> void:
+	var where := player.global_position * 2.0 - spot
+	if where.distance_to(player.global_position) < Data.pixels(rules.too_close):
+		where = spot
+	var radius: float = rules.radius + rules.radius_per_size * size
+	_flash(where, Data.pixels(radius), GINGER)
+	for enemy in _near(where, radius):
+		var hit := Hit.new(amount * rules.damage)
+		hit.push = where.direction_to(enemy.global_position) * Data.pixels(rules.push)
+		_hurt(dish, hit, enemy)
+
+
+## Only during a fight, or walking around would heal you for free.
+func _frosting(dish: String, rules: Dictionary, heals: float, spot: Vector2) -> void:
+	var group := "treats/" + dish
+	if get_tree().get_nodes_in_group("enemies").is_empty() or not get_tree().get_nodes_in_group(group).is_empty():
+		return
+	var treat := Treat.new()
+	treat.setup(spot, player, heals, rules.seconds, rules.again)
+	treat.add_to_group(group)
+	_attacks.add(treat)
+
+
+func _dust(dish: String, rules: Dictionary, size: float, spot: Vector2, amount: float) -> void:
+	var patch := _patch(spot, rules.seconds, Data.pixels(rules.radius + rules.radius_per_size * size), FLOUR)
+	patch.add_to_group(DUST)
+	patch.set_meta("dust", {"dish": dish, "amount": amount * rules.damage, "push": Data.pixels(rules.push), "settles": rules.settles})
+
+
+## An attack landed here, which sets off flour that has settled. Never sets off other flour.
+func blow_up_dust(spot: Vector2) -> void:
+	for patch: Patch in get_tree().get_nodes_in_group(DUST):
+		var dust: Dictionary = patch.get_meta("dust")
+		if patch.is_queued_for_deletion() or patch._time < dust.settles or patch.global_position.distance_to(spot) > patch.radius:
+			continue
+		patch.queue_free()
+		patch.remove_from_group(DUST)
+		Feel.sound("explode", 1.2)
+		var centre := patch.global_position
+		_flash(centre, patch.radius, FLOUR_BLAST)
+		for enemy: Node2D in _attacks.by_distance(centre, [] as Array[int], patch.radius):
+			var hit := Hit.new(dust.amount)
+			hit.push = centre.direction_to(enemy.global_position) * dust.push
+			_hurt(dust.dish, hit, enemy)
 
 
 # What the flavors above are made of.

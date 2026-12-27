@@ -7,9 +7,11 @@ const LINE := 24.0
 @export_multiline var text := ""
 @export var font_size := 16
 
+var strong := false  # for things you have to read, on any ground
+
 
 func _ready() -> void:
-	z_index = -2
+	z_index = -1 if strong else -2  # the ground of some rooms is at -2
 	texture_filter = TEXTURE_FILTER_LINEAR
 
 
@@ -17,4 +19,6 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var lines := text.split("\n")
 	for i in lines.size():
-		draw_string(font, Vector2(-400.0, (i - lines.size() / 2.0 + 0.7) * LINE), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 800.0, font_size, COLOR)
+		if strong:
+			draw_string_outline(font, Vector2(-400.0, (i - lines.size() / 2.0 + 0.7) * LINE), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 800.0, font_size, 6, Color(0.1, 0.06, 0.05, 0.85))
+		draw_string(font, Vector2(-400.0, (i - lines.size() / 2.0 + 0.7) * LINE), lines[i], HORIZONTAL_ALIGNMENT_CENTER, 800.0, font_size, Color(COLOR, 1.0) if strong else COLOR)

@@ -18,5 +18,8 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	for i in points.size() - 1:
-		draw_line(to_local(points[i]), to_local(points[i + 1]), color, width)
+	var way := PackedVector2Array()
+	for point in points:
+		way.append(to_local(point))
+	if way.size() > 1:
+		draw_polyline(way, color, width)

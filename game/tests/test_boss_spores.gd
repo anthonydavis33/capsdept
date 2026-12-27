@@ -122,7 +122,7 @@ func _test_planting() -> void:
 	await click_on(menu.spore_list.get_child(2))
 	check(run.planted_boss.level == 5 and run.planted.is_empty(), "a click plants it")
 	var text := labels(menu.planted_box)
-	check("42% more health" in text and "one more dish" in text and "???" in text and not "Company" in text, "with what it does, except the secret (%s)" % text)
+	check("30% more health" in text and "one more dish" in text and "???" in text and not "Company" in text, "with what it does, except the secret (%s)" % text)
 	await click_on(menu.spore_list.get_child(0))
 	check(run.planted.level == 7 and run.planted_boss.level == 5, "next to one for the dungeon")
 	await shot("menu_both")
@@ -149,7 +149,7 @@ func _test_planting() -> void:
 
 func _test_level_5() -> void:
 	await face(5, ["impatient", "crosscut", "vintage"])
-	check(critic.vitals.max_health == 8520.0 and critic._damage == 24.0 and not critic.angry, "level 5: more health and damage (%s)" % critic.vitals.max_health)
+	check(critic.vitals.max_health == 6500.0 and critic._damage == 29.0 and not critic.angry, "level 5: more health and damage (%s)" % critic.vitals.max_health)
 	check("The ??? was Vintage!" in main.message.text and "Level 5: Impatient, Crosscut, Vintage" in main.pack.text(), "tells the secret (%s)" % main.message.text)
 	check(main.run.planted_boss.is_empty(), "and is used up")
 	critic.vitals.health = 1.0
@@ -256,7 +256,7 @@ func _test_flambe() -> void:
 	check(get_nodes_in_group("shots").size() == 3 and hurt() == 0.0, "the prongs stay as fire")
 	main.player._hurt_safe = 0.0
 	await frames(2)
-	check(hurt() == 8.0, "which burns (%s)" % hurt())
+	check(hurt() == 10.0, "which burns (%s)" % hurt())
 	main.player.global_position += Vector2(1.3 * TILE, 0)
 	main.player._hurt_safe = 0.0
 	main.player.vitals.heal(1000.0)
@@ -275,7 +275,7 @@ func _test_company() -> void:
 	await face(3, ["company"])
 	check(main.room.enemies.size() == 2 and "He brought %s!" % main.room.enemies[0]._stats.name in main.message.text, "a miniboss comes along (%s)" % main.message.text)
 	var friend := main.room.enemies[0]
-	check(friend.vitals.max_health == roundf(friend._stats.stats.max_health * 1.21 * 0.6), "weaker than usual (%s)" % friend.vitals.max_health)
+	check(absf(friend.vitals.max_health - friend._stats.stats.max_health * 1.15 * 0.6) <= 0.51, "weaker than usual (%s)" % friend.vitals.max_health)
 	check(main.boss_bar.bosses.size() == 2 and main.boss_bar.boss == critic, "both have a bar")
 	await shot("mod_company")
 	var its_own: String = friend._stats.ingredient
@@ -297,7 +297,7 @@ func _test_company() -> void:
 
 func _test_level_10() -> void:
 	await face(10, ["picky", "flambe", "company"])
-	check(critic.vitals.max_health == 14280.0 and critic._damage == 34.0, "level 10 (%s)" % critic.vitals.max_health)
+	check(critic.vitals.max_health == 9800.0 and critic._damage == 36.0, "level 10 (%s)" % critic.vitals.max_health)
 	check(critic.angry and main.room.enemies[0].angry, "everyone is furious from the start")
 	critic._passed = 3
 	await win()

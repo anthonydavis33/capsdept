@@ -12,6 +12,7 @@ const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
+const Pantry := preload("res://tests/pantry.gd")
 const Vitals := preload("res://scripts/core/vitals.gd")
 
 const TABLE := "pepper:1"
@@ -157,7 +158,7 @@ func near(a: float, b: float) -> bool:
 
 
 func _test_meals() -> void:
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	var c := run.cooking
 	check(c.stock.size() == 10 and c.count(CHOICE) == 4, "starts with the whole pantry")
 	check(not c.eat(), "can't eat nothing")
@@ -183,7 +184,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 36 and Data.pantry().size() == 10 and Data.rare().size() == 6 and Data.rare(7).size() == 4 and Data.rare(4).is_empty(), "ten ingredients, twenty only from enemies and six rare ones, two of those from level 8")
+	check(Data.ingredients.size() == 42 and Data.pantry().size() == 10 and Data.rare().size() == 6 and Data.rare(7).size() == 4 and Data.rare(4).is_empty(), "ten ingredients, twenty-six only from enemies and six rare ones, two of those from level 8")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -193,11 +194,11 @@ func _test_ingredients() -> void:
 				check(Data.balance.player.stats.has(stat) and Data.balance.stat_text.has(stat), "%s uses stat %s" % [id, stat])
 			for grant: String in ingredient.effects.get(dish.id, {}).get("grants", []):
 				check(Data.balance.effects.has(grant), "%s grants %s" % [id, grant])
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	eat(run.cooking, {"main_dish/extra/0": "butter:2", MAIN: "salt:2"})
-	check(near(run.stat("attack_damage"), 21.5), "salt adds 15% to the dish")
+	check(near(run.stat("attack_damage"), 14.6), "salt adds 15% to the dish")
 	eat(run.cooking, {"main_dish/extra/0": "butter:2", SIDE: "salt:2"})
-	check(near(run.stat("attack_damage"), 20.0), "salt only works in its own dish")
+	check(near(run.stat("attack_damage"), 14.0), "salt only works in its own dish")
 
 
 func _fires(id: String, dish: String, ids: Array) -> bool:
@@ -222,16 +223,16 @@ func _test_reactions() -> void:
 		var where := _find_recipe(id)
 		check(where != "", "%s can be cooked" % id)
 		print("  %s: %s" % [id, where])
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	var c := run.cooking
 	eat(c, {"main_dish/protein/0": "egg:2", "appetizer/spice/0": "chili:2"})
 	check(c.known_reactions.is_empty(), "dishes don't react with each other")
 	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
-	check(near(run.stat("attack_damage"), 36.0), "maillard damage")
+	check(near(run.stat("attack_damage"), 24.0), "maillard damage")
 	eat(c, {"appetizer/protein/0": "egg:2", "appetizer/spice/0": "chili:2"})
-	check(near(run.stat("secondary_damage"), 35.0) and near(run.stat("attack_damage"), 10.0), "appetizer maillard is for the secondary")
+	check(near(run.stat("secondary_damage"), 23.0) and near(run.stat("attack_damage"), 10.0), "appetizer maillard is for the secondary")
 	eat(c, {"main_dish/extra/0": "butter:2", "main_dish/topping/0": "lemon:2"})
-	check(near(run.stat("attack_damage"), 17.0) and near(c.lasting("main_dish"), 1.25), "curdled and emulsified together")
+	check(near(run.stat("attack_damage"), 12.8) and near(c.lasting("main_dish"), 1.25), "curdled and emulsified together")
 	eat(c, {SIDE: "garlic:2", SIDE_2: "garlic:2"})
 	check(near(run.stat("move_speed"), 990.0), "side aromatic burst")
 
@@ -260,7 +261,7 @@ func _search(id: String, dish: String, slots: Array, at: int, used: Array, size:
 
 
 func _test_discovery() -> void:
-	var c := RunState.new().cooking
+	var c := Pantry.fill(RunState.new()).cooking
 	c.place("egg:2", "main_dish/protein/0")
 	c.place("chili:2", MAIN)
 	check(c.slot_hint(MAIN) == "???", "unknown until eaten")
@@ -317,7 +318,7 @@ func _test_combos() -> void:
 
 
 func _test_potions() -> void:
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	var c := run.cooking
 	check(run.potions == 0 and not run.use_potion(), "no potion without a drink")
 	eat(c, {"drink/liquid/0": "lemon:2"})
@@ -458,7 +459,7 @@ func _test_refill() -> void:
 
 
 func _test_stew() -> void:
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	run.cooking.add("honey:2")
 	run.cooking.place("honey:2", "main_dish/topping/0")
 	run.cooking.eat()
@@ -517,6 +518,9 @@ func _test_enemy_groups() -> void:
 		for kind: String in counts:
 			check(counts[kind] <= Data.balance.enemies[kind].get("most", amount), "not too many of " + kind)
 	for biome: String in Data.biomes:
+		for i in 100:
+			check(EnemyGroup.pick(rng, 11, 1 + i % 9, biome).size() == 11, "the biggest groups fit in the " + biome)
+	for biome: String in Data.biomes:
 		var found := {}
 		for i in 300:
 			for kind in EnemyGroup.pick(rng, 2 + i % 5, 1 + i % 8 if i % 8 > 0 else 4, biome):
@@ -530,7 +534,7 @@ func _test_enemy_groups() -> void:
 
 func _test_theft() -> void:
 	var rng := RandomNumberGenerator.new()
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	check(run.lose_one(rng) == "", "nothing to steal")
 	run.start()
 	run.collect("egg:2", 2)
@@ -545,7 +549,7 @@ func _test_theft() -> void:
 func _test_bag() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	var c := run.cooking
 	eat(c, {SIDE: PRIME})
 	var stock := c.stock.duplicate()
@@ -557,7 +561,7 @@ func _test_bag() -> void:
 	check(run.extract() == 5 and c.count(PRIME) == 2 and c.count("egg:1") == 3, "extracting keeps everything")
 	check(run.bag_size() == 0 and run.stat("move_speed") == 600.0 and not run.in_dungeon, "the run is over")
 	for size in 12:
-		run = RunState.new()
+		run = Pantry.fill(RunState.new())
 		run.start()
 		for i in size:
 			run.collect(["egg:1", PRIME, "salt:1"][i % 3], 1)
@@ -592,7 +596,7 @@ func _test_weapons() -> void:
 			"boomerang": ["speed", "range"], "bomb": ["range", "seconds", "radius", "push"]}
 	for id: String in Data.weapons:
 		check(Data.weapon_art(id) != null and Data.weapons[id].has_all(needs[Data.weapons[id].kind] + ["name", "about", "damage", "interval", "push", "weight", "sound"]), id + " is complete")
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	check(run.weapon_id("main_dish") == "ladle" and run.weapon_id("appetizer") == "big_ladle", "starts as Button")
 	eat(run.cooking, {MAIN: "chili:2", "appetizer/protein/0": "mushroom:2"})
 	var primary := run.stat("attack_damage")
@@ -611,7 +615,7 @@ func _test_weapons() -> void:
 	check(run.unlocked == (["big_ladle", "rolling_pin", "pepper_bomb"] as Array[String]) and run.home_secondary == "pepper_bomb", "getting out unlocks the one in hand")
 	var path := "user://test_rules_loadout.json"
 	SaveFile.store(run, path, true)
-	var again := RunState.new()
+	var again := Pantry.fill(RunState.new())
 	SaveFile.restore(again, path)
 	check(again.chef == "portobello" and again.secondary == "pepper_bomb" and again.unlocked == run.unlocked, "chef and weapons are saved")
 	again.restore_loadout("nobody", "ladle", ["gone", "ladle"])
@@ -634,16 +638,16 @@ func _test_weapons() -> void:
 func _test_save() -> void:
 	var path := "user://test_rules_save.json"
 	DirAccess.remove_absolute(path)
-	var saved := RunState.new()
+	var saved := Pantry.fill(RunState.new())
 	var c := saved.cooking
 	check(not SaveFile.restore(saved, path), "no save yet")
 	eat(c, {"main_dish/protein/0": "egg:2", MAIN: "chili:3"})
 	c.place(CHOICE, SIDE)
 	check(SaveFile.store(saved, path, true), "saves")
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	check(SaveFile.restore(run, path), "loads")
 	check(run.cooking.count(CHOICE) == 4 and run.cooking.count("egg:2") == 4, "stock, with slotted items back in it")
-	check(run.stat("attack_damage") == 38.0 and "maillard" in run.cooking.known_reactions, "meal and discoveries")
+	check(run.stat("attack_damage") == 26.0 and "maillard" in run.cooking.known_reactions, "meal and discoveries (%s)" % run.stat("attack_damage"))
 	run.cooking.place("egg:2", "main_dish/protein/0")
 	check(run.cooking.slot_hint("main_dish/protein/0") != "???", "still known")
 	SaveFile.store(saved, path, false)
@@ -656,7 +660,7 @@ func _test_save() -> void:
 	file = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string("half a fi")
 	file.close()
-	run = RunState.new()
+	run = Pantry.fill(RunState.new())
 	check(not SaveFile.restore(run, path) and run.cooking.count(CHOICE) == 4, "a broken save starts fresh")
 	check(FileAccess.file_exists(path + ".broken"), "and is kept")
 	DirAccess.remove_absolute(path + ".broken")
@@ -676,10 +680,10 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 12 * 21 + 6, "258 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 14 * 25 + 6, "356 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
-			var c := RunState.new().cooking
+			var c := Pantry.fill(RunState.new()).cooking
 			var combo := {"mix": mix, "dish": dish, "ingredients": Data.mix_ingredients(mix)}
 			for id: String in combo.ingredients:
 				c.add(id + ":1")
@@ -687,7 +691,7 @@ func _test_twists() -> void:
 			c.eat()
 			check(c.has_mix(dish, mix) and mix in c.new_mixes, "%s in %s" % [mix, dish])
 			check(c.mix_combos().any(func(known: Dictionary) -> bool: return known.mix == mix and known.dish == dish), "%s is listed" % mix)
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	var c := run.cooking
 	for item: String in ["clam:1", "clam:3", "honey:2", "honey:1", "salt:1"]:
 		c.add(item, 2)
@@ -745,10 +749,10 @@ func _test_spores() -> void:
 	var plain := Spore.boss_rules({})
 	check(plain.health == 1.0 and plain.damage == 1.0 and plain.drops == 6 and plain.rares == 0 and plain.spores == 0 and plain.gifts == 0, "without one the Critic is as always")
 	var hard := Spore.boss_rules({"level": 10, "mods": ["impatient", "picky", "vintage"], "boss": true})
-	check(is_equal_approx(hard.health, 2.38) and hard.damage == 1.7 and hard.quick == 2.0 and hard.drops == 13 and hard.rares == 3 and hard.spores == 2 and hard.gifts == 1, "level 10 (%s)" % hard)
+	check(is_equal_approx(hard.health, 1.96) and hard.damage == 1.4 and hard.quick == 2.0 and hard.drops == 13 and hard.rares == 3 and hard.spores == 2 and hard.gifts == 1, "level 10 (%s)" % hard)
 	check(Data.spores.levels.size() == int(Data.spores.highest) + 1, "a row for every level")
 	# Planting, feeding and taking back.
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	check(not run.is_mycelium_awake() and not run.feed("honey:2"), "asleep")
 	run.spores.assign([{"level": 1, "mods": ["twin"]}, {"level": 2, "mods": ["famine"]}])
 	run.plant(1)
@@ -764,7 +768,7 @@ func _test_spores() -> void:
 	var path := "user://test_rules_spores.json"
 	run.critic_wins = 1
 	SaveFile.store(run, path, true)
-	var loaded := RunState.new()
+	var loaded := Pantry.fill(RunState.new())
 	SaveFile.restore(loaded, path)
 	check(loaded.spores.size() == 2 and loaded.planted.is_empty() and loaded.cooking.count("honey:2") == 4 and loaded.cooking.count("salt:2") == 4, "a save gives everything back")
 	check(loaded.spores.has({"level": 1, "mods": ["twin"]}), "just as it was")
@@ -866,14 +870,14 @@ func _test_spore_loot() -> void:
 
 
 func _test_rare() -> void:
-	var run := RunState.new()
+	var run := Pantry.fill(RunState.new())
 	var c := run.cooking
 	eat(c, {"main_dish/protein/0": "clam:1", "main_dish/topping/0": "truffle_oil:2", MAIN: "chili:1"})
 	check(run.twist("main_dish", "ricochet") == 3.0 and is_equal_approx(run.twist("main_dish", "fire_patch"), 3.5), "Truffle Oil adds two levels to form and flavor (%s, %s)" % [run.twist("main_dish", "ricochet"), run.twist("main_dish", "fire_patch")])
 	eat(c, {"main_dish/topping/0": "truffle_oil:3"})
 	check(c.twist("main_dish", "ricochet") == 0.0, "alone it does nothing")
 	eat(c, {"main_dish/topping/0": "dark_chocolate:3"})
-	check(run.stat("attack_damage") == 50.0 and run.stat("max_health") == 80.0, "Dark Chocolate hits hard and costs health")
+	check(run.stat("attack_damage") == 34.0 and run.stat("max_health") == 80.0, "Dark Chocolate hits hard and costs health")
 	eat(c, {"main_dish/topping/0": "dark_chocolate:1", "main_dish/extra/0": "dark_chocolate:1", "appetizer/topping/0": "dark_chocolate:1", "side/base/0": "dark_chocolate:1"})
 	check(run.stat("max_health") == 10.0, "but never kills you (%s)" % run.stat("max_health"))
 	eat(c, {MAIN: "saffron:2"})

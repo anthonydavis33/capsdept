@@ -1,0 +1,47 @@
+{
+	"biome": "garden",
+	"open_after": {"hearth": 1, "practice": 1, "chefs": 2, "stands": 2, "guests": 2, "boss_door": 3},
+	"shelf": ["egg:1", "pepper:1", "butter:1", "mushroom:1"],
+	"kitchen": [
+		{"x": 0, "y": -2.5, "until": "walk"},
+		{"x": 0, "y": -2.5, "text": "Enter the dungeon", "arrow": "left"}
+	],
+	"rooms": [
+		{"kind": "fight", "layout": "open", "depth": 1,
+			"enemies": [{"kind": "tomato", "x": -9, "y": 0}],
+			"steps": [
+				{"x": 2, "y": -5, "text": "Mouse  aim     Left mouse  attack", "until": "hit"},
+				{"x": 2, "y": -5, "text": "When it charges, step aside and let it hit a wall", "until": "weak"},
+				{"x": 2, "y": -5, "text": "It takes more damage while it's dizzy. Defeat it!", "until": "cleared"},
+				{"x": -11, "y": -2, "text": "Go through the open door", "arrow": "left"}
+			]},
+		{"kind": "fight", "layout": "open", "depth": 1, "fires": [7, -5],
+			"steps": [
+				{"x": 13, "y": -2.5, "text": "Space  dash\nNothing hurts you\nduring a dash", "until": "past", "x_past": 6.25},
+				{"x": 1, "y": -3, "text": "The ring at your feet shows\nwhen you can dash again", "until": "past", "x_past": -5.75},
+				{"x": -12, "y": -2, "text": "Go through the open door", "arrow": "left"}
+			]},
+		{"kind": "fight", "layout": "open", "depth": 1,
+			"enemies": [{"kind": "tomato", "x": -10, "y": -5}, {"kind": "onion", "x": -12, "y": 0}, {"kind": "tomato", "x": -10, "y": 5}],
+			"gifts": ["pepper:1", "egg:1"],
+			"steps": [
+				{"x": 2, "y": -5, "text": "Right mouse  a swing that pushes them back", "until": "secondary"},
+				{"x": 2, "y": -5, "text": "Defeat them all", "until": "cleared"},
+				{"x": 2, "y": -5, "text": "Pick up what they left. It goes in your bag.", "until": "picked_up", "arrow": "left"},
+				{"x": 2, "y": -5, "text": "Tab  see the map and what's in your bag", "until": "map", "arrow": "left"},
+				{"x": -11, "y": -2, "text": "Go through the open door", "arrow": "left"}
+			]},
+		{"kind": "safe", "layout": "safe", "depth": 1,
+			"steps": [
+				{"x": 0, "y": -4, "text": "You found a way home. Step on the hatch.", "until": "way_out", "arrow": "hatch"},
+				{"x": 0, "y": -4, "text": "E  go home with everything in your bag\nOr go on. There's more in there, but if you fall, half your bag is gone.", "arrow": "left"}
+			]},
+		{"kind": "miniboss", "layout": "open", "depth": 2,
+			"steps": [
+				{"x": 0, "y": 4, "text": "Her sprouts heal her. Cut them all down!", "until": "alone"},
+				{"x": 0, "y": 4, "text": "Her roots come up in every other row. Stand in between.", "until": "cleared"},
+				{"x": 0, "y": 4, "text": "You beat her! Pick everything up.", "until": "picked_up", "arrow": "right"},
+				{"x": 0, "y": 4, "text": "Go back and take it all home", "arrow": "right"}
+			]}
+	]
+}

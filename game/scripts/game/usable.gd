@@ -6,12 +6,17 @@ const RunState := preload("res://scripts/core/run_state.gd")
 
 @export var reach := 36.0  # pixels
 
+@export var opens_with := ""  # not there before this is open, see RunState.is_open
+
 var run: RunState
 
 
 ## The room calls this for everything painted into its scene.
 func setup(state: RunState) -> void:
 	run = state
+	if not run.is_open(opens_with):
+		queue_free()
+		return
 	run.loadout_changed.connect(_refresh)
 	_refresh()
 

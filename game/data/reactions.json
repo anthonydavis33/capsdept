@@ -17,12 +17,12 @@
 	"aromatic_burst": {
 		"name": "Aromatic Burst", "text": "more damage and speed",
 		"tags": ["allium", "herb"],
-		"stats": {"dish_damage": 10, "move_speed": 90}
+		"stats": {"dish_damage": 5, "move_speed": 90}
 	},
 	"maillard": {
 		"name": "Maillard", "text": "a lot more damage",
 		"tags": ["protein", "heat"], "blocked_by": ["acid"], "dishes": ["main_dish", "appetizer"],
-		"stats": {"dish_damage": 20}
+		"stats": {"dish_damage": 8}
 	},
 	"pickle": {
 		"name": "Pickle", "text": "hits poison, but you lose some health",
@@ -47,6 +47,6 @@
 	"bitter_finish": {
 		"name": "Bitter Finish", "text": "a lot more damage, but you're slower",
 		"tags": ["bitter", "sweet"], "dishes": ["main_dish", "appetizer"],
-		"stats": {"dish_damage": 30, "move_speed": -90}
+		"stats": {"dish_damage": 12, "move_speed": -90}
 	}
 }

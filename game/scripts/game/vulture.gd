@@ -7,7 +7,7 @@ const HEIGHT := 26.0
 const FLOOR_HALF := Vector2(18.0, 9.0) * 32.0
 const REACHED := 10.0
 
-var _around := randf() * TAU
+var _around := INF  # its place on the circle, starting from wherever it is
 var _turn_way := 1.0 if randf() < 0.5 else -1.0
 var _from := Vector2.ZERO
 var _spot := Vector2.ZERO
@@ -27,6 +27,8 @@ func _act(to_target: Vector2, delta: float) -> void:
 					_eating = true
 					_state_left = _stats.eat_seconds
 				return
+			if _around == INF:
+				_around = target.global_position.angle_to_point(global_position)
 			_around += _stats.circle_turn * _turn_way * delta
 			_fly_to(target.global_position + Vector2.from_angle(_around) * Data.pixels(_stats.circle), delta)
 			if _cooldown <= 0.0:

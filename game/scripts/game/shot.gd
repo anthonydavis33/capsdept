@@ -66,6 +66,9 @@ func _physics_process(delta: float) -> void:
 			if bounces > 0 and victim is not Fighter:
 				_bounce(step)
 				continue
+			if victim is Fighter and victim.has_method("lets_through") and victim.lets_through(_direction):
+				_query.exclude = _query.exclude + [victim.get_rid()]
+				continue
 			_hit.from = global_position - _direction * RADIUS
 			if victim is Fighter:
 				if on_hit.is_valid():

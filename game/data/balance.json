@@ -241,10 +241,54 @@
 			"windup": 0.8, "spin_seconds": 4.5, "spin_speed": 170, "wind_radius": 480, "pull_speed": 280, "core_radius": 60,
 			"bend_degrees": [60, 420], "tired_seconds": 2
 		},
+		"gingerbread": {
+			"name": "Gingerbread", "ingredient": "ginger", "weight": 2, "from_depth": 1, "most": 2,
+			"color": "#a85c28",
+			"stats": {"max_health": 110, "attack_damage": 20, "move_speed": 170},
+			"turn_speed": 12, "notice_range": 4000, "attack_range": 480, "attack_interval": 1.3,
+			"windup": 0.75, "locked_seconds": 0.25, "leap_seconds": 0.18, "leap_radius": 150, "stuck_seconds": 1.2
+		},
+		"donut": {
+			"name": "Donut", "ingredient": "sugar", "weight": 2, "from_depth": 1, "most": 2,
+			"color": "#f07ab0",
+			"stats": {"max_health": 120, "attack_damage": 16, "move_speed": 260},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 900, "too_close": 0, "attack_interval": 0.9,
+			"windup": 0.7, "roll_speed": 420, "faster_per_bounce": 1.2, "bounces": 6, "roll_radius": 45, "hole_degrees": 100,
+			"dizzy_seconds": 2.2, "dizzy_damage_taken": 1.5
+		},
+		"cupcake": {
+			"name": "Cupcake", "ingredient": "strawberry", "weight": 1.3, "from_depth": 2, "most": 1, "practice_with": "tomato",
+			"color": "#f0a0c0",
+			"stats": {"max_health": 90, "attack_damage": 12, "move_speed": 320},
+			"turn_speed": 10, "notice_range": 4000, "keep_away": 450, "attack_range": 1100, "attack_interval": 1.8,
+			"windup": 0.5, "frosting_speed": 330, "heals": 30, "heals_you": 8, "friend_reach": 2000,
+			"flight_seconds": 0.95, "splash_radius": 110
+		},
+		"croissant": {
+			"name": "Croissant", "ingredient": "flour", "weight": 2, "from_depth": 1, "most": 2,
+			"color": "#d89030",
+			"stats": {"max_health": 110, "attack_damage": 17, "move_speed": 330},
+			"turn_speed": 10, "notice_range": 4000, "attack_range": 600, "too_close": 250, "attack_interval": 1.0,
+			"windup": 0.75, "flight_seconds": 1.35, "curve_width": 190, "flight_radius": 48, "land_seconds": 1.3
+		},
+		"macaron": {
+			"name": "Macaron", "ingredient": "almond", "weight": 1.3, "from_depth": 2, "most": 1,
+			"color": "#b04ac0", "twin": "macaron_twin",
+			"stats": {"max_health": 90, "attack_damage": 15, "move_speed": 330},
+			"turn_speed": 10, "notice_range": 4000, "beside": 330, "circle_turn": 0.5, "attack_interval": 1.4,
+			"windup": 0.85, "taut_seconds": 1.4, "line_width": 40, "longest": 1200, "back_seconds": 3, "back_health": 0.5
+		},
+		"macaron_twin": {
+			"name": "Macaron twin",
+			"color": "#b04ac0",
+			"stats": {"max_health": 90, "attack_damage": 15, "move_speed": 330},
+			"turn_speed": 10, "notice_range": 4000, "beside": 330, "circle_turn": 0.5, "attack_interval": 1.4,
+			"windup": 0.85, "taut_seconds": 1.4, "line_width": 40, "longest": 1200, "back_seconds": 3, "back_health": 0.5
+		},
 		"critic": {
 			"name": "The Critic", "title": "Terror of Kitchens",
 			"color": "#8a3040",
-			"stats": {"max_health": 6000, "attack_damage": 20, "move_speed": 0},
+			"stats": {"max_health": 5000, "attack_damage": 26, "move_speed": 0},
 			"guards_at": [0.75, 0.5, 0.25],
 			"notice_range": 4000, "attack_interval": 1.0, "angry_interval": 0.6, "reach": 4200,
 			"fork_windup": 0.9, "fork_gap": 0.55, "prong_gap": 260, "prong_radius": 65,
@@ -272,7 +316,7 @@
 		"beetrice": {
 			"name": "Beetrice", "title": "Queen of the Garden", "ingredient": "beet_heart",
 			"color": "#b0265e",
-			"stats": {"max_health": 480, "attack_damage": 20, "move_speed": 0},
+			"stats": {"max_health": 1150, "attack_damage": 20, "move_speed": 0},
 			"notice_range": 4000,
 			"attack_interval": 1.1,
 			"windup": 0.9, "row_width": 250, "again_after": 0.55,
@@ -289,7 +333,7 @@
 		"calamari": {
 			"name": "Captain Calamari", "title": "Scourge of the Shore", "ingredient": "calamari",
 			"color": "#d86f8f",
-			"stats": {"max_health": 500, "attack_damage": 14, "move_speed": 260},
+			"stats": {"max_health": 1200, "attack_damage": 14, "move_speed": 260},
 			"turn_speed": 8,
 			"notice_range": 4000,
 			"attack_range": 750, "too_close": 250,
@@ -301,7 +345,7 @@
 		"baron": {
 			"name": "Baron Barrel", "title": "Lord of the Cellar", "ingredient": "barons_wine",
 			"color": "#8a4a2a",
-			"stats": {"max_health": 520, "attack_damage": 22, "move_speed": 240},
+			"stats": {"max_health": 1250, "attack_damage": 22, "move_speed": 240},
 			"turn_speed": 8,
 			"notice_range": 4000,
 			"attack_range": 1100, "too_close": 0,
@@ -314,7 +358,7 @@
 		"cobra": {
 			"name": "Chili Cobra", "title": "Charmer of the Spice Desert", "ingredient": "cobra_pepper",
 			"color": "#d83020",
-			"stats": {"max_health": 500, "attack_damage": 18, "move_speed": 300},
+			"stats": {"max_health": 1200, "attack_damage": 18, "move_speed": 300},
 			"turn_speed": 8,
 			"notice_range": 4000,
 			"attack_range": 420, "too_close": 0,
@@ -324,6 +368,19 @@
 			"gap_degrees": 65, "gap_turn": 0.9, "squeeze_damage": 1.8,
 			"flame_radius": 75, "flame_grows": 0.4, "flame_seconds": 4,
 			"dizzy_seconds": 2.0, "dizzy_damage_taken": 1.5
+		},
+		"cake_queen": {
+			"name": "Queen Gateau", "title": "Sovereign of the Bakery", "ingredient": "queens_cherry",
+			"color": "#f0d8e0",
+			"stats": {"max_health": 1250, "attack_damage": 20, "move_speed": 240},
+			"turn_speed": 8,
+			"notice_range": 4000,
+			"attack_range": 650, "too_close": 0,
+			"attack_interval": 1.0,
+			"windup": 0.75, "locked_seconds": 0.3, "hop_seconds": 0.35, "slam_radius": 150, "hops": 2,
+			"slices": 6, "safe_slices": 2, "steps": 3, "furious_steps": 4, "shown_seconds": 0.6, "pause_seconds": 0.6, "cut_seconds": 0.9,
+			"puddle_radius": 90, "puddle_seconds": 4,
+			"dizzy_seconds": 2.2, "dizzy_damage_taken": 1.5
 		}
 	},
 	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "best_quality": [0, 25, 75], "best_at_luck": 10, "deep_at": 5,
@@ -346,8 +403,8 @@
 		"elite_extra_drops": 1,
 		"elite_drop_depth": 3,
 		"layouts": ["open", "crates", "pillars", "lanes", "corners", "scatter", "cross", "twins", "cloister", "zigzag", "diamond", "clover", "winding", "islands", "chambers", "cave"],
-		"health_per_room": 0.2,
-		"enemies_base": 1, "enemies_per_depth": 0.5, "enemies_max": 5,
+		"health_per_room": 0.2, "enemy_damage": 1.25, "damage_per_room": 0.1, "damage_rooms_most": 5,
+		"enemies_base": 2, "enemies_per_depth": 0.5, "enemies_max": 7,
 		"most_kinds": 3,
 		"wake_seconds": 0.6, "miniboss_wakes": 1.2, "miniboss_health_per_room": 0.1
 	},
@@ -369,7 +426,7 @@
 		"room_heal": "%+d health per cleared room", "room_block": "%d blocked hit per room",
 		"finish": "finishes enemies below %d%% health", "second_wind": "once per run, get back up with %d health"
 	},
-	"starting_stock": {"quality": 2, "count": 4},
+	"starting_stock": {"quality": 1, "count": 1},
 	"dummy_reset_seconds": 3,
 	"restart_seconds": 1.5
 }

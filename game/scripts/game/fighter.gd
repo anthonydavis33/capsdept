@@ -9,6 +9,7 @@ const WORLD_LAYER := 1
 const PLAYER_LAYER := 2
 const ENEMY_LAYER := 4
 const ENEMY_WALL_LAYER := 8  # only stops enemies
+const LEDGE_LAYER := 16  # the edge of high ground, which stops anyone who walks
 const Feel := preload("res://scripts/game/feel.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const DIRECTIONS := 8

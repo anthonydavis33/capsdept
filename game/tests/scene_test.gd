@@ -3,6 +3,7 @@ extends SceneTree
 ## With "-- --shots=folder" and no --headless they save screenshots instead. Aiming then follows the
 ## real mouse, so checks that need aim only count headless.
 
+const Pantry := preload("res://tests/pantry.gd")
 const Main := preload("res://scripts/game/main.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const Hit := preload("res://scripts/core/hit.gd")
@@ -30,6 +31,8 @@ func _run() -> void:
 func start_game(save_path: String) -> void:
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.save_path = save_path
+	Pantry.fill(main.run)
+	main.with_opening = false
 	root.add_child(main)
 	await frames(3)
 

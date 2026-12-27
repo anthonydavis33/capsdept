@@ -17,16 +17,20 @@ const SECONDARY := "appetizer"
 const BLINK_SECONDS := 0.06
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
+const TALL_OFFSET := -22.0
 const CHEST := Attacks.CHEST
 const SWING_SHOWN := Attacks.SWING_SHOWN
 const SAFE_COLOR := Color(0.6, 1.6, 2.0, 0.7)
 const SAVED_SECONDS := 1.5  # nothing can hurt you after a second wind
 const BUFFER_SECONDS := 0.2
 const HELD_COLOR := Color(1.0, 0.75, 0.35)
+const RUSH_COLOR := Color(1.25, 1.1, 1.3)
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
 var run: RunState
 var aim_direction := Vector2.UP
+var room: Node2D  # the one you are in
+var _hops := false  # dashing off high ground
 var dodge_wait := 0.0
 var _ready_shown := 0.0  # just after the dash is back
 var room_centre := Vector2.ZERO
@@ -40,6 +44,8 @@ var _secondary_shown := 0.0  # it's in hand for a moment after using it
 var _pulled := Vector2.ZERO
 var _held_left := 0.0  # something holds on to you
 var _hold_safe := 0.0  # before anything can again
+var rush_left := 0.0  # seconds of being faster, from sugar
+var _rush_speed := 1.0
 var _charge_left := 0.0
 var _charge_velocity := Vector2.ZERO
 var _charge_touched: Array[Node2D] = []
@@ -91,6 +97,11 @@ func hold(seconds: float) -> bool:
 	return true
 
 
+func rush(seconds: float, speed: float) -> void:
+	rush_left = maxf(rush_left, seconds)
+	_rush_speed = speed
+
+
 func let_go() -> void:
 	_held_left = 0.0
 
@@ -99,9 +110,15 @@ func is_held() -> bool:
 	return _held_left > 0.0
 
 
+func _on_rim() -> bool:
+	return room.is_rim(global_position) or room.is_rim(global_position + Vector2(0, -12))
+
+
 func _on_loadout_changed() -> void:
 	_charge_left = 0.0
 	sprite.texture = Data.chef_art(run.chef)
+	if Data.tall_chefs:  # look test
+		sprite.offset.y = TALL_OFFSET
 
 
 func _apply_meal() -> void:
@@ -167,12 +184,13 @@ func _physics_process(delta: float) -> void:
 	_hold_safe = maxf(_hold_safe - delta, 0.0)
 	_held_left = maxf(_held_left - delta, 0.0)
 
+	rush_left = maxf(rush_left - delta, 0.0)
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_aim()
 	facing = aim_direction
 	if _pressed.has("dodge") and dodge_wait <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
-	velocity = direction * Data.pixels(run.stat("move_speed")) + _pulled
+	velocity = direction * Data.pixels(run.stat("move_speed")) * (_rush_speed if rush_left > 0.0 else 1.0) + _pulled
 	_pulled = Vector2.ZERO
 	if is_held():
 		velocity = Vector2.ZERO
@@ -183,6 +201,8 @@ func _physics_process(delta: float) -> void:
 	# Dashes and charges go through enemies.
 	var through := _dash_left > 0.0 or _charge_left > 0.0 or not _enemies_inside().is_empty()
 	collision_mask = WORLD_LAYER if through else WORLD_LAYER | ENEMY_LAYER
+	if not _hops:
+		collision_mask |= LEDGE_LAYER
 	var before := global_position
 	move_and_slide()
 	attacks.flavors.walked(global_position - before)
@@ -192,6 +212,11 @@ func _physics_process(delta: float) -> void:
 		_dash_left -= delta
 		if _dash_left <= 0.0001:
 			_dash_left = 0.0
+			if _hops and _on_rim():  # all the way down
+				_dash_left = delta
+				_dash_velocity = Vector2.DOWN * _dash_velocity.length()
+			else:
+				_hops = false
 	if _charge_left > 0.0:
 		_charge_into_enemies()
 		_charge_left -= delta
@@ -218,6 +243,8 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = SAFE_COLOR
 	elif is_held():
 		sprite.modulate = HELD_COLOR
+	elif rush_left > 0.0 and _flash <= 0.0:
+		sprite.modulate = RUSH_COLOR
 	elif _hurt_safe > 0.0 and fmod(_hurt_safe, BLINK_SECONDS * 2.0) < BLINK_SECONDS:
 		sprite.modulate.a = 0.35
 
@@ -311,6 +338,7 @@ func _dodge(direction: Vector2) -> void:
 	_dash_left = _stats.dodge_seconds
 	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
 	_dash_touched.clear()
+	_hops = room != null and room.is_high(global_position)
 	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
 	Feel.sound("dash")

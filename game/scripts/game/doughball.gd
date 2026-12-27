@@ -35,6 +35,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_queued_for_deletion():  # already part of another one
+		return
 	_time += delta
 	_left -= delta
 	_start_in -= delta

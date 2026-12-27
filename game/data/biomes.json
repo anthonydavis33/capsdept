@@ -38,5 +38,15 @@
 		"enemies": ["cactus", "scarab", "scorpion", "vulture", "twister"],
 		"pantry": ["paprika", "curry", "date"],
 		"miniboss": "cobra"
+	},
+	"bakery": {
+		"name": "Bakery", "color": "#e58ab0",
+		"looks": [{"walls": "bakery_1", "patches": ["bakery_1_patch_1", "bakery_1_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}, {"walls": "bakery_2", "patches": ["bakery_2_patch_1", "bakery_2_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}],
+		"obstacles": ["bakery_gumdrops", "bakery_cookies", "bakery_candy_canes", "bakery_flour"],
+		"big": ["bakery_big_cake", "bakery_big_oven", "bakery_big_lollipops", "bakery_big_gingerhouse"],
+		"bits": ["bakery_bit_1", "bakery_bit_2", "bakery_bit_3", "bakery_bit_4", "bakery_bit_5", "bakery_bit_6"],
+		"enemies": ["gingerbread", "donut", "cupcake", "croissant", "macaron"],
+		"pantry": ["sugar", "flour", "strawberry"],
+		"miniboss": "cake_queen"
 	}
 }

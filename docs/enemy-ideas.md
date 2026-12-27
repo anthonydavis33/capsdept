@@ -97,19 +97,24 @@ Every attack is shown first and can be dodged. All three chefs must be able to b
 **19. Twister, the wind.** Pulls you in and bends shots.
 - *Learn:* walk and aim against it, or wait until it's out of breath.
 
-## Ideas for the next biomes
+**20. Gingerbread, the mirror.** Mirrors your steps and leaps at the spot halfway between you.
+- *Learn:* lead it by moving yourself.
 
-Not built, and not decided. There is base art for all of them, in `game/art` under the names used here (`frozen_shrimp`, `bakery_1`, and so on). Each has a mechanic that no enemy in the game has yet.
+**21. Donut, the bouncer.** Faster with every wall, and shots fly through its hole.
+- *Learn:* hit it from the side, or wait until it's dizzy.
 
-**Bakery**, miniboss: a layer cake queen (`cake_queen`)
+**22. Cupcake, the healer.** Throws frosting to hurt friends, and you can catch it.
+- *Learn:* get in between.
 
-| Enemy | What it does | What you learn | Drops |
-|---|---|---|---|
-| Gingerbread | Mirrors your steps, and hits where you'd meet | Lead it by moving yourself | Ginger |
-| Donut | Rolls straight, and gets faster with each wall it bounces off. Shots fly through its hole | Hit it from the side | Sugar |
-| Cupcake | Throws frosting that heals others, and that you can catch | Get in between | Strawberry |
-| Croissant | Throws itself in a curve and comes back | Dodge twice, strike when it lands | Flour |
-| Macaron | Two of them with a line of cream in between that hurts. One brings the other back unless both fall within 3 seconds | Hurt both evenly | Almond |
+**23. Croissant, the boomerang.** Flies a loop through where you stand, and back.
+- *Learn:* dodge twice or step inside the loop, then strike where it lands.
+
+**24. Macaron, the pair.** A line of cream between two of them, and one brings the other back.
+- *Learn:* hurt both evenly.
+
+## Ideas for the next biome
+
+Not built, and not decided. There is base art for all of them, in `game/art` under the names used here (`frozen_shrimp`, `freezer_1`, and so on). Each has a mechanic that no enemy in the game has yet.
 
 **Freezer**, miniboss: an ice cream golem (`golem`)
 
@@ -124,12 +129,6 @@ Not built, and not decided. There is base art for all of them, in `game/art` und
 Their rooms, ready for `biomes.json`:
 
 ```json
-"bakery": {
-	"looks": [{"walls": "bakery_1", "patches": ["bakery_1_patch_1", "bakery_1_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}, {"walls": "bakery_2", "patches": ["bakery_2_patch_1", "bakery_2_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}],
-	"obstacles": ["bakery_gumdrops", "bakery_cookies", "bakery_candy_canes", "bakery_flour", "bakery_cupcake"],
-	"big": ["bakery_big_cake", "bakery_big_oven", "bakery_big_lollipops", "bakery_big_gingerhouse"],
-	"bits": ["bakery_bit_1", "bakery_bit_2", "bakery_bit_3", "bakery_bit_4", "bakery_bit_5", "bakery_bit_6"]
-},
 "freezer": {
 	"looks": [{"walls": "freezer_1", "patches": ["freezer_1_patch_1", "freezer_1_patch_2"], "decor": ["ham", "thermometer"]}, {"walls": "freezer_2", "patches": ["freezer_2_patch_1", "freezer_2_patch_2"], "decor": []}],
 	"obstacles": ["freezer_ice_blocks", "freezer_snowball", "freezer_crate", "freezer_shards", "freezer_tub"],
@@ -138,7 +137,7 @@ Their rooms, ready for `biomes.json`:
 }
 ```
 
-The minibosses would drop `queens_cherry` and `golem_scoop`.
+The miniboss would drop `golem_scoop`.
 
 A run has three biomes, picked from all there are, so new ones only need their entry.
 

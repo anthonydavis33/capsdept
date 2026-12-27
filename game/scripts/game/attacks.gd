@@ -17,6 +17,7 @@ const PUFFBALL := preload("res://art/effects/puffball.png")
 const Jet := preload("res://scripts/game/jet.gd")
 const Bloom := preload("res://scripts/game/bloom.gd")
 const Roller := preload("res://scripts/game/roller.gd")
+const Cream := preload("res://scripts/game/cream.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
@@ -38,6 +39,7 @@ var player: Fighter
 var run: RunState
 var flavors := Flavors.new()
 var beats: Dictionary[String, int] = {}  # dish -> hits since the last drumbeat
+var ends: Dictionary[String, Dictionary] = {}  # dish -> {spot, frame} of a hit the next one joins up with
 
 
 ## Call before adding it to the player.
@@ -78,6 +80,8 @@ func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 
 		_blow_steam(dish, from, aim, power)
 	if run.twist(dish, "ball") > 0.0:
 		_roll_ball(dish, from, aim, power)
+	if run.twist(dish, "cherry") > 0.0:
+		_drop_cherry(dish, from, goal, power)
 	return lid
 
 
@@ -111,6 +115,7 @@ func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = Fro
 	var spot := victim.global_position
 	mark(dish, victim)
 	player.deal(hit, victim)
+	flavors.blow_up_dust(spot)
 	if from == From.SIDE:
 		flavors.moment(dish, "spread", spot, hit.push.normalized(), [victim], hit.damage)
 	if jumps > 0:
@@ -119,6 +124,7 @@ func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = Fro
 		_leave_behind(dish, spot, hit.damage)
 		_grow_bloom(dish, spot, hit.damage)
 		_beat(dish, spot, hit.damage)
+		_join(dish, spot, hit.damage)
 
 
 func ricochets(dish: String) -> int:
@@ -441,6 +447,59 @@ func _beat(dish: String, spot: Vector2, damage: float) -> void:
 		return
 	beats[dish] = 0
 	form_blast(dish, "beat", spot, 0.05, rules.radius + rules.radius_per_size * size, damage * rules.damage, rules.push)
+
+
+## A line of cream between this hit and the one before, if that wasn't too long ago.
+func _join(dish: String, spot: Vector2, damage: float) -> void:
+	var size := run.twist(dish, "line")
+	if size <= 0.0:
+		return
+	var rules: Dictionary = Data.twists.forms.line
+	var frame := Engine.get_physics_frames()
+	var last: Dictionary = ends.get(dish, {})
+	if last.is_empty() or frame - last.frame > rules.remembers * Engine.physics_ticks_per_second:
+		ends[dish] = {"spot": spot, "frame": frame}
+		return
+	ends.erase(dish)
+	var from: Vector2 = last.spot
+	var width := Data.pixels(rules.width + rules.width_per_size * size)
+	var cream := Cream.new()
+	cream.setup(from, spot, width, rules.seconds)
+	add(cream)
+	var victims: Array[Node2D] = []
+	for enemy: Node2D in get_tree().get_nodes_in_group("enemies"):
+		var near := Geometry2D.get_closest_point_to_segment(enemy.global_position, from, spot)
+		if enemy.collision_layer & Fighter.ENEMY_LAYER and not enemy.vitals.is_dead() and near.distance_to(enemy.global_position) <= width / 2.0 + 10.0:
+			victims.append(enemy)
+	for enemy in victims:
+		if is_instance_valid(enemy) and not enemy.vitals.is_dead():
+			strike(dish, Hit.new(damage * rules.damage), enemy, 0, From.AFTER)
+	flavors.moment(dish, "line", from.lerp(spot, 0.5), from.direction_to(spot), victims, damage * rules.damage)
+
+
+## One at a time per dish. Without anyone near it falls where you aim.
+func _drop_cherry(dish: String, from: Vector2, goal: Vector2, power: float) -> void:
+	var group := "cherries/" + dish
+	if not get_tree().get_nodes_in_group(group).is_empty():
+		return
+	var rules: Dictionary = Data.twists.forms.cherry
+	var best: Node2D = null
+	for enemy in by_distance(from, [], Data.pixels(rules.reach)):
+		if best == null or enemy.vitals.health > best.vitals.health:
+			best = enemy
+	var edge := FLOOR_HALF * Data.TILE_PIXELS
+	var middle: Vector2 = player.room_centre
+	var spot := best.global_position if best != null else (from + (goal - from).limit_length(Data.pixels(rules.reach))).clamp(middle - edge, middle + edge)
+	var make := func(direction: Vector2) -> Hit:
+		var hit := make_hit(dish, direction, power * rules.damage)
+		hit.push = direction * Data.pixels(rules.push)
+		hit.weight = 0.4
+		return hit
+	var radius := Data.pixels(rules.radius + rules.radius_per_size * run.twist(dish, "cherry"))
+	var cherry := explode(dish, spot, spot + Vector2(0, -170), rules.seconds, radius, make, 0, From.AFTER, func(centre: Vector2, victims: Array) -> void:
+		flavors.moment(dish, "cherry", centre, Vector2.ZERO, victims, run.weapon_damage(dish) * power * rules.damage))
+	cherry.get_node("Sprite").texture = Data.icon("queens_cherry")
+	cherry.add_to_group(group)
 
 
 ## One at a time per dish, like the steam.
