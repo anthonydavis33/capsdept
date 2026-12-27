@@ -1,31 +1,49 @@
 extends Control
-## The name and health of the miniboss you're fighting.
+## The name and health of the miniboss you're fighting, or of both of them.
 
 const Miniboss := preload("res://scripts/game/miniboss.gd")
 const BACK := Color(0.05, 0.05, 0.07, 0.85)
 const HEALTH := Color(0.8, 0.18, 0.25)
 const HALFWAY := Color(1.0, 1.0, 1.0, 0.5)
+const GAP := 12.0
 
-var boss: Miniboss
+var boss: Miniboss  # the last one that came
+var bosses: Array[Miniboss] = []
 
 
 func show_boss(who: Miniboss) -> void:
+	_forget_gone()
 	boss = who
+	bosses.append(who)
+
+
+func _forget_gone() -> void:
+	for i in range(bosses.size() - 1, -1, -1):
+		if not is_instance_valid(bosses[i]) or bosses[i].is_queued_for_deletion() or not bosses[i].is_inside_tree():
+			bosses.remove_at(i)
 
 
 func _process(_delta: float) -> void:
-	visible = is_instance_valid(boss) and boss.is_inside_tree()
+	_forget_gone()
+	visible = not bosses.is_empty()
 	queue_redraw()
 
 
 func _draw() -> void:
-	if not is_instance_valid(boss):
-		return
-	draw_rect(Rect2(Vector2.ZERO, size), BACK)
-	var inside := Rect2(Vector2.ZERO, size).grow(-3.0)
-	inside.size.x *= clampf(boss.vitals.health / boss.vitals.max_health, 0.0, 1.0)
+	var width := (size.x - GAP * (bosses.size() - 1)) / maxi(bosses.size(), 1)
+	for i in bosses.size():
+		if is_instance_valid(bosses[i]):
+			_draw_bar(bosses[i], Rect2(i * (width + GAP), 0, width, size.y))
+
+
+func _draw_bar(who: Miniboss, bar: Rect2) -> void:
+	draw_rect(bar, BACK)
+	var inside := bar.grow(-3.0)
+	inside.size.x *= clampf(who.vitals.health / who.vitals.max_health, 0.0, 1.0)
 	draw_rect(inside, HEALTH)
-	draw_line(Vector2(size.x / 2.0, 3), Vector2(size.x / 2.0, size.y - 3), HALFWAY, 2.0)
+	var middle := bar.get_center().x
+	draw_line(Vector2(middle, 3), Vector2(middle, size.y - 3), HALFWAY, 2.0)
+	var text: String = who.title() if bosses.size() == 1 else who._stats.name
 	var font := get_theme_default_font()
-	draw_string_outline(font, Vector2(0, size.y - 6), boss.title(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, 5, Color.BLACK)
-	draw_string(font, Vector2(0, size.y - 6), boss.title(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 15)
+	draw_string_outline(font, Vector2(bar.position.x, size.y - 6), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 15, 5, Color.BLACK)
+	draw_string(font, Vector2(bar.position.x, size.y - 6), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 15)

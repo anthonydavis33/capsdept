@@ -17,7 +17,8 @@
 		"ghost": {"ingredient": "egg", "text": "leave a ghost that copies your attacks for %d s", "moment": "when it fades", "from": 2, "per_level": 1, "limit": 8,
 			"damage": 0.5, "delay": 0.12, "most": 3},
 		"blooms": {"ingredient": "beet_heart", "text": "grow up to %d flowers that shoot", "moment": "each flower's hit", "from": 0, "per_level": 1, "limit": 5,
-			"damage": 0.35, "interval": 0.8, "reach": 600, "speed": 1100, "seconds": 5}
+			"damage": 0.35, "interval": 0.8, "reach": 600, "speed": 1100, "seconds": 5},
+		"feast": {"ingredient": "saffron", "text": "heal you %d per kill", "moment": "each kill", "from": 1, "per_level": 1, "limit": 7, "delay": 0.05}
 	},
 	"flavors": {
 		"poison_trail": {"ingredient": "lemon", "text": "leaves poison for %.1f s", "from": 1.5, "per_level": 0.5, "limit": 6, "step_gap": 60,
@@ -52,6 +53,8 @@
 			"radius": 200, "speed": 450},
 		"tipsy": {"ingredient": "barons_wine", "text": "makes enemies stagger into each other for %.1f s", "from": 1, "per_level": 0.7, "limit": 4.5, "step_gap": 300,
 			"radius": 130, "damage": 0.6, "push": 50, "touch": 110, "wait": 0.5},
+		"frost": {"ingredient": "ice", "text": "chills everyone around %dx", "from": 1, "per_level": 1, "limit": 5, "step_gap": 300,
+			"radius": 170},
 		"dash_shot": {"ingredient": "pepper", "text": "fires your primary %dx", "from": 0, "per_level": 1, "limit": 5}
 	},
 	"specials": {

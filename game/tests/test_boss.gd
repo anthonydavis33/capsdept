@@ -108,12 +108,15 @@ func _test_knife() -> void:
 	await calm(at(-9, 2))
 	critic._turn = 1
 	critic._cooldown = 0.0
-	# Every cut goes through where you were, so step out of each.
+	# Every cut goes through where you were, so step out of each, on the side you're already on.
 	for i in 90:
 		for piece in get_nodes_in_group("shots"):
 			if piece.covers(player.global_position):
 				var side: Vector2 = Vector2.DOWN.rotated(piece.rotation)
-				player.global_position += side * 3.2 * (1.0 if side.dot(at(0, 2) - player.global_position) >= 0.0 else -1.0)  # walking speed
+				var off: float = piece.to_local(player.global_position).y
+				if absf(off) < 1.0:
+					off = side.dot(at(0, 2) - player.global_position)
+				player.global_position += side * 3.2 * (1.0 if off >= 0.0 else -1.0)  # walking speed
 				break
 		await frames(1)
 	check(player.vitals.health == player.vitals.max_health, "walking out of every cut works (%s)" % player.vitals.health)

@@ -5,7 +5,8 @@ extends RefCounted
 const Data := preload("res://scripts/core/data.gd")
 
 
-static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: bool = false, biome: String = "") -> Array[String]:
+## Rules are those of the dungeon, see spore.gd.
+static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: bool = false, biome: String = "", rules: Dictionary = {}) -> Array[String]:
 	var drops: Dictionary = Data.balance.drops
 	var pantry := Data.pantry()
 	if biome != "":
@@ -15,10 +16,23 @@ static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: boo
 	if elite:
 		amount += int(Data.balance.floor.elite_extra_drops)
 		depth += int(Data.balance.floor.elite_drop_depth)
+	var extra: float = rules.get("extra", 0.0)
+	if biome != "" and rules.get("favored", "") == biome:
+		extra += Data.spores.mods.overgrown.extra
+	if extra > 0.0:
+		amount += int(extra / 100.0) + int(rng.randf() * 100.0 < fmod(extra, 100.0))
 	for i in amount:
-		var quality := rng.rand_weighted(quality_weights(depth)) + 1
+		var quality := rng.rand_weighted(quality_weights(depth, rules.get("luck", 0.0))) + 1
 		items.append(Data.make_item(own if i == 0 else pantry[rng.randi() % pantry.size()], quality))
 	return items
+
+
+## Now and then something that only exists in the harder dungeons, or "".
+static func roll_rare(rng: RandomNumberGenerator, depth: int, rules: Dictionary, who: String) -> String:
+	if rules.level < int(Data.spores.rare_from) or rng.randf() * 100.0 >= Data.spores.rare_percent[who]:
+		return ""
+	var ids := Data.rare()
+	return Data.make_item(ids[rng.randi() % ids.size()], rng.rand_weighted(quality_weights(depth, rules.luck)) + 1)
 
 
 ## Enemies that came back only drop something now and then, so clearing rooms again is no way to get rich.
@@ -29,9 +43,9 @@ static func roll_refilled(rng: RandomNumberGenerator, depth: int, own: String, e
 
 
 ## A secondary other than the one in hand, or "" most of the time. Favours ones you don't own yet.
-static func roll_weapon(rng: RandomNumberGenerator, elite: bool, held: String, unlocked: Array[String]) -> String:
+static func roll_weapon(rng: RandomNumberGenerator, elite: bool, held: String, unlocked: Array[String], times: float = 1.0) -> String:
 	var drops: Dictionary = Data.balance.drops
-	if rng.randf() * 100.0 >= (drops.elite_weapon_percent if elite else drops.weapon_percent):
+	if rng.randf() * 100.0 >= (drops.elite_weapon_percent if elite else drops.weapon_percent) * times:
 		return ""
 	var ids: Array[String] = []
 	var weights := PackedFloat32Array()
@@ -42,11 +56,11 @@ static func roll_weapon(rng: RandomNumberGenerator, elite: bool, held: String, u
 	return ids[rng.rand_weighted(weights)]
 
 
-## Slides from the shallow odds to the deep ones.
-static func quality_weights(depth: int) -> PackedFloat32Array:
+## Slides from the shallow odds to the deep ones, and with luck on towards the best.
+static func quality_weights(depth: int, luck: float = 0.0) -> PackedFloat32Array:
 	var drops: Dictionary = Data.balance.drops
 	var share := clampf((depth - 1.0) / (drops.deep_at - 1.0), 0.0, 1.0)
 	var weights := PackedFloat32Array()
 	for i in 3:
-		weights.append(lerpf(drops.shallow_quality[i], drops.deep_quality[i], share))
+		weights.append(lerpf(lerpf(drops.shallow_quality[i], drops.deep_quality[i], share), drops.best_quality[i], minf(luck / drops.best_at_luck, 1.0)))
 	return weights

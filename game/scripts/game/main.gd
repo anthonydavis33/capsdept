@@ -13,6 +13,9 @@ const DebugLabel := preload("res://scripts/game/debug_label.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const CookingStation := preload("res://scripts/game/cooking_station.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
+const Spore := preload("res://scripts/core/spore.gd")
+const Mycelium := preload("res://scripts/game/mycelium.gd")
+const MyceliumMenu := preload("res://scripts/game/mycelium_menu.gd")
 const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
 const BossDoor := preload("res://scripts/game/boss_door.gd")
 const Stew := preload("res://scripts/core/stew.gd")
@@ -35,6 +38,7 @@ var player: Player
 var _rng := RandomNumberGenerator.new()
 var _message_left := 0.0
 var _between_rooms := false
+var _grown_from := []  # what the dungeon behind the left door grew from
 var _extras_before := 0  # when the stockpot was opened
 
 @onready var world: Node2D = $World
@@ -48,6 +52,7 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var boss_bar: BossBar = $Hud/BossBar
 @onready var big_map: Minimap = $Hud/BigMap
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
+@onready var mycelium_menu: MyceliumMenu = $StationLayer/MyceliumMenu
 @onready var feel: Feel = $Feel
 
 
@@ -56,6 +61,8 @@ func _ready() -> void:
 	SaveFile.restore(run, save_path)
 	station.setup(run.cooking)
 	station.closed.connect(_show_station.bind(false))
+	mycelium_menu.setup(run)
+	mycelium_menu.closed.connect(_show_mycelium.bind(false))
 	stockpot_menu.setup(run)
 	stockpot_menu.closed.connect(_show_stockpot.bind(null))
 	stockpot_menu.ate.connect(_on_stew_eaten)
@@ -66,10 +73,15 @@ func _ready() -> void:
 
 ## With a new dungeon behind the left door.
 func go_to_kitchen(text: String, at_door: bool = false) -> void:
-	_start_plan(FloorPlan.with_dungeon(_rng), FloorPlan.HOME)
+	_grow_dungeon()
 	if at_door:
 		player.position = room.position + Vector2(FloorPlan.ENTRANCE * (Room.HALF - Vector2i.ONE)) * Data.TILE_PIXELS
 	say(text)
+
+
+func _grow_dungeon() -> void:
+	_grown_from = [run.planted.duplicate(true), run.fed.duplicate()]
+	_start_plan(FloorPlan.with_dungeon(_rng, run.planted, run.fed), FloorPlan.HOME)
 
 
 func _start_run() -> void:
@@ -111,6 +123,8 @@ func _add_room(cell: Vector2i) -> Room:
 			node.opened.connect(_show_stockpot)
 		elif node is BossDoor:
 			node.opened.connect(_face_boss)
+		elif node is Mycelium:
+			node.opened.connect(_show_mycelium.bind(true))
 	return new_room
 
 
@@ -134,7 +148,7 @@ func _arrive(cell: Vector2i) -> void:
 	_show_map()
 	keys.text = KEYS
 	if room.info.kind == FloorPlan.Kind.PRACTICE:
-		keys.text += "E use   F1 debug text   F2 enemies on/off   F3 add ingredients   F4 next secondary   F5 hit effects on/off   F6 next enemy   F7 next miniboss"
+		keys.text += "E use   F1 debug text   F2 enemies on/off   F3 add ingredients   F4 next secondary   F5 hit effects on/off   F6 next enemy   F7 next miniboss   F8 add Spores"
 	elif not run.in_dungeon:
 		keys.text += "E cook, switch chef or take a weapon   F1 debug text"
 	else:
@@ -150,24 +164,32 @@ func _show_map() -> void:
 func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 	var filled := plan.refill(_rng, here, came_from)
 	var lines: Array[String] = []
+	if here == FloorPlan.ENTRANCE and not plan.spore.is_empty():
+		lines.append("Level %d." % plan.spore.level)  # the info text has the modifiers
+		if Spore.has_secret(plan.spore):
+			lines.append("The ??? was %s!" % Data.spores.mods[plan.spore.mods[-1]].name)
 	if new_biome:
 		lines.append("You've found the %s." % Data.biomes[room.info.biome].name)
 	if room.info.kind == FloorPlan.Kind.SAFE:
-		lines.append("A safe room. Leave with everything, or use the stockpot and go deeper.")
+		lines.append("A safe room. Leave with everything, or %sgo deeper." % ("use the stockpot and " if room.info.stew != null else ""))
 	elif room.info.kind == FloorPlan.Kind.MINIBOSS:
-		var boss: Dictionary = Data.balance.enemies[Data.biomes[room.info.biome].miniboss]
-		lines.append("%s, %s!" % [boss.name, boss.title])
+		var bosses := Room.lair_kinds(plan, room.info).map(func(kind: String) -> Dictionary: return Data.balance.enemies[kind])
+		if bosses.size() == 1:
+			lines.append("%s, %s!" % [bosses[0].name, bosses[0].title])
+		else:
+			lines.append("%s and %s!" % [bosses[0].name, bosses[1].name])
 	elif room.info.elite:
 		lines.append("Elite room: tougher enemies, better ingredients.")
 	elif not filled.is_empty():
 		lines.append("Something is moving again in %s." % ("a room behind you" if filled.size() == 1 else "rooms behind you"))
-	elif here == FloorPlan.ENTRANCE:
+	elif here == FloorPlan.ENTRANCE and plan.spore.is_empty():
 		lines.append("Find a safe room, or fight your way back home.")
 	say(" ".join(lines))
 
 
 func _on_door_used(side: Vector2i) -> void:
 	if room.info.kind == FloorPlan.Kind.KITCHEN and side == FloorPlan.ENTRANCE:
+		run.use_spore()
 		_start_run()
 	_walk(side)
 
@@ -217,16 +239,19 @@ func _on_room_cleared() -> void:
 ## Saved right away, so quitting can't undo it.
 func _on_boss_beaten() -> void:
 	run.critic_wins += 1
+	if run.critic_wins == 1:
+		run.spores.append(Spore.first())
 	_clear_shots()
 	SaveFile.store(run, save_path, false)
-	say("\"I have... no notes.\" You beat the Critic!" + (" Deep under the kitchen, something wakes up." if run.critic_wins == 1 else ""))
+	say("\"I have... no notes.\" You beat the Critic!" + (" Deep under the kitchen, something wakes up, and you find a Spore." if run.critic_wins == 1 else ""))
 
 
 func _extract(how: String, at_door: bool = false) -> void:
 	var is_new := run.secondary not in run.unlocked
+	var spores := run.spore_bag.size()
 	var kept := run.extract()
 	SaveFile.store(run, save_path, true)
-	var text := "%s with %d ingredient%s." % [how, kept, "" if kept == 1 else "s"]
+	var text := "%s with %d ingredient%s%s." % [how, kept, "" if kept == 1 else "s", _spores_text(spores)]
 	if is_new:
 		text += " The %s is yours now." % run.weapon("appetizer").name
 	go_to_kitchen(text, at_door)
@@ -245,12 +270,17 @@ func _on_player_died() -> void:
 		return
 	var found := run.bag_size()
 	var lost := run.secondary
+	var spores := ceili(run.spore_bag.size() / 2.0)
 	var kept := run.die(_rng)
 	SaveFile.store(run, save_path, true)
-	var text := "Knocked out. You kept %d of the %d ingredients you found." % [kept, found]
+	var text := "Knocked out. You kept %d of the %d ingredients you found%s." % [kept, found, _spores_text(spores)]
 	if lost not in run.unlocked:
 		text += " You lost the %s." % Data.weapons[lost].name
 	go_to_kitchen(text)
+
+
+func _spores_text(amount: int) -> String:
+	return "" if amount == 0 else " and %d Spore%s" % [amount, "" if amount == 1 else "s"]
 
 
 func _boss_health_left() -> int:
@@ -275,6 +305,10 @@ func _input(event: InputEvent) -> void:
 		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 			return
 		_show_stockpot(null)
+	elif mycelium_menu.visible:
+		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+			return
+		_show_mycelium(false)
 	elif station.visible:
 		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 			return
@@ -298,6 +332,8 @@ func _input(event: InputEvent) -> void:
 		say("Now fighting: %s." % room.next_practice_miniboss())
 	elif event.is_action_pressed("restock") and practice:
 		_restock()
+	elif event.is_action_pressed("add_spores") and practice:
+		_add_spores()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -326,6 +362,13 @@ func _restock() -> void:
 	for id: String in Data.ingredients:
 		for quality: int in [1, 2, 3]:
 			run.cooking.add(Data.make_item(id, quality))
+
+
+## For testing: one of every level, each with another quality.
+func _add_spores() -> void:
+	for level in range(1, int(Data.spores.highest) + 1):
+		run.spores.append(Spore.make(_rng, level, (level + 1) % 3 + 1))
+	say("A Spore of every level, for testing. The Mycelium in the kitchen takes them.")
 
 
 func _process(delta: float) -> void:
@@ -360,8 +403,15 @@ func _info_lines() -> Array[String]:
 	lines.append("Potions %d" % run.potions + ("  (active %.0f s)" % ceilf(run.potion_left) if run.potion_left > 0.0 else ""))
 	lines.append("No meal" if run.cooking.meal.is_empty() else "")
 	lines.append_array(run.cooking.meal_names())
+	if not run.in_dungeon and not run.planted.is_empty():
+		lines.append("")
+		lines.append("Planted: %s" % Spore.title(run.planted))
 	if run.in_dungeon:
 		lines.append("")
+		if room.info.kind != FloorPlan.Kind.BOSS and not plan.spore.is_empty():
+			lines.append("Level %d: %s" % [plan.spore.level, Spore.mod_names(plan.spore, true)])
+		if not run.spore_bag.is_empty():
+			lines.append("Spores: %d" % run.spore_bag.size())
 		lines.append("Bag: %d" % run.bag_size())
 		lines.append(_bag_summary())
 	return lines
@@ -394,6 +444,22 @@ func _show_station(open: bool) -> void:
 	station.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open
+
+
+## Closing it grows a new dungeon if something changed.
+func _show_mycelium(open: bool) -> void:
+	if open:
+		mycelium_menu.open()
+	mycelium_menu.visible = open
+	$Hud.visible = not open
+	get_tree().paused = open
+	if open or _grown_from == [run.planted, run.fed]:
+		return
+	var spot := player.position
+	_grow_dungeon()
+	player.position = spot
+	_save_in_kitchen()
+	say("The roots shift. A %s now waits behind the left door." % ("regular dungeon" if run.planted.is_empty() else "level %d dungeon" % run.planted.level))
 
 
 ## Null closes it.

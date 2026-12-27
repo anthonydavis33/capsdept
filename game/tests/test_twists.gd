@@ -53,6 +53,8 @@ func _run() -> void:
 		await _test_tipsy()
 		await _test_spines()
 		await _test_doughballs()
+		await _test_frost()
+		await _test_feast()
 		await _test_echo()
 		await _test_specials()
 		await _test_dash_and_steps()
@@ -475,6 +477,49 @@ func _test_doughballs() -> void:
 	check(is_equal_approx(lost(enemy), 9.0) and get_nodes_in_group("doughballs").is_empty(), "joined or not, two hit as hard (%s)" % lost(enemy))
 
 
+func _test_frost() -> void:
+	await ready(at(-10, 5), {})
+	var near := still_enemy(at(0, 4))
+	var far := still_enemy(at(5, 4))
+	moment(at(0, 4), ["frost"])
+	await frames(3)
+	await shot("flavor_frost")
+	check(near.vitals.stacks("chill") == 3 and far.vitals.stacks("chill") == 0 and is_equal_approx(near._pace(), 0.7), "ice chills everyone near (%d)" % near.vitals.stacks("chill"))
+	moment(at(0, 4), ["frost"])
+	await frames(5)
+	check(near.is_frozen() and near.vitals.stacks("chill") == 0, "enough of it freezes them")
+	await shot("frozen")
+	near.asleep = 0.0
+	near.state = Enemy.State.CHASE
+	var before := near.global_position
+	await frames(50)
+	check(near.global_position == before, "solid")
+	for i in 3:
+		moment(at(0, 4), ["frost"])
+	await frames(40)
+	check(not near.is_frozen() and near.vitals.stacks("chill") == 5, "but not twice in a row")
+	var boss := await new_enemy(at(0, 4), "calamari")
+	boss.asleep = 100.0
+	for i in 3:
+		moment(at(0, 4), ["frost"])
+	await frames(5)
+	check(not boss.is_frozen() and is_equal_approx(boss._pace(), 0.75), "minibosses only slow down")
+
+
+func _test_feast() -> void:
+	await ready(at(-6, 4), {"main_dish/spice/0": "saffron:2", "main_dish/spice/1": "chili:2"})
+	var enemy := still_enemy(at(-2, 4))
+	enemy.vitals.health = 1.0
+	main.player.vitals.health = 50.0
+	acted.clear()
+	await aim_at(enemy)
+	await click(MOUSE_BUTTON_LEFT)
+	await frames(25)
+	await shot("feast")
+	check(main.player.vitals.health == 53.0, "a kill heals (%s)" % main.player.vitals.health)
+	check(acted == (["feast"] as Array[String]) and get_nodes_in_group("patches").size() == 1, "and passes on the flavor (%s)" % [acted])
+
+
 func _test_echo() -> void:
 	await ready(at(-10, 5), {})
 	var enemy := still_enemy(at(3, 4))
@@ -588,7 +633,7 @@ func _test_every_pair() -> void:
 			count += 1
 			await _attack_with(form, [flavor], "main_dish", MOUSE_BUTTON_LEFT)
 			check(form in acted, "%s with %s had its moment (%s)" % [form, flavor, acted])
-	check(count == 128, "128 pairs (%d)" % count)
+	check(count == 153, "153 pairs (%d)" % count)
 
 
 ## Every form with all flavors at once, so every pair is tried with every weapon.
@@ -621,7 +666,7 @@ func _attack_with(form: String, flavors: Array, dish: String, which: MouseButton
 	var target := still_enemy(at(-2.7, 4))
 	still_enemy(at(-4.3, 5.3))  # only a side hit reaches it
 	still_enemy(at(-1.5, 5.3))
-	if form == "burst":
+	if form in ["burst", "feast"]:
 		target.vitals.health = 1.0
 	acted.clear()
 	await aim_at(target)

@@ -4,6 +4,7 @@ extends RefCounted
 ## main.gd owns it and hands it to each room.
 
 const Data := preload("res://scripts/core/data.gd")
+const Spore := preload("res://scripts/core/spore.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
 
 signal loadout_changed
@@ -18,6 +19,10 @@ var secondary: String  # the one in hand
 var home_secondary: String  # chosen in the kitchen, and safe
 var unlocked: Array[String] = []  # secondaries
 var critic_wins := 0  # how often the first boss was beaten
+var spores: Array[Dictionary] = []  # see spore.gd
+var spore_bag: Array[Dictionary] = []  # found this run, not safe yet
+var planted := {}  # what the next dungeon grows from, or {}
+var fed: Array[String] = []  # ingredients given along with it
 
 
 func _init() -> void:
@@ -33,6 +38,7 @@ func _init() -> void:
 func start() -> void:
 	in_dungeon = true
 	bag.clear()
+	spore_bag.clear()
 	refill_potions()
 
 
@@ -42,6 +48,50 @@ func collect(item: String, count: int) -> void:
 		bag[item] = bag.get(item, 0) + count
 	else:
 		cooking.add(item, count)
+
+
+## The Mycelium wakes when the Critic is beaten. Having a Spore is enough too, for practice.
+func is_mycelium_awake() -> bool:
+	return critic_wins > 0 or not spores.is_empty() or not planted.is_empty()
+
+
+func collect_spore(spore: Dictionary) -> void:
+	(spore_bag if in_dungeon else spores).append(spore)
+
+
+## Swaps with the one planted before.
+func plant(index: int) -> void:
+	var spore: Dictionary = spores.pop_at(index)
+	if not planted.is_empty():
+		spores.append(planted)
+	planted = spore
+
+
+## Gives back what was fed to it too.
+func dig_up() -> void:
+	if not planted.is_empty():
+		spores.append(planted)
+	planted = {}
+	while not fed.is_empty():
+		cooking.add(fed.pop_back())
+
+
+## From stock. Rare ingredients come from no biome, so they can't pull it anywhere.
+func feed(item: String) -> bool:
+	if planted.is_empty() or fed.size() >= int(Data.spores.most_fed) or Data.biome_of(item) == "" or not cooking.remove(item):
+		return false
+	fed.append(item)
+	return true
+
+
+func take_back(index: int) -> void:
+	cooking.add(fed.pop_at(index))
+
+
+## Gone, win or lose.
+func use_spore() -> void:
+	planted = {}
+	fed.clear()
 
 
 ## Takes this one out of the bag.
@@ -123,13 +173,19 @@ func extract() -> int:
 	if secondary not in unlocked:
 		unlocked.append(secondary)
 	choose_secondary(secondary)
+	spores.append_array(spore_bag)
+	spore_bag.clear()
 	return _finish(bag_size(), null)
 
 
-## Keeps a random half of the bag, counted item by item and rounded up. Stock is safe.
+## Keeps a random half of the bag, counted item by item and rounded up. The same goes for Spores.
+## Stock is safe.
 ## A secondary found on the way is lost.
 func die(rng: RandomNumberGenerator) -> int:
 	hold(home_secondary)
+	for i in ceili(spore_bag.size() / 2.0):
+		spores.append(spore_bag.pop_at(rng.randi() % spore_bag.size()))
+	spore_bag.clear()
 	return _finish(ceili(bag_size() / 2.0), rng)
 
 
@@ -148,7 +204,8 @@ func _finish(keep: int, rng: RandomNumberGenerator) -> int:
 
 ## A player stat with the current meal applied.
 func stat(stat_name: String) -> float:
-	return Data.balance.player.stats[stat_name] + cooking.bonus(stat_name)
+	var value: float = Data.balance.player.stats[stat_name] + cooking.bonus(stat_name)
+	return maxf(value, Data.balance.player.least_health) if stat_name == "max_health" else value
 
 
 func twist(dish: String, id: String) -> float:

@@ -29,6 +29,7 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 	var forms := {}  # id -> level, added up
 	var flavors := {}
 	var amplify := 0.0
+	var deepen := 0
 	var lasting := 1.0
 	var fired: Array[String] = []
 	for item in items:
@@ -40,6 +41,10 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 		if effect.flavor != "":
 			flavors[effect.flavor] = flavors.get(effect.flavor, 0) + Data.quality_of(item)
 		amplify += effect.amplify
+		deepen += effect.deepen
+	for twists: Dictionary in [forms, flavors]:
+		for id: String in twists:
+			twists[id] += deepen
 	for id: String in Data.reactions:
 		if id in reactions and reacts(id, dish, items):
 			fired.append(id)
@@ -116,6 +121,8 @@ static func describe_item(item: String, dish: String) -> String:
 	var parts := _parts(dish, effect.stats, effect.grants, {effect.form: level} if effect.form != "" else {}, {effect.flavor: level} if effect.flavor != "" else {})
 	if effect.amplify != 0.0:
 		parts.append("%+d%% to dish" % effect.amplify)
+	if effect.deepen > 0:
+		parts.append("%+d quality for every form and flavor here" % effect.deepen)
 	if parts.is_empty():
 		return "Just a potion" if dish == "drink" else "No effect yet"
 	return ", ".join(parts)

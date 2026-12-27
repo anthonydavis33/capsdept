@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/weapon_stand.tscn" id="stand"]
 [ext_resource type="PackedScene" path="res://scenes/cooking_station.tscn" id="cook"]
 [ext_resource type="PackedScene" path="res://scenes/boss_door.tscn" id="boss"]
+[ext_resource type="PackedScene" path="res://scenes/mycelium.tscn" id="mycelium"]
 [ext_resource type="Texture2D" path="res://art/characters/table.png" id="table"]
 [ext_resource type="Texture2D" path="res://art/characters/shelf.png" id="shelf"]
 [ext_resource type="PackedScene" path="res://scenes/guest.tscn" id="guest"]
@@ -64,6 +65,9 @@ texture = ExtResource("shelf")
 
 [node name="BossDoor" parent="." instance=ExtResource("boss")]
 position = Vector2(0, -240)
+
+[node name="Mycelium" parent="." instance=ExtResource("mycelium")]
+position = Vector2(-208, -48)
 
 [node name="CookingStation" parent="." instance=ExtResource("cook")]
 position = Vector2(144, -233)

@@ -30,6 +30,15 @@ func add(item: String, amount: int = 1) -> bool:
 	return true
 
 
+## For something else than cooking.
+func remove(item: String) -> bool:
+	if count(item) < 1:
+		return false
+	_take(item)
+	changed.emit()
+	return true
+
+
 func count(item: String) -> int:
 	return stock.get(item, 0)
 

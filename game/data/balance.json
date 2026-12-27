@@ -7,6 +7,7 @@
 			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0,
 			"room_heal": 0, "room_block": 0
 		},
+		"least_health": 10,
 		"crit_multiplier": 2,
 		"hurt_safe_seconds": 0.5, "hold_safe_seconds": 1.0,
 		"dodge_seconds": 0.2,
@@ -258,7 +259,7 @@
 			"dizzy_seconds": 1.9, "dizzy_damage_taken": 1.5
 		}
 	},
-	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "deep_at": 5,
+	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "best_quality": [0, 25, 75], "best_at_luck": 10, "deep_at": 5,
 		"weapon_percent": 4, "elite_weapon_percent": 15, "new_weapon_weight": 3},
 	"starting_chef": "button",
 	"starting_secondaries": ["big_ladle", "rolling_pin"],
@@ -289,6 +290,7 @@
 		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},
 		"poison": {"name": "Poison", "verb": "poison", "color": "#9b4dff", "damage": 1, "interval": 0.5, "ticks": 8, "max_stacks": 4},
 		"acid": {"name": "Acid", "verb": "weaken", "color": "#b8f02a", "damage": 0, "interval": 0.5, "ticks": 8, "max_stacks": 1, "damage_taken": 1.25},
+		"chill": {"name": "Chill", "verb": "chill", "color": "#7fd4ff", "damage": 0, "interval": 0.5, "ticks": 6, "max_stacks": 5, "slow": 0.1, "freeze_seconds": 1.2, "warm_seconds": 3},
 		"heal": {"name": "Heal", "verb": "heal you", "color": "#ffb0d0", "share_of_damage": 0.1}
 	},
 	"stat_text": {

@@ -16,6 +16,15 @@ func _physics_process(delta: float) -> void:
 		announced.emit("%s is furious!" % _stats.name)
 
 
+## Too big to freeze, but Chill slows it half as much as others.
+func _can_freeze() -> bool:
+	return false
+
+
+func _pace() -> float:
+	return (1.0 + super()) / 2.0
+
+
 func title() -> String:
 	return "%s, %s" % [_stats.name, _stats.title]
 

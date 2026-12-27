@@ -17,6 +17,7 @@ static var weapons: Dictionary = _read("weapons")
 static var feel: Dictionary = _read("feel")
 static var twists: Dictionary = _read("twists")
 static var biomes: Dictionary = _read("biomes")
+static var spores: Dictionary = _read("spores")
 static var slots: Array[String] = _all_slots()
 
 
@@ -74,6 +75,25 @@ static func pantry() -> Array[String]:
 		if not ingredients[id].get("found_only", false):
 			ids.append(id)
 	return ids
+
+
+## Only drop from some level of Spore up.
+static func rare() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in ingredients:
+		if ingredients[id].get("rare", false):
+			ids.append(id)
+	return ids
+
+
+## The biome an ingredient comes from, or "" for rare ones.
+static func biome_of(item: String) -> String:
+	var id := item.get_slice(":", 0)
+	for biome: String in biomes:
+		var place: Dictionary = biomes[biome]
+		if id in place.pantry or (place.enemies + [place.miniboss]).any(func(kind: String) -> bool: return balance.enemies[kind].ingredient == id):
+			return biome
+	return ""
 
 
 static func is_item(item: String) -> bool:
@@ -153,7 +173,7 @@ static func flavor_of(id: String, dish: String) -> String:
 
 
 ## What an item does in a dish: {"stats": {name: amount}, "grants": [effect], "form": id, "flavor": id,
-## "amplify": percent}.
+## "amplify": percent, "deepen": levels for every form and flavor in the dish}.
 ## A list in the data is one number per quality. Quality never changes grants, and is
 ## the level of its form and flavor.
 static func effect_in(item: String, dish: String) -> Dictionary:
@@ -162,7 +182,8 @@ static func effect_in(item: String, dish: String) -> Dictionary:
 	for stat: String in entry.get("stats", {}):
 		stats[stat] = _at_quality(entry.stats[stat], item)
 	return {"stats": stats, "grants": entry.get("grants", []), "form": entry.get("form", ""),
-			"flavor": flavor_of(item.get_slice(":", 0), dish), "amplify": _at_quality(entry.get("amplify", 0), item)}
+			"flavor": flavor_of(item.get_slice(":", 0), dish), "amplify": _at_quality(entry.get("amplify", 0), item),
+			"deepen": int(_at_quality(entry.get("deepen", 0), item))}
 
 
 static func _at_quality(value: Variant, item: String) -> float:

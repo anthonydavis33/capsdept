@@ -295,6 +295,17 @@ func mark(dish: String, victim: Node2D) -> void:
 	if run.twist(dish, "burst") > 0.0 and not victim.has_meta("bursts"):
 		victim.set_meta("bursts", true)
 		victim.died.connect(_burst.bind(dish, victim))
+	if run.twist(dish, "feast") > 0.0 and not victim.has_meta("feast"):
+		victim.set_meta("feast", true)
+		victim.died.connect(_feast.bind(dish, victim))
+
+
+## A kill heals you, and is a moment for the flavors. Everyone only dies once, so it ends.
+func _feast(dish: String, victim: Node2D) -> void:
+	var spot := victim.global_position
+	player.vitals.heal(run.twist(dish, "feast"))
+	flavors.later(Data.twists.forms.feast.delay, func() -> void:
+		flavors.moment(dish, "feast", spot, Vector2.ZERO, [], run.weapon_damage(dish)))
 
 
 func _burst(dish: String, victim: Node2D) -> void:

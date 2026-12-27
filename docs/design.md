@@ -51,11 +51,12 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Poison: up to 4 stacks, each doing 2 damage a second for 4 seconds.
 - Acid: the target takes 25% more damage for 4 seconds.
 - Heal: the attacker gets back 10% of the hit's damage.
-- Frost and Lightning wait for an ingredient that uses them.
+- Chill: up to 5 stacks for 3 seconds, each making an enemy 10% slower to walk and to attack again. Five freeze it solid for 1.2 seconds, and then not again for 3 seconds. Minibosses never freeze and slow down half as much. Only Ice does this.
+- Lightning waits for an ingredient that uses it.
 
 **Forms and flavors** (all in `twists.json`, all first guesses)
 - They change how you fight, not how much damage you do. They are the main reason to pick an ingredient, and its numbers are a small extra.
-- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 8 forms and 16 flavors are 128 attack pairs.
+- A **form** decides how an attack behaves and has one key moment. A **flavor** decides what happens at that moment. Any form works with any flavor in the same dish, so 9 forms and 17 flavors are 153 attack pairs.
 - Forms, in Main Dish or Appetizer: Clam ricochets (each bounce), Peas spreads out (each side hit), Corn makes kills explode (each explosion), Crab adds two claws that snap shut where you aim (each snap), Egg leaves eggs that hatch (each hatching), Mushroom leaves puffballs that pop when an enemy steps on them (each pop), Beetrice's Heart grows flowers that shoot (each of their hits), and Coffee blows a jet of steam that sweeps across where you aim (when it ends).
 - Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper blows enemies away. Onion sends out a ring of shots. Butter makes enemies slide into walls. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking. Fish sticks spines in them, and every third one bursts. Bread sends out balls of dough that hop at the nearest enemy, and hit as one if they meet on the way.
 - A form alone works plainly. In an attack, a flavor without a form only has its simple effect, such as burning.
@@ -117,6 +118,22 @@ There are no fixed recipes. Discovering combinations is the fun.
 - He sends back a dish of your meal: it does nothing until you smash its plate, except that its health stays. With all plates gone he's lost for words for 2.5 seconds and takes 50% more damage.
 - At each quarter of his health nothing hurts him until the plates are gone, so the best meals can't skip the fight. From half health he sends back two at once. Without a meal there is nothing to send back, and he is never protected.
 - He has 6000 health. Never missing and never dodging, that is about 2 to 4 minutes without a meal, 35 to 70 seconds with a Choice one, and about 20 with a full Prime one.
+
+**The Mycelium and its Spores** (numbers are first guesses, in `spores.json`)
+- The dungeon grows out of a fungus under the kitchen floor. It sleeps until the Critic is beaten for the first time, which also gives the first Spore.
+- Plant a Spore at the mushrooms in the kitchen, and the next dungeon grows from it. It's used up when you go in, win or lose. Without one you get the regular dungeon, always. Facing the Critic doesn't use it, and he doesn't change yet.
+- Levels go up to 5 for now. Enemies have 10, 20, 35, 50 and 70% more health, and hit 10% harder from level 3 and 20% at level 5. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
+- A Spore's quality is its number of modifiers: Table 1, Choice 2, Prime 3. Each makes the dungeon harder in one way and better in another. The third one is "???" until you go in.
+- Overgrown: at least half the rooms are one biome / its enemies drop more. Restless: twice as many rooms fill again / with full drops. Twin: two minibosses per lair, each with 70% health / both drop their ingredient. Volatile: enemies burst 0.9 seconds after they die, which hurts other enemies too / three times the weapon drops. Famine: no stockpots / better quality. Caffeinated: enemies are 25% faster and rest less, but show their attacks just as long / more drops. Crowded: two more enemies per fight / they all drop something. Uncharted: the map only shows where you are / a Spore in every elite room.
+- Feed it up to three ingredients, and it grows more of the biome they come from. Better ones pull harder: Shore is about 6 of 18 rooms normally, 7.5 with three Table ones and 9 with three Prime ones. The rest of the map stays secret.
+- Every miniboss lair leaves a Spore of the dungeon's level, 30% of the time one higher, and the third lair in a run always gives one higher. Elite rooms leave one 25% of the time. The regular dungeon drops level 1. Dying keeps a random half of the Spores you found, rounded up.
+- Later: levels 6 to 10, which need a win against a modified Critic, and Spores for bosses.
+
+**Rare ingredients** only drop from level 5: always from a miniboss, 12% from enemies in elite rooms and 3% from others. They come from no biome, so they can't be fed to the Mycelium.
+- Ice: the frost flavor chills everyone around the moment.
+- Saffron: a form whose moment is each kill, which also heals you a little.
+- Truffle Oil: every form and flavor in its dish counts as 1, 2 or 3 levels better. Alone it does nothing in an attack.
+- Dark Chocolate: a lot of damage, for 20 to 30 less health. Health never goes below 10.
 
 **Minibosses** (numbers are first guesses)
 - Each always drops its own ingredient, found nowhere else, plus the extras of an elite. They can't be shoved, scared or made tipsy, and honey barely holds them. At half health they get furious. They get 10% more health per room of depth, half of what others get.

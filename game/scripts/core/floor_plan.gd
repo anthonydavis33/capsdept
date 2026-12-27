@@ -4,6 +4,7 @@ extends RefCounted
 
 const Data := preload("res://scripts/core/data.gd")
 const Stew := preload("res://scripts/core/stew.gd")
+const Spore := preload("res://scripts/core/spore.gd")
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
 enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE, MINIBOSS, BOSS }
@@ -11,6 +12,7 @@ enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE, MINIBOSS, BOSS }
 const HOME := Vector2i.ZERO  # the kitchen
 const PRACTICE_CELL := Vector2i.RIGHT
 const BOSS_CELL := Vector2i.UP  # only there during a fight, see add_boss
+const SCATTERS := 8  # tries before growing other rooms
 const ENTRANCE := Vector2i.LEFT  # the first room of the dungeon
 
 
@@ -37,6 +39,8 @@ class RoomInfo:
 
 
 var rooms: Dictionary[Vector2i, RoomInfo] = {}
+var spore := {}  # what it grew from, or {} for the regular dungeon
+var rules := Spore.rules({})
 
 
 ## The two rooms that never change.
@@ -49,21 +53,54 @@ static func kitchen() -> RefCounted:
 	return plan
 
 
-## Those two with a new dungeon, trying again until everything has a place.
-static func with_dungeon(rng: RandomNumberGenerator) -> RefCounted:
+## Those two with a new dungeon, trying again until everything has a place. Ingredients fed to the
+## Mycelium pull it towards the biomes they come from.
+static func with_dungeon(rng: RandomNumberGenerator, from_spore: Dictionary = {}, fed: Array[String] = []) -> RefCounted:
+	var pulls := {}
+	for biome: String in Data.biomes:
+		pulls[biome] = 0
+	for item in fed:
+		pulls[Data.biome_of(item)] += Data.quality_of(item)
 	while true:
 		var plan := kitchen()
+		plan.spore = from_spore
+		plan.rules = Spore.rules(from_spore)
 		plan._grow(rng)
-		if plan.dungeon_cells().size() == int(Data.balance.floor.rooms) and plan._scatter_biomes(rng) and plan._place_ends(rng) and plan._place_elites(rng):
-			plan._pick_layouts(rng)
-			return plan
+		if plan.dungeon_cells().size() != int(Data.balance.floor.rooms) or plan._far_ends(plan.dungeon_cells()).size() < 2 * Data.biomes.size():
+			continue
+		for i in SCATTERS:
+			if plan._scatter_biomes(rng, pulls.duplicate()) and plan._place_ends(rng) and plan._place_elites(rng):
+				plan._pick_layouts(rng)
+				return plan
+			plan._forget_places()
 	return null
+
+
+## So the same rooms can be given out again.
+func _forget_places() -> void:
+	rules.favored = ""
+	for cell in dungeon_cells():
+		var room := rooms[cell]
+		room.kind = Kind.FIGHT
+		room.biome = ""
+		room.layout = ""
+		room.cleared = false
+		room.elite = false
+		room.stew = null
 
 
 ## The dining room behind the big door. No doors: you win or you don't.
 func add_boss() -> void:
 	rooms[BOSS_CELL] = RoomInfo.new(Kind.BOSS, "dining")
 	rooms[BOSS_CELL].cleared = false
+
+
+func has_mod(id: String) -> bool:
+	return id in rules.mods
+
+
+func beat_every_miniboss() -> bool:
+	return rooms.values().all(func(room: RoomInfo) -> bool: return room.kind != Kind.MINIBOSS or room.cleared)
 
 
 func dungeon_cells() -> Array[Vector2i]:
@@ -101,12 +138,11 @@ func _add_fight(from: Vector2i, side: Vector2i) -> void:
 ## Opening a new room wakes up some you already cleared, but never the one you just left, so the
 ## way back is dangerous. Returns which.
 func refill(rng: RandomNumberGenerator, opened: Vector2i, came_from: Vector2i) -> Array[Vector2i]:
-	var rules: Dictionary = Data.balance.floor
 	var choices: Array[Vector2i] = []
 	for cell in dungeon_cells():
 		if rooms[cell].kind == Kind.FIGHT and rooms[cell].visited and rooms[cell].cleared and cell not in [opened, came_from]:
 			choices.insert(rng.randi_range(0, choices.size()), cell)
-	var picked := choices.slice(0, int(rules.refills_deep if rooms[opened].depth >= rules.refills_deep_from else rules.refills))
+	var picked := choices.slice(0, int(maxf(rules.refills, rules.refills_deep) if rooms[opened].depth >= Data.balance.floor.refills_deep_from else rules.refills))
 	for cell in picked:
 		rooms[cell].cleared = false
 		rooms[cell].refilled = true
@@ -118,30 +154,65 @@ func _neighbours(cell: Vector2i) -> int:
 
 
 ## Each biome starts in a random room and spreads through the doors until every room has one, so
-## each is one cluster, of any shape, anywhere.
-func _scatter_biomes(rng: RandomNumberGenerator) -> bool:
+## each is one cluster, of any shape, anywhere. The harder something pulls, the more of these it gets
+## to choose from.
+func _scatter_biomes(rng: RandomNumberGenerator, pulls: Dictionary) -> bool:
+	var least := {}
+	for biome: String in pulls:
+		least[biome] = int(Data.balance.floor.biome_min_rooms)
+	if has_mod("overgrown"):
+		var most := pulls.keys().filter(func(biome: String) -> bool: return pulls[biome] == pulls.values().max())
+		rules.favored = most[rng.randi() % most.size()]
+		pulls[rules.favored] += int(Data.spores.mods.overgrown.pull)
+		least[rules.favored] = int(Data.spores.mods.overgrown.least_rooms)
+	var best: Dictionary[Vector2i, String] = {}
+	var best_score := -1
+	for i in 1 + int(Data.spores.tries_per_pull) * pulls.values().reduce(func(sum: int, pull: int) -> int: return sum + pull):
+		var spread := _spread(rng)
+		var sizes := {}
+		for biome: String in pulls:
+			sizes[biome] = spread.values().count(biome)
+		if pulls.keys().any(func(biome: String) -> bool: return sizes[biome] < least[biome]):
+			continue
+		var score := 0
+		for biome: String in pulls:
+			score += sizes[biome] * pulls[biome]
+		if score > best_score:
+			best_score = score
+			best = spread
+	for cell in best:
+		rooms[cell].biome = best[cell]
+	return not best.is_empty()
+
+
+func _spread(rng: RandomNumberGenerator) -> Dictionary[Vector2i, String]:
+	var found: Dictionary[Vector2i, String] = {}
 	var left := dungeon_cells()
 	for biome: String in Data.biomes:
-		rooms[left.pop_at(rng.randi() % left.size())].biome = biome
+		found[left.pop_at(rng.randi() % left.size())] = biome
 	while not left.is_empty():
-		var cell: Vector2i = left[rng.randi() % left.size()]
-		var side: Vector2i = rooms[cell].doors[rng.randi() % rooms[cell].doors.size()]
-		if rooms[cell + side].biome != "":
-			rooms[cell].biome = rooms[cell + side].biome
-			left.erase(cell)
-	return Data.biomes.keys().all(func(biome: String) -> bool: return biome_cells(biome).size() >= int(Data.balance.floor.biome_min_rooms))
+		var at := rng.randi() % left.size()
+		var doors := rooms[left[at]].doors
+		var next := left[at] + doors[rng.randi() % doors.size()]
+		if found.has(next):
+			found[left.pop_at(at)] = found[next]
+	return found
+
+
+## Dead ends that are far enough for a miniboss or a safe room.
+func _far_ends(cells: Array[Vector2i]) -> Array[Vector2i]:
+	return cells.filter(func(cell: Vector2i) -> bool: return rooms[cell].doors.size() == 1 and rooms[cell].depth >= int(Data.balance.floor.safe_room_min_depth))
 
 
 ## Every biome has its miniboss at its farthest dead end and a safe room at another one. Safe rooms
 ## are at least safe_rooms_apart rooms from each other.
 func _place_ends(rng: RandomNumberGenerator) -> bool:
-	var rules: Dictionary = Data.balance.floor
+	var limits: Dictionary = Data.balance.floor
 	var safe: Array[Vector2i] = []
 	for biome: String in Data.biomes:
 		var ends: Array[Vector2i] = []
-		for cell in biome_cells(biome):
-			if rooms[cell].doors.size() == 1 and rooms[cell].depth >= int(rules.safe_room_min_depth):
-				ends.insert(rng.randi_range(0, ends.size()), cell)
+		for cell in _far_ends(biome_cells(biome)):
+			ends.insert(rng.randi_range(0, ends.size()), cell)
 		if ends.size() < 2:
 			return false
 		var lair := ends[0]
@@ -150,7 +221,7 @@ func _place_ends(rng: RandomNumberGenerator) -> bool:
 				lair = cell
 		ends.erase(lair)
 		ends = ends.filter(func(cell: Vector2i) -> bool:
-			return safe.all(func(other: Vector2i) -> bool: return rooms_between(cell, other) >= int(rules.safe_rooms_apart)))
+			return safe.all(func(other: Vector2i) -> bool: return rooms_between(cell, other) >= int(limits.safe_rooms_apart)))
 		if ends.is_empty():
 			return false
 		safe.append(ends[0])
@@ -159,14 +230,13 @@ func _place_ends(rng: RandomNumberGenerator) -> bool:
 		rooms[ends[0]].kind = Kind.SAFE
 		rooms[ends[0]].layout = "safe"
 		rooms[ends[0]].cleared = true
-		rooms[ends[0]].stew = Stew.new()
+		rooms[ends[0]].stew = null if has_mod("famine") else Stew.new()
 	return true
 
 
 ## The nearest safe room gets an elite room right in front of it. The others are at least as long a
 ## walk, but can be reached without meeting any elites. Further elite rooms are optional detours.
 func _place_elites(rng: RandomNumberGenerator) -> bool:
-	var rules: Dictionary = Data.balance.floor
 	var safe: Array[Vector2i] = []
 	for cell in rooms:
 		if rooms[cell].kind == Kind.SAFE:
@@ -184,7 +254,7 @@ func _place_elites(rng: RandomNumberGenerator) -> bool:
 			taken.append_array(way_to(cell))
 	var others: Array[Vector2i] = []
 	for cell in dungeon_cells():
-		if rooms[cell].kind == Kind.FIGHT and rooms[cell].depth >= int(rules.elite_min_depth) and cell not in taken:
+		if rooms[cell].kind == Kind.FIGHT and rooms[cell].depth >= int(Data.balance.floor.elite_min_depth) and cell not in taken:
 			others.insert(rng.randi_range(0, others.size()), cell)
 	if others.size() < int(rules.elites) - 1:
 		return false

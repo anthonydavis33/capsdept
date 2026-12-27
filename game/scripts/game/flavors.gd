@@ -31,6 +31,7 @@ const WHIRL := Color(0.25, 0.65, 0.95, 0.4)
 const WINE := Color(0.6, 0.12, 0.3, 0.45)
 const ECHO := Color(1.0, 1.0, 1.0, 0.4)
 const SPINES := Color(1.0, 0.75, 0.35, 0.55)
+const FROST := Color(0.5, 0.85, 1.0, 0.45)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
 const FLASH_SHOWN := 0.14
@@ -94,7 +95,7 @@ func _act(dish: String, form: String, ids: Array[String], spot: Vector2, way: Ve
 	for i in int(run.twist(dish, "echo")):
 		if get_tree().get_nodes_in_group(ECHOES).size() >= int(Data.twists.most_echoes):
 			return
-		_later(rules.delay * (i + 1), func() -> void:
+		later(rules.delay * (i + 1), func() -> void:
 			_flash(spot, Data.pixels(rules.radius), ECHO)
 			for enemy in _near(spot, rules.radius):
 				_hurt(dish, Hit.new(amount * rules.damage), enemy)
@@ -126,6 +127,7 @@ func _do(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vec
 			"whirlpool": _whirlpool(form, rules, level, spot)
 			"tipsy": _tipsy(dish, rules, level, spot, victims, amount)
 			"spines": _spines(dish, rules, level, spot, victims, amount)
+			"frost": _frost(dish, rules, level, spot, victims)
 			"doughballs": _doughballs(dish, rules, level, spot, victims, amount)
 
 
@@ -179,7 +181,7 @@ func _sticky(dish: String, rules: Dictionary, seconds: float, spot: Vector2, vic
 			_stick(enemy, seconds)
 			return
 		_push(enemy, (spot - enemy.global_position) * rules.pull)
-		_later(Fighter.PUSH_SECONDS, func() -> void:
+		later(Fighter.PUSH_SECONDS, func() -> void:
 			if is_instance_valid(enemy):
 				_stick(enemy, seconds)))
 	if shot != null:
@@ -277,7 +279,7 @@ func _herd(dish: String, rules: Dictionary, spot: Vector2, amount: float) -> boo
 	_flash(middle, Data.pixels(rules.radius), STINK)
 	for enemy in group:
 		_push(enemy, (middle - enemy.global_position) * 0.9)
-	_later(Fighter.PUSH_SECONDS, func() -> void:
+	later(Fighter.PUSH_SECONDS, func() -> void:
 		Feel.sound("heavy_hit")
 		for enemy: Variant in group:
 			if is_instance_valid(enemy) and not enemy.vitals.is_dead():
@@ -289,7 +291,7 @@ func _dig(dish: String, rules: Dictionary, most: float, spot: Vector2, victims: 
 	var others: Array[Node2D] = _attacks.by_distance(spot, _ids(victims), Data.pixels(rules.reach))
 	for enemy in others.slice(0, int(most)):
 		_trail(spot, enemy.global_position, 5.0, DIRT, rules.seconds)
-		_later(rules.seconds, func() -> void:
+		later(rules.seconds, func() -> void:
 			if not is_instance_valid(enemy) or enemy.vitals.is_dead():
 				return
 			Feel.sound("explode", 1.5)
@@ -365,6 +367,17 @@ func _spines(dish: String, rules: Dictionary, size: float, spot: Vector2, victim
 			var hit := Hit.new(amount * rules.damage)
 			hit.push = centre.direction_to(other.global_position) * Data.pixels(rules.push)
 			_hurt(dish, hit, other)
+
+
+func _frost(dish: String, rules: Dictionary, times: float, spot: Vector2, victims: Array[Node2D]) -> void:
+	_flash(spot, Data.pixels(rules.radius), FROST)
+	var there := _near(spot, rules.radius)
+	for victim in victims:
+		if victim not in there:
+			there.append(victim)
+	for enemy in there:
+		for i in int(times):
+			_hurt(dish, Hit.new(0.0, ["chill"] as Array[String]), enemy)
 
 
 func _doughballs(dish: String, rules: Dictionary, count: float, spot: Vector2, _victims: Array[Node2D], amount: float) -> void:
@@ -471,7 +484,7 @@ func _ids(enemies: Array[Node2D]) -> Array[int]:
 
 
 ## Won't happen if the player has left the room by then.
-func _later(seconds: float, what: Callable, group: String = "") -> void:
+func later(seconds: float, what: Callable, group: String = "") -> void:
 	var clock := Node2D.new()
 	clock.add_to_group("shots")
 	if group != "":

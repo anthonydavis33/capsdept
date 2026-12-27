@@ -9,6 +9,7 @@ const Loot := preload("res://scripts/core/loot.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
+const Spore := preload("res://scripts/core/spore.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
 const Vitals := preload("res://scripts/core/vitals.gd")
 
@@ -44,6 +45,10 @@ func _init() -> void:
 	_test_weapons()
 	_test_vitals()
 	_test_twists()
+	_test_spores()
+	_test_grown_floors()
+	_test_spore_loot()
+	_test_rare()
 	print("RULES OK" if failures == 0 else "RULES FAILED: %d" % failures)
 	quit(mini(failures, 1))
 
@@ -168,7 +173,7 @@ func _test_meals() -> void:
 
 
 func _test_ingredients() -> void:
-	check(Data.ingredients.size() == 24 and Data.pantry().size() == 10, "ten ingredients, and fourteen only from enemies")
+	check(Data.ingredients.size() == 28 and Data.pantry().size() == 10 and Data.rare().size() == 4, "ten ingredients, fourteen only from enemies and four rare ones")
 	for id: String in Data.ingredients:
 		var ingredient := Data.ingredient_of(id + ":2")
 		for dish: Dictionary in Data.dishes:
@@ -356,7 +361,7 @@ func _test_loot() -> void:
 		from_enemies[Data.balance.enemies[kind].ingredient] = true
 		check(Data.ingredients.has(Data.balance.enemies[kind].ingredient), kind + " drops something real")
 	for id: String in Data.ingredients:
-		check(id in Data.pantry() or from_enemies.has(id), "%s can be found" % id)
+		check(id in Data.pantry() or from_enemies.has(id) or id in Data.rare(), "%s can be found" % id)
 		check(ResourceLoader.exists("res://art/ingredients/%s.png" % id), id + " has a picture")
 	for biome: String in Data.biomes:
 		for i in 100:
@@ -655,7 +660,7 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 9 * 16 + 6, "150 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 10 * 17 + 6, "176 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
 			var c := RunState.new().cooking
@@ -687,6 +692,148 @@ func _test_twists() -> void:
 	check(c.new_mixes == (["ricochet/sticky", "sticky_shell"] as Array[String]), "found both (%s)" % [c.new_mixes])
 	check("each bounce sticks enemies for 1.4 s" in c.meal_lines()[0] and "Sticky Shell!" in c.meal_lines()[0], "text (%s)" % [c.meal_lines()])
 	check(Data.twist_value("ricochet", 20) == 6.0, "there's a limit")
+
+
+func _test_spores() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var qualities := [0, 0, 0]
+	for i in 1000:
+		var spore := Spore.make(rng, 1 + i % 5)
+		qualities[spore.mods.size() - 1] += 1
+		check(spore.level == 1 + i % 5 and spore.mods.all(func(id: String) -> bool: return spore.mods.count(id) == 1), "different modifiers")
+	check(qualities[0] > 540 and qualities[1] > 240 and qualities[2] > 60, "better ones are rarer (%s)" % [qualities])
+	var secret := {"level": 5, "mods": ["twin", "famine", "volatile"]}
+	check(Spore.mod_names(secret) == "Twin, Famine, ???" and Spore.mod_names(secret, true) == "Twin, Famine, Volatile", "Prime ones keep a secret")
+	check(Spore.title(secret) == "Level 5 Prime Spore" and Spore.title({"level": 2, "mods": ["twin"]}) == "Level 2 Table Spore", "title")
+	var last := Spore.rules({})
+	check(last.health == 1.0 and last.damage == 1.0 and last.elites == 2 and last.refills == 1 and last.luck == 0 and last.extra == 0, "without one, nothing changes")
+	for level in range(1, 6):
+		var rules := Spore.rules({"level": level, "mods": ["twin"]})
+		check(rules.health > last.health and rules.damage >= last.damage and rules.luck > last.luck and rules.extra > last.extra, "level %d is harder and better" % level)
+		check(Spore.level_text(level) != "", "and says so")
+		last = rules
+	var both := Spore.rules({"level": 3, "mods": ["restless", "caffeinated", "crowded"]})
+	check(both.refills == 4 and both.refills_deep == 4 and both.quick == 1.25 and both.extra == 60 and both.enemies == 2 and both.elites == 3, "level and modifiers add up")
+	check(Data.spores.levels.size() == int(Data.spores.highest) + 1, "a row for every level")
+	# Planting, feeding and taking back.
+	var run := RunState.new()
+	check(not run.is_mycelium_awake() and not run.feed("honey:2"), "asleep")
+	run.spores.assign([{"level": 1, "mods": ["twin"]}, {"level": 2, "mods": ["famine"]}])
+	run.plant(1)
+	check(run.planted.level == 2 and run.spores.size() == 1, "plant")
+	run.plant(0)
+	check(run.planted.level == 1 and run.spores.size() == 1 and run.spores[0].level == 2, "swap")
+	run.cooking.add("ice:2")
+	check(not run.feed("ice:2") and not run.feed("crab:2"), "nothing rare, and nothing you don't have")
+	check(run.feed("honey:2") and run.feed("honey:2") and run.feed("salt:2") and not run.feed("salt:2"), "three at most")
+	check(run.cooking.count("honey:2") == 2, "from stock")
+	run.take_back(0)
+	check(run.cooking.count("honey:2") == 3 and run.fed.size() == 2, "take one back")
+	var path := "user://test_rules_spores.json"
+	run.critic_wins = 1
+	SaveFile.store(run, path, true)
+	var loaded := RunState.new()
+	SaveFile.restore(loaded, path)
+	check(loaded.spores.size() == 2 and loaded.planted.is_empty() and loaded.cooking.count("honey:2") == 4 and loaded.cooking.count("salt:2") == 4, "a save gives everything back")
+	check(loaded.spores.has({"level": 1, "mods": ["twin"]}), "just as it was")
+	run.use_spore()
+	SaveFile.store(run, path, true)
+	SaveFile.restore(loaded, path)
+	check(loaded.spores.size() == 1 and loaded.cooking.count("honey:2") == 3, "but not once it's used")
+	for text: String in ['{"stock": {}, "critic_wins": 2}', '{"stock": {}, "critic_wins": 1, "spores": [5, {}, {"level": 9, "mods": ["twin"]}, {"level": 1, "mods": ["gone"]}, {"level": 4, "mods": ["twin", "gone"]}]}']:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		check(SaveFile.restore(loaded, path) and loaded.spores.size() == 1, "an old save gets its first one, and a broken one is skipped (%s)" % [loaded.spores])
+	DirAccess.remove_absolute(path)
+	run.dig_up()
+	run.start()
+	for i in 3:
+		run.collect_spore({"level": 1, "mods": ["twin"]})
+	check(run.spores.size() == 1, "not safe yet")
+	run.die(rng)
+	check(run.spores.size() == 3 and run.spore_bag.is_empty(), "dying keeps half, rounded up")
+	run.start()
+	run.collect_spore({"level": 1, "mods": ["twin"]})
+	run.extract()
+	check(run.spores.size() == 4, "getting out keeps all")
+
+
+func _test_grown_floors() -> void:
+	var rng := RandomNumberGenerator.new()
+	var fed_share := {"none": 0, "table": 0, "prime": 0}
+	var started := Time.get_ticks_msec()
+	for i in 40:
+		rng.seed = i
+		for how: String in fed_share:
+			var fed: Array[String] = []
+			if how != "none":
+				fed.assign(["crab:1", "salt:1", "crab:1"] if how == "table" else ["crab:3", "salt:3", "corn:3"])
+			fed_share[how] += FloorPlan.with_dungeon(rng, {"level": 1, "mods": ["twin"]}, fed).biome_cells("shore").size()
+	check(fed_share.prime > fed_share.none * 1.25 and fed_share.table > fed_share.none * 1.05, "feeding gets you more of a biome (%s)" % fed_share)
+	print("Shore rooms out of 18: %.1f normally, %.1f fed Table, %.1f fed Prime" % [fed_share.none / 40.0, fed_share.table / 40.0, fed_share.prime / 40.0])
+	for i in 40:
+		rng.seed = i
+		var fed: Array[String] = ["bread:1"]
+		var plan: FloorPlan = FloorPlan.with_dungeon(rng, {"level": 4, "mods": ["overgrown", "famine", "restless"]}, fed)
+		check(plan.rules.favored == "cellar" and plan.biome_cells("cellar").size() >= 9, "Overgrown: half the rooms or more, where it was fed")
+		check(plan.dungeon_cells().size() == 18 and plan.dungeon_cells().all(func(cell: Vector2i) -> bool: return plan.rooms[cell].stew == null), "Famine: no stockpots")
+		check(plan.dungeon_cells().filter(func(cell: Vector2i) -> bool: return plan.rooms[cell].elite).size() == 3, "a third elite room")
+		for cell in plan.dungeon_cells():
+			plan.rooms[cell].visited = true
+			plan.rooms[cell].cleared = true
+		check(plan.refill(rng, FloorPlan.ENTRANCE, FloorPlan.HOME).size() == 4, "Restless: twice as many fill up")
+	print("160 dungeons in %d ms" % (Time.get_ticks_msec() - started))
+
+
+func _test_spore_loot() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var last_amount := 0.0
+	var last_prime := 0.0
+	for level in 6:
+		var rules := Spore.rules({"level": level, "mods": []})
+		var amount := 0.0
+		var prime := 0.0
+		for i in 3000:
+			for item in Loot.roll(rng, 5, "crab", false, "shore", rules):
+				amount += 1.0
+				prime += float(Data.quality_of(item) == 3)
+		check(amount > last_amount and prime / amount > last_prime, "level %d drops more and better (%.2f, %.2f)" % [level, amount / 3000, prime / amount])
+		last_amount = amount
+		last_prime = prime / amount
+		var rare := 0
+		for i in 1000:
+			var item := Loot.roll_rare(rng, 5, rules, "miniboss")
+			rare += int(item != "")
+			check(item == "" or item.get_slice(":", 0) in Data.rare(), "only rare ones")
+		check(rare == (1000 if level >= 5 else 0), "rare ones only from level 5 (%d at %d)" % [rare, level])
+	check(Spore.next_level(rng, 0, false) == 1 and Spore.next_level(rng, 0, true) == 1, "regular dungeons give level 1")
+	check(Spore.next_level(rng, 3, true) == 4 and Spore.next_level(rng, 5, true) == 5, "all minibosses give the next, up to 5")
+	var higher := 0
+	for i in 1000:
+		higher += Spore.next_level(rng, 2, false) - 2
+	check(absi(higher - 300) < 60, "sometimes one higher anyway (%d)" % higher)
+
+
+func _test_rare() -> void:
+	var run := RunState.new()
+	var c := run.cooking
+	eat(c, {"main_dish/protein/0": "clam:1", "main_dish/topping/0": "truffle_oil:2", MAIN: "chili:1"})
+	check(run.twist("main_dish", "ricochet") == 3.0 and is_equal_approx(run.twist("main_dish", "fire_patch"), 3.5), "Truffle Oil adds two levels to form and flavor (%s, %s)" % [run.twist("main_dish", "ricochet"), run.twist("main_dish", "fire_patch")])
+	eat(c, {"main_dish/topping/0": "truffle_oil:3"})
+	check(c.twist("main_dish", "ricochet") == 0.0, "alone it does nothing")
+	eat(c, {"main_dish/topping/0": "dark_chocolate:3"})
+	check(run.stat("attack_damage") == 50.0 and run.stat("max_health") == 80.0, "Dark Chocolate hits hard and costs health")
+	eat(c, {"main_dish/topping/0": "dark_chocolate:1", "main_dish/extra/0": "dark_chocolate:1", "appetizer/topping/0": "dark_chocolate:1", "side/base/0": "dark_chocolate:1"})
+	check(run.stat("max_health") == 10.0, "but never kills you (%s)" % run.stat("max_health"))
+	eat(c, {MAIN: "saffron:2"})
+	check(run.twist("main_dish", "feast") == 3.0 and "heal you 3 per kill" in c.meal_lines()[0], "Saffron (%s)" % [c.meal_lines()])
+	for id in Data.rare():
+		check(Data.biome_of(id) == "", id + " comes from no biome")
+	for id: String in Data.ingredients:
+		check(id in Data.rare() or Data.biome_of(id) != "", id + " comes from a biome")
 
 
 func _test_vitals() -> void:

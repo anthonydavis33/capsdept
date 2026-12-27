@@ -7,6 +7,8 @@ const Data := preload("res://scripts/core/data.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
+const Hit := preload("res://scripts/core/hit.gd")
+const Feel := preload("res://scripts/game/feel.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const RoomArt := preload("res://scripts/game/room_art.gd")
@@ -14,6 +16,10 @@ const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
 const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
+const Spore := preload("res://scripts/core/spore.gd")
+const Mycelium := preload("res://scripts/game/mycelium.gd")
+const SporePickup := preload("res://scripts/game/spore_pickup.gd")
+const Bomb := preload("res://scripts/game/bomb.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const ENEMY_SCENES := {
 	"tomato": preload("res://scenes/tomato.tscn"), "onion": preload("res://scenes/onion.tscn"),
@@ -33,6 +39,10 @@ const ENEMY_SCENES := {
 const Miniboss := preload("res://scripts/game/miniboss.gd")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
+const SPORE_SCENE := preload("res://scenes/spore_pickup.tscn")
+const BOMB_SCENE := preload("res://scenes/bomb.tscn")
+const PUFFBALL := preload("res://art/effects/puffball.png")
+const BLAST_WARNING := Color(1.0, 0.35, 0.1, 0.35)
 const WEAPON_DROP_SCENE := preload("res://scenes/weapon_drop.tscn")
 
 const HALF := Vector2i(14, 8)  # from the middle to the walls, in tiles
@@ -51,6 +61,8 @@ signal boss_came(boss: Miniboss)
 
 var run: RunState
 var info: FloorPlan.RoomInfo
+var rules: Dictionary  # of this dungeon, see spore.gd
+var _plan: FloorPlan
 var elite_doors: Array[Vector2i] = []  # sides that lead to an elite room or a miniboss
 var player: Player
 var enemies: Array[Enemy] = []
@@ -75,6 +87,8 @@ static func scene_for(layout: String) -> PackedScene:
 func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 	run = state
 	info = plan.rooms[cell]
+	_plan = plan
+	rules = plan.rules
 	_cell = cell
 	for side in info.doors:
 		if plan.rooms.has(cell + side) and plan.rooms[cell + side].is_dangerous():
@@ -95,8 +109,12 @@ func _ready() -> void:
 			node.setup(run)
 		if node is Stockpot:
 			node.stew = info.stew
+			if info.stew == null:
+				node.free()  # Famine
 	for drop in info.drops:
-		if drop.has("weapon"):
+		if drop.has("spore"):
+			_add_spore(drop.spore, drop.position)
+		elif drop.has("weapon"):
 			add_weapon(drop.weapon, drop.position)
 		else:
 			_add_pickup(drop.item, drop.position)
@@ -111,14 +129,34 @@ func enter(who: Player) -> void:
 	player.start_room()
 	player.room_centre = global_position
 	if info.kind == FloorPlan.Kind.MINIBOSS and not info.cleared:
-		var boss := spawn_enemy(Data.biomes[info.biome].miniboss, Vector2.ZERO, _health_factor())
-		boss.asleep = Data.balance.floor.miniboss_wakes
+		_spawn_minibosses()
 	elif info.kind == FloorPlan.Kind.BOSS:
-		var rules: Dictionary = Data.balance.boss
-		var boss := spawn_enemy(rules.kind, Vector2(rules.x, rules.y) * Data.TILE_PIXELS, 1.0)
+		var place: Dictionary = Data.balance.boss
+		var boss := spawn_enemy(place.kind, Vector2(place.x, place.y) * Data.TILE_PIXELS, 1.0)
 		boss.asleep = Data.balance.floor.miniboss_wakes
 	elif not info.cleared:
 		_spawn_group()
+
+
+## With Twin, a second one comes along from another biome.
+func _spawn_minibosses() -> void:
+	var kinds := lair_kinds(_plan, info)
+	var health := _health_factor()
+	for i in kinds.size():
+		var spot := Vector2.ZERO
+		if kinds.size() > 1:
+			health = _health_factor() * Data.spores.mods.twin.health
+			spot = to_local(centre_of(Vector2i(int(Data.spores.mods.twin.apart) * (2 * i - 1), 0)))
+		spawn_enemy(kinds[i], spot, health).asleep = Data.balance.floor.miniboss_wakes
+
+
+static func lair_kinds(plan: FloorPlan, lair: FloorPlan.RoomInfo) -> Array[String]:
+	var all := EnemyGroup.minibosses()
+	var own: String = Data.biomes[lair.biome].miniboss
+	var kinds: Array[String] = [own]
+	if plan.has_mod("twin"):
+		kinds.append(all[(all.find(own) + 1) % all.size()])
+	return kinds
 
 
 ## Stops everything in here and remembers what was left on the floor.
@@ -128,6 +166,8 @@ func leave() -> void:
 	for node in get_children():
 		if node is Pickup and node.count > 0:
 			info.drops.append({"item": node.item, "position": node.position})
+		elif node is SporePickup and not node.is_queued_for_deletion():
+			info.drops.append({"spore": node.spore, "position": node.position})
 		elif node is WeaponDrop:
 			info.drops.append({"weapon": node.weapon, "position": node.position})
 
@@ -154,11 +194,11 @@ func next_practice_enemy() -> String:
 	var kinds := EnemyGroup.kinds()
 	var kind := kinds[_practice_turn % kinds.size()]
 	_practice_turn += 1
-	var rules: Dictionary = Data.balance.enemies[kind]
+	var stats: Dictionary = Data.balance.enemies[kind]
 	spawn_enemy(kind, _spawn_spots().pick_random(), 1.0)
-	if rules.has("practice_with"):
-		spawn_enemy(rules.practice_with, _spawn_spots().pick_random(), 1.0)
-	return rules.name
+	if stats.has("practice_with"):
+		spawn_enemy(stats.practice_with, _spawn_spots().pick_random(), 1.0)
+	return stats.name
 
 
 ## Minibosses and the boss take turns too. Returns the name.
@@ -203,27 +243,29 @@ func usable_nearby() -> Usable:
 
 
 func _spawn_group() -> void:
-	var rules: Dictionary = Data.balance.floor
-	var amount := int(rules.enemies_base) + ceili(info.depth * rules.enemies_per_depth) + _rng.randi_range(0, 1)
-	amount = mini(amount, int(rules.enemies_max))
+	var limits: Dictionary = Data.balance.floor
+	var amount := int(limits.enemies_base) + ceili(info.depth * limits.enemies_per_depth) + _rng.randi_range(0, 1)
+	amount = mini(amount, int(limits.enemies_max)) + int(rules.enemies)
 	if info.elite:
-		amount += int(rules.elite_extra_enemies)
+		amount += int(limits.elite_extra_enemies)
 	var spots := _spawn_spots()
 	spots.shuffle()
 	var group := EnemyGroup.pick(_rng, amount, info.depth, info.biome)
 	for i in mini(amount, spots.size()):
 		var enemy := spawn_enemy(group[i], spots[i], _health_factor())
-		enemy.asleep = rules.wake_seconds
+		enemy.asleep = limits.wake_seconds
 
 
 func _health_factor() -> float:
-	var rules: Dictionary = Data.balance.floor
-	return 1.0 + info.depth * (rules.miniboss_health_per_room if info.kind == FloorPlan.Kind.MINIBOSS else rules.health_per_room)
+	var limits: Dictionary = Data.balance.floor
+	return rules.health * (1.0 + info.depth * (limits.miniboss_health_per_room if info.kind == FloorPlan.Kind.MINIBOSS else limits.health_per_room))
 
 
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
 	var enemy: Enemy = ENEMY_SCENES[kind].instantiate()
 	enemy.setup(kind, health_factor, info.elite)
+	if info.kind in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS]:
+		enemy.toughen(rules.damage, rules.quick)
 	enemy.position = spot
 	enemy.target = player
 	enemy.find_way = next_step
@@ -281,23 +323,64 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_respawn = Data.balance.practice_respawn_seconds
 		return
+	if _plan.has_mod("volatile") and enemy._stats.has("weight"):
+		_leave_blast(enemy.position)
 	if enemy.carrying != "":
 		_add_pickup(enemy.carrying, to_local(centre_of(_free_tile_near(cell_at(enemy.global_position)))))
 	if enemy.ingredient() != "":
 		_drop_loot(cell_at(enemy.global_position), enemy.ingredient())
 	if enemies.is_empty() and not info.cleared:
 		_clear()
+		_drop_spore(cell_at(enemy.global_position))
 
 
 func _drop_loot(cell: Vector2i, own: String) -> void:
-	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if info.refilled else Loot.roll(_rng, info.depth, own, info.is_dangerous(), info.biome)
+	var less := info.refilled and not _plan.has_mod("restless")
+	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if less else Loot.roll(_rng, info.depth, own, info.is_dangerous(), info.biome, rules)
+	var rare := "" if less else Loot.roll_rare(_rng, info.depth, rules, "miniboss" if info.kind == FloorPlan.Kind.MINIBOSS else "elite" if info.elite else "enemy")
+	if rare != "":
+		items.append(rare)
 	for item in items:
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
-	if info.refilled:
+	if less:
 		return
-	var weapon := Loot.roll_weapon(_rng, info.is_dangerous(), run.secondary, run.unlocked)
+	var weapon := Loot.roll_weapon(_rng, info.is_dangerous(), run.secondary, run.unlocked, rules.weapons)
 	if weapon != "":
 		add_weapon(weapon, to_local(centre_of(_free_tile_near(cell))))
+
+
+## Minibosses always leave one, and elite rooms sometimes do. Never before the Mycelium is awake.
+func _drop_spore(cell: Vector2i) -> void:
+	if info.refilled or (run.critic_wins == 0 and rules.level == 0):
+		return
+	var level := maxi(rules.level, 1)
+	if info.kind == FloorPlan.Kind.MINIBOSS:
+		level = Spore.next_level(_rng, rules.level, _plan.beat_every_miniboss())
+	elif not info.elite or _rng.randf() * 100.0 >= rules.elite_spores:
+		return
+	_add_spore(Spore.make(_rng, level), to_local(centre_of(_free_tile_near(cell))))
+
+
+func _add_spore(spore: Dictionary, spot: Vector2) -> void:
+	var pickup: SporePickup = SPORE_SCENE.instantiate()
+	pickup.setup(run, spore)
+	pickup.position = spot
+	pickup.taken.connect(announced.emit)
+	add_child(pickup)
+
+
+## Volatile. Shown like any other attack, and hurts everyone near it.
+func _leave_blast(spot: Vector2) -> void:
+	var mod: Dictionary = Data.spores.mods.volatile
+	var bomb: Bomb = BOMB_SCENE.instantiate()
+	bomb.position = spot
+	bomb.setup(spot, mod.seconds, Data.pixels(mod.radius), func(centre: Vector2) -> void:
+		Feel.sound("explode")
+		for victim in player._fighters_seen_from(centre, centre, Data.pixels(mod.radius), Player.PLAYER_LAYER | Player.ENEMY_LAYER):
+			victim.take_hit(Hit.new(roundf(mod.damage * rules.damage if victim == player else mod.damage_to_enemies * rules.health))))
+	bomb.get_node("Marker").color = BLAST_WARNING
+	bomb.get_node("Sprite").texture = PUFFBALL
+	add_child(bomb)
 
 
 func _clear() -> void:
@@ -312,7 +395,7 @@ func _clear() -> void:
 func _reward() -> void:
 	tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	_art.show_way_out()
-	var ids := Data.ingredients.keys()
+	var ids := Data.ingredients.keys().filter(func(id: String) -> bool: return id not in Data.rare())
 	var amount := int(Data.balance.boss.drops)
 	for i in amount:
 		var item := Data.make_item(ids[_rng.randi() % ids.size()], 3)
@@ -341,7 +424,7 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS]:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
-		if node is WeaponDrop or (node is Pickup and node.count > 0):
+		if node is WeaponDrop or node is SporePickup or (node is Pickup and node.count > 0):
 			taken.append(cell_at(node.global_position))
 	var queue: Array[Vector2i] = [start]
 	for cell in queue:

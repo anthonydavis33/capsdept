@@ -32,6 +32,8 @@ func show_floor(floor_plan: FloorPlan, cell: Vector2i) -> void:
 
 func is_seen(cell: Vector2i) -> bool:
 	var room := plan.rooms[cell]
+	if plan.has_mod("uncharted"):
+		return cell == here
 	return room.visited or room.kind == FloorPlan.Kind.SAFE or room.doors.any(func(side: Vector2i) -> bool: return plan.rooms[cell + side].visited)
 
 

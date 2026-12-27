@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/mycelium.gd" id="script"]
+[ext_resource type="Texture2D" path="res://art/characters/mycelium.png" id="picture"]
+
+[node name="Mycelium" type="Node2D"]
+script = ExtResource("script")
+reach = 50.0
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture = ExtResource("picture")

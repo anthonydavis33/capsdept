@@ -77,6 +77,10 @@ func apply_effect(effect: String, lasting: float = 1.0) -> void:
 	}
 
 
+func end_effect(effect: String) -> void:
+	_over_time.erase(effect)
+
+
 func active_effects() -> Array[String]:
 	return _over_time.keys()
 

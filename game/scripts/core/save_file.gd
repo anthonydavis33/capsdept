@@ -1,9 +1,10 @@
 extends RefCounted
-## Saves stock, discoveries, the current meal, the chef and unlocked weapons as JSON.
+## Saves stock, discoveries, the current meal, the chef, unlocked weapons and Spores as JSON.
 ## Never saves the run bag or a weapon found on the way: quitting during a run loses them.
 
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
+const Spore := preload("res://scripts/core/spore.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 
 
@@ -13,6 +14,12 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 	var stock := cooking.stock.duplicate()
 	for item: String in cooking.slotted.values():
 		stock[item] = stock.get(item, 0) + 1
+	# Nothing stays planted, so those go back too.
+	for item in run.fed:
+		stock[item] = stock.get(item, 0) + 1
+	var spores := run.spores.duplicate()
+	if not run.planted.is_empty():
+		spores.append(run.planted)
 	var content := {
 		"version": 1,
 		"stock": stock,
@@ -24,6 +31,7 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
 		"critic_wins": run.critic_wins,
+		"spores": spores,
 	}
 	# Written beside the old save first, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
@@ -47,6 +55,14 @@ static func restore(run: RunState, path: String) -> bool:
 		return false
 	var content: Dictionary = json.data
 	run.critic_wins = maxi(int(content.get("critic_wins", 0)), 0)
+	run.spores.clear()
+	run.use_spore()
+	for saved: Variant in content.get("spores", []):
+		var spore := Spore.restored(saved)
+		if not spore.is_empty():
+			run.spores.append(spore)
+	if run.critic_wins > 0 and not content.has("spores"):  # beaten before there were any
+		run.spores.append(Spore.first())
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []))
 	return true

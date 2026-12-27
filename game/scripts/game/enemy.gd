@@ -8,6 +8,7 @@ enum State { IDLE, CHASE, WINDUP, ROLL, DIZZY, OPEN }
 const BODY_RADIUS := 12.0
 const ELITE_SIZE := 1.35
 const ENEMIES := "enemies"
+const FROZEN_COLOR := Color(0.55, 0.9, 1.6)
 const PROTECTED_COLOR := Color(0.85, 0.65, 1.35)
 const FLEE_LOOK := 48.0  # pixels ahead that must be free
 const APART_SPEED := 60.0  # pixels per second
@@ -39,6 +40,9 @@ var _tipsy_left := 0.0
 var _tipsy_rules: Dictionary
 var _bump: Callable  # (enemy)
 var _bump_wait := 0.0
+var _quick := 1.0  # walks and gets ready for the next attack this much faster
+var _frozen_left := 0.0
+var _warm_left := 0.0  # can't freeze again yet
 var _slide_left := 0.0
 var _slide_velocity := Vector2.ZERO
 var _slide_crash: Callable  # (enemy), when it slides into a wall
@@ -60,6 +64,12 @@ func setup(kind: String, health_factor: float, elite: bool = false) -> void:
 	_max_health = roundf(_max_health)
 	_damage = roundf(_damage)
 	_cooldown = randf_range(0.0, _stats.attack_interval)  # so a group doesn't act as one
+
+
+## For the harder dungeons. How long it shows an attack never changes.
+func toughen(damage: float, quick: float) -> void:
+	_damage = roundf(_damage * damage)
+	_quick = quick
 
 
 func _ready() -> void:
@@ -148,8 +158,35 @@ func take_hit(hit: Hit) -> float:
 	return super(hit)
 
 
+## Chill slows it down, more with every stack. With all of them it freezes solid for a moment.
+func _chill(delta: float) -> void:
+	_frozen_left = maxf(_frozen_left - delta, 0.0)
+	_warm_left = maxf(_warm_left - delta, 0.0)
+	var rules: Dictionary = Data.balance.effects.chill
+	if vitals.stacks("chill") >= int(rules.max_stacks) and _warm_left <= 0.0 and _can_freeze():
+		vitals.end_effect("chill")
+		_frozen_left = rules.freeze_seconds
+		_warm_left = rules.freeze_seconds + rules.warm_seconds
+		Feel.sound("block", 1.5)
+
+
+func _can_freeze() -> bool:
+	return true
+
+
+func is_frozen() -> bool:
+	return _frozen_left > 0.0
+
+
+## 1 is its normal speed.
+func _pace() -> float:
+	return 1.0 - vitals.stacks("chill") * Data.balance.effects.chill.slow
+
+
 func _update_vitals(delta: float) -> void:
 	super(delta)
+	if is_frozen() and _flash <= 0.0:
+		sprite.modulate = FROZEN_COLOR
 	if vitals.protected and _flash <= 0.0:
 		sprite.modulate *= PROTECTED_COLOR
 
@@ -159,13 +196,14 @@ func _physics_process(delta: float) -> void:
 	_update_vitals(delta)
 	if _is_gone():
 		return
+	_chill(delta)
 	asleep = maxf(asleep - delta, 0.0)
 	velocity = Vector2.ZERO
-	if asleep <= 0.0 and is_instance_valid(target):
+	if asleep <= 0.0 and not is_frozen() and is_instance_valid(target):
 		var to_target := target.global_position - global_position
 		_state_left = maxf(_state_left - delta, 0.0)
 		if state == State.CHASE:
-			_cooldown = maxf(_cooldown - delta, 0.0)
+			_cooldown = maxf(_cooldown - delta * _quick * _pace(), 0.0)
 		if _tipsy_left > 0.0 and state in [State.IDLE, State.CHASE]:
 			state = State.CHASE
 			_stagger(delta)
@@ -177,6 +215,8 @@ func _physics_process(delta: float) -> void:
 			_act(to_target, delta)
 		elif to_target.length() <= Data.pixels(_stats.notice_range) or vitals.health < vitals.max_health:
 			state = State.CHASE
+	if state != State.ROLL:  # a roll goes as far as it showed
+		velocity *= _pace()
 	if _push_left > 0.0 and state != State.ROLL:
 		velocity = _push_velocity + (Vector2.ZERO if _staggered else velocity)
 	_stuck_left = maxf(_stuck_left - delta, 0.0)
@@ -239,7 +279,7 @@ func _act(_to_target: Vector2, _delta: float) -> void:
 
 
 func _speed() -> float:
-	return Data.pixels(_stats.stats.move_speed)
+	return Data.pixels(_stats.stats.move_speed) * _quick
 
 
 ## Walks to where it can attack from. Returns true once it's there and ready.

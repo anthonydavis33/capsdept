@@ -286,5 +286,53 @@
 			"side": {"stats": {"move_speed": [80, 120, 160]}},
 			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20]}}
 		}
+	},
+	"ice": {
+		"name": "Ice", "color": "#8fdcff", "found_only": true, "rare": true,
+		"food_tags": ["mineral"],
+		"flavor": "frost", "fits": ["extra", "topping", "base", "garnish", "liquid"],
+		"effects": {
+			"main_dish": {"grants": ["chill"], "stats": {"attack_damage": [2, 3, 5]}},
+			"appetizer": {"grants": ["chill"], "stats": {"secondary_damage": [2, 3, 5]}},
+			"dessert": {"grants": ["chill"], "stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
+			"side": {"stats": {"armor": [6, 10, 15]}},
+			"drink": {"grants": ["chill"]}
+		}
+	},
+	"saffron": {
+		"name": "Saffron", "color": "#f07818", "found_only": true, "rare": true,
+		"food_tags": ["spice", "herb"],
+		"fits": ["spice", "garnish", "flavor"],
+		"effects": {
+			"main_dish": {"form": "feast", "stats": {"crit_chance": [5, 8, 12]}},
+			"appetizer": {"form": "feast", "stats": {"crit_chance": [5, 8, 12]}},
+			"dessert": {"stats": {"dodge_heal": [3, 4, 6]}},
+			"side": {"stats": {"move_speed": [80, 120, 160], "room_heal": [4, 6, 10]}},
+			"drink": {"stats": {"potion_heal": [30, 40, 60]}}
+		}
+	},
+	"truffle_oil": {
+		"name": "Truffle Oil", "color": "#b8a040", "found_only": true, "rare": true,
+		"food_tags": ["fat", "fungi"],
+		"fits": ["extra", "topping", "base", "texture", "enhancement"],
+		"effects": {
+			"main_dish": {"deepen": [1, 2, 3]},
+			"appetizer": {"deepen": [1, 2, 3]},
+			"dessert": {"deepen": [1, 2, 3]},
+			"side": {"deepen": [1, 2, 3]},
+			"drink": {"stats": {"potion_charges": 2}}
+		}
+	},
+	"dark_chocolate": {
+		"name": "Dark Chocolate", "color": "#5a2c22", "found_only": true, "rare": true,
+		"food_tags": ["bitter", "sweet"],
+		"fits": ["extra", "topping", "base", "sweetener", "enhancement"],
+		"effects": {
+			"main_dish": {"stats": {"attack_damage": [20, 28, 40], "max_health": [-30, -25, -20]}},
+			"appetizer": {"stats": {"secondary_damage": [20, 28, 40], "max_health": [-30, -25, -20]}},
+			"dessert": {"stats": {"dodge_cooldown": [-0.3, -0.4, -0.5], "max_health": [-20, -15, -10]}},
+			"side": {"stats": {"move_speed": [200, 260, 340], "max_health": [-20, -15, -10]}},
+			"drink": {"stats": {"potion_shield": [50, 65, 90], "max_health": [-20, -15, -10]}}
+		}
 	}
 }

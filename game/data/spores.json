@@ -1,0 +1,29 @@
+{
+	"highest": 5,
+	"rare_from": 5,
+	"levels": [
+		{"health": 1.0, "damage": 1.0, "elites": 0, "refills": 0, "luck": 0, "extra": 0},
+		{"health": 1.1, "damage": 1.0, "elites": 0, "refills": 0, "luck": 1, "extra": 10},
+		{"health": 1.2, "damage": 1.0, "elites": 0, "refills": 0, "luck": 2, "extra": 20},
+		{"health": 1.35, "damage": 1.1, "elites": 1, "refills": 1, "luck": 3, "extra": 30},
+		{"health": 1.5, "damage": 1.1, "elites": 1, "refills": 1, "luck": 4, "extra": 40},
+		{"health": 1.7, "damage": 1.2, "elites": 1, "refills": 1, "luck": 5, "extra": 50}
+	],
+	"quality": [60, 30, 10],
+	"higher_percent": 30,
+	"elite_percent": 25,
+	"rare_percent": {"enemy": 3, "elite": 12, "miniboss": 100},
+	"most_fed": 3,
+	"tries_per_pull": 5,
+	"mods": {
+		"overgrown": {"name": "Overgrown", "danger": "Most rooms are one biome", "reward": "its enemies drop more", "pull": 1, "least_rooms": 9, "extra": 60},
+		"restless": {"name": "Restless", "danger": "Twice as many rooms fill up again", "reward": "their enemies drop everything they normally would", "times": {"refills": 2, "refills_deep": 2}},
+		"twin": {"name": "Twin", "danger": "Two minibosses in every lair", "reward": "both drop their ingredient", "health": 0.7, "apart": 5},
+		"volatile": {"name": "Volatile", "danger": "Enemies burst a moment after they die", "reward": "weapons drop three times as often", "times": {"weapons": 3},
+			"seconds": 0.9, "radius": 130, "damage": 12, "damage_to_enemies": 40},
+		"famine": {"name": "Famine", "danger": "No stockpots", "reward": "better quality drops", "adds": {"luck": 3}},
+		"caffeinated": {"name": "Caffeinated", "danger": "Enemies are faster and attack more often", "reward": "they drop more", "times": {"quick": 1.25}, "adds": {"extra": 30}},
+		"crowded": {"name": "Crowded", "danger": "Two more enemies in every fight", "reward": "they all drop something", "adds": {"enemies": 2}},
+		"uncharted": {"name": "Uncharted", "danger": "The map only shows where you are", "reward": "every elite room has a Spore", "adds": {"elite_spores": 100}}
+	}
+}
