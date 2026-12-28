@@ -247,5 +247,128 @@
 			"frames": 8,
 			"seconds": 1.1
 		}
+	},
+	"onion": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 42
+		},
+		"burst": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.9
+		}
+	},
+	"garlic": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 45
+		}
+	},
+	"rat": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 80
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		}
+	},
+	"kettle": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 48
+		},
+		"blow": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.45
+		}
+	},
+	"egg": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 60
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		},
+		"yolk": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 0.6
+		}
+	},
+	"dough": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 55
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.8
+		}
+	},
+	"baron": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 95
+		},
+		"throw": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.8
+		},
+		"tuck": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 1.0
+		},
+		"barrel": {
+			"row": 25,
+			"frames": 1,
+			"seconds": 1
+		},
+		"slump": {
+			"row": 26,
+			"frames": 8,
+			"seconds": 0.5
+		}
+	},
+	"dough_half": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 55
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.8
+		}
+	},
+	"dough_quarter": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 55
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.8
+		}
 	}
 }

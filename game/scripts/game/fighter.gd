@@ -117,6 +117,11 @@ static func move_frame(chef: String, move: String, share: float, direction: Vect
 	return (int(moves[move].row) + clampi(int(share * count), 0, count - 1)) * DIRECTIONS + direction_frame(direction)
 
 
+## The row of its sheet that says how tall it is, for what is shown above its head.
+func head_row() -> int:
+	return 0
+
+
 ## The newest effect's colour.
 static func effect_color(effects: Array[String], otherwise: Color) -> Color:
 	return otherwise if effects.is_empty() else Color(str(Data.balance.effects[effects.back()].color))

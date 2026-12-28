@@ -6,10 +6,12 @@ extends "res://scripts/game/enemy.gd"
 const Shot := preload("res://scripts/game/shot.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHOT_COLOR := Color(1.0, 0.35, 0.45)
-const SWELL := 0.18
+const SQUEEZED := 5.0 / 8.0  # of its burst, when the shots fly
+const BURST_SECONDS := 0.3
 
 var layers: int
 var _winding := 1.0  # how long the current wind-up takes
+var _since_ring := BURST_SECONDS
 var _aim := 0.0  # one shot of the ring goes this way
 
 
@@ -43,12 +45,26 @@ func _act(to_target: Vector2, delta: float) -> void:
 		if _approach(to_target, delta):
 			_wind_up(_stats.windup)
 	elif state == State.WINDUP:
-		sprite.scale = Vector2.ONE * _layer_size() * (1.0 + SWELL * (1.0 - _state_left / _winding))
 		if _state_left <= 0.0:
 			_shoot_ring()
-			sprite.scale = Vector2.ONE * _layer_size()
+			_since_ring = 0.0
 			state = State.CHASE
 			_cooldown = _stats.attack_interval
+
+
+func _update_vitals(delta: float) -> void:
+	_since_ring += delta
+	super(delta)
+
+
+func _move() -> String:
+	return "burst" if state == State.WINDUP or _since_ring < BURST_SECONDS else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "burst":
+		return super(move)
+	return (1.0 - _state_left / _winding) * SQUEEZED * 0.99 if state == State.WINDUP else lerpf(SQUEEZED, 1.0, _since_ring / BURST_SECONDS)
 
 
 ## The marker shows where each shot will go.

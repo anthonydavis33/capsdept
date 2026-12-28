@@ -14,7 +14,7 @@ const BAR := Vector2(28, 4)
 
 var only_effects := false  # for the player
 var with_bar := true  # minibosses have theirs at the bottom of the screen
-static var _empty := {}  # by picture
+static var _empty := {}  # by picture and row
 
 var _who: Node2D
 
@@ -32,7 +32,7 @@ func _draw() -> void:
 	if _who.vitals == null or _who.vitals.is_dead():
 		return
 	var sprite: Sprite2D = _who.sprite
-	var y := (sprite.offset.y - sprite.texture.get_height() / sprite.vframes / 2.0 + _empty_above(sprite)) * sprite.scale.y
+	var y := (sprite.offset.y - sprite.texture.get_height() / sprite.vframes / 2.0 + _empty_above(sprite, _who.head_row())) * sprite.scale.y
 	if not only_effects:
 		if _who.is_weak():
 			_draw_stars(y + 4.0)
@@ -41,16 +41,17 @@ func _draw() -> void:
 	_draw_effects(y - 5.0)
 
 
-## Rows of nothing at the top of its still pictures.
-static func _empty_above(sprite: Sprite2D) -> float:
-	var path := sprite.texture.resource_path
-	if not _empty.has(path):
+## Rows of nothing at the top of its pictures.
+static func _empty_above(sprite: Sprite2D, row: int) -> float:
+	var key := "%s %d" % [sprite.texture.resource_path, row]
+	if not _empty.has(key):
 		var image := sprite.texture.get_image()
 		var used := Rect2i()
 		if image != null and not image.is_empty():
-			used = image.get_region(Rect2i(0, 0, image.get_width(), image.get_height() / sprite.vframes)).get_used_rect()
-		_empty[path] = float(used.position.y)
-	return _empty[path]
+			var height := image.get_height() / sprite.vframes
+			used = image.get_region(Rect2i(0, row * height, image.get_width(), height)).get_used_rect()
+		_empty[key] = float(used.position.y)
+	return _empty[key]
 
 
 ## Returns how far up it got.

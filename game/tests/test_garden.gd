@@ -5,7 +5,8 @@ extends "res://tests/scene_test.gd"
 const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
 const SAVE := "user://test_garden.json"
-const SHOW := ["crab", "clam", "popcorn", "lemon", "pufferfish", "calamari"]
+const SHOW := ["crab", "clam", "popcorn", "lemon", "pufferfish", "calamari",
+	"onion", "garlic", "rat", "kettle", "egg", "dough", "baron"]
 
 
 func _run() -> void:
@@ -297,6 +298,12 @@ func _test_shows_all(kind: String) -> void:
 		main.player.vitals.heal(1000.0)
 		if kind == "lemon" and seen.has("throw"):
 			main.player.global_position = enemy.global_position + Vector2(-60, 0)  # it backs away
+		if kind == "garlic":
+			main.player.global_position = enemy.global_position + Vector2(-60, 0)  # it shies away
+		elif i == 400 and not seen.has("walk"):
+			main.player.global_position = spot(16, 0)  # out of its reach, so it has to come
+		if kind == "egg" and seen.has("lunge") and not enemy.is_yolk:
+			enemy.take_hit(Hit.new(1000.0))
 		if kind == "pufferfish" and i % 10 == 9 and seen.has("walk"):
 			enemy.take_hit(Hit.new(5.0))
 		await frames(1)

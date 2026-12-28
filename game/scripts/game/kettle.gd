@@ -59,5 +59,9 @@ func _update_vitals(delta: float) -> void:
 		sprite.position.x = 0.0
 
 
+func _move() -> String:
+	return "blow" if state == State.WINDUP or state == State.OPEN else super()
+
+
 func debug_text() -> String:
 	return super() + ("\nCooling down" if state == State.DIZZY else "")

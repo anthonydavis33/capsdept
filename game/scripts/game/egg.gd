@@ -2,11 +2,6 @@ extends "res://scripts/game/lunger.gd"
 ## Headbutts you. Breaking its shell isn't enough: a yolk crawls out, and grows a new shell unless
 ## you finish it in time. Nothing carries over from one hit, so even a huge one only breaks the shell.
 
-const SHELL_ART := preload("res://art/characters/egg.png")
-const YOLK_ART := preload("res://art/characters/yolk.png")
-const SHELL_MIDDLE := -14.0
-const YOLK_MIDDLE := -4.0
-
 var is_yolk := false
 
 
@@ -37,7 +32,19 @@ func _become(yolk: bool, health: float) -> void:
 	is_yolk = yolk
 	vitals.max_health = roundf(health)
 	vitals.health = vitals.max_health
-	_wear(YOLK_ART if yolk else SHELL_ART, YOLK_MIDDLE if yolk else SHELL_MIDDLE)
+
+
+func head_row() -> int:
+	return int(_moves.yolk.row) if is_yolk else 0
+
+
+func _move() -> String:
+	return "yolk" if is_yolk else super()
+
+
+## It always wobbles, also when it's cornered.
+func _move_share(move: String) -> float:
+	return fmod(_move_time / _moves[move].seconds, 1.0) if move == "yolk" else super(move)
 
 
 ## Its new shell.

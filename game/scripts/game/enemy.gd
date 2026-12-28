@@ -125,12 +125,6 @@ func _set_size(size: float) -> void:
 	$DebugLabel.above = 30.0 * size + 10.0
 
 
-## Another picture, of another size. `middle` is how far from its position that is drawn.
-func _wear(picture: Texture2D, middle: float) -> void:
-	sprite.texture = picture
-	sprite.offset.y = middle
-
-
 ## For whatever rolls or spins: turns the picture round its middle instead of its feet.
 func _spin_in_place(angle: float) -> void:
 	var middle := sprite.offset * sprite.scale

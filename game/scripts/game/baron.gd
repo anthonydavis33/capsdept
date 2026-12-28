@@ -12,11 +12,16 @@ const LOCKED_COLOR := Color(1.0, 0.15, 0.1, 0.45)
 const ROLL_RADIUS := 22.0  # pixels. A bit more than his body, so he never sticks in a wall.
 const LONGEST := 2000.0
 const SPIN := 14.0
+const DRAWN := 0.5  # of his throw, when the corks fly
+const DRAW_SECONDS := 0.35
+const THROW_SECONDS := 0.4
+const SLUMP_SECONDS := 0.45
 const FLOOR_HALF := Vector2(18.0, 9.0) * 32.0
 
 var _line: PathLine
 var _way: PackedVector2Array  # in the world. He is on the way to the second one.
 var _turn := 0
+var _since_corks := THROW_SECONDS
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -119,6 +124,7 @@ func _spill() -> void:
 ## One at you, the others around you.
 func _throw_corks() -> void:
 	Feel.sound("throw", 0.8)
+	_since_corks = 0.0
 	var amount := int(_stats.corks) + (2 if angry else 0)
 	var turn := randf() * TAU
 	for i in amount:
@@ -139,8 +145,38 @@ func _cork_lands(centre: Vector2) -> void:
 
 func _update_vitals(delta: float) -> void:
 	var before := sprite.rotation
+	_since_corks += delta
 	super(delta)
 	if state == State.ROLL:
 		_spin_in_place(before + SPIN * delta * (1.0 if facing.x >= 0.0 else -1.0))
 	else:
 		sprite.position.x = 0.0
+
+
+## He already pulls his arm back while he waits, so throwing takes no longer than before.
+func _draws_back() -> bool:
+	return state == State.CHASE and _turn % 2 == 0 and _cooldown < DRAW_SECONDS and is_instance_valid(target) and global_position.distance_to(target.global_position) <= Data.pixels(_stats.attack_range)
+
+
+func _move() -> String:
+	match state:
+		State.WINDUP:
+			return "tuck"
+		State.ROLL:
+			return "barrel"
+		State.DIZZY:
+			return "slump"
+	return "throw" if _since_corks < THROW_SECONDS or _draws_back() else super()
+
+
+func _move_share(move: String) -> float:
+	match move:
+		"tuck":
+			return _windup_share()
+		"slump":
+			return (_stats.dizzy_seconds - _state_left) / SLUMP_SECONDS
+		"throw":
+			if _since_corks < THROW_SECONDS:
+				return lerpf(DRAWN, 1.0, _since_corks / THROW_SECONDS)
+			return (1.0 - _cooldown / DRAW_SECONDS) * DRAWN * 0.99
+	return super(move)
