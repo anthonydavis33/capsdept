@@ -30,7 +30,7 @@ func _draw() -> void:
 	if _who.vitals == null or _who.vitals.is_dead():
 		return
 	var sprite: Sprite2D = _who.sprite
-	var y := (sprite.offset.y - sprite.texture.get_height() / 2.0) * sprite.scale.y + 4.0
+	var y := (sprite.offset.y - sprite.texture.get_height() / sprite.vframes / 2.0) * sprite.scale.y + 4.0
 	if not only_effects:
 		if _who.is_weak():
 			_draw_stars(y + 4.0)

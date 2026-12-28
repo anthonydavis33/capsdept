@@ -247,7 +247,7 @@ func _walk(side: Vector2i) -> void:
 
 
 func _clear_shots() -> void:
-	for shot in get_tree().get_nodes_in_group("shots") + get_tree().get_nodes_in_group("effects"):
+	for shot in get_tree().get_nodes_in_group("shots") + get_tree().get_nodes_in_group("effects") + get_tree().get_nodes_in_group("puffs"):
 		shot.queue_free()
 
 

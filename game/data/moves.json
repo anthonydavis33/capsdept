@@ -74,5 +74,96 @@
 			"frames": 3,
 			"seconds": 0.3
 		}
+	},
+	"tomato": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 70
+		},
+		"tuck": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		},
+		"dizzy": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 1.0
+		},
+		"ball": {
+			"row": 25,
+			"frames": 1,
+			"seconds": 1
+		}
+	},
+	"carrot": {
+		"stuck": {
+			"row": 1,
+			"frames": 8,
+			"seconds": 0.8
+		}
+	},
+	"pea_pod": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 60
+		},
+		"birth": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 1.0
+		}
+	},
+	"pea": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 48
+		}
+	},
+	"chili": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 90
+		},
+		"pant": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		}
+	},
+	"honey": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 60
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.9
+		}
+	},
+	"sprout": {
+		"idle": {
+			"row": 1,
+			"frames": 8,
+			"seconds": 1.4
+		}
+	},
+	"beetrice": {
+		"idle": {
+			"row": 1,
+			"frames": 8,
+			"seconds": 1.6
+		},
+		"cast": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 1.3
+		}
 	}
 }

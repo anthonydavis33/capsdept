@@ -35,6 +35,11 @@ var _stats: Dictionary
 var _max_health: float
 var _damage: float
 var _size := 1.0
+var _kind: String
+var _moves: Dictionary  # its animations, if it has any
+var _move_shown := ""
+var _move_time := 0.0
+var _stride := 0.0  # how far it is through a step
 var _health_factor := 1.0
 var _fleeing := Vector2.ZERO
 var _stuck_left := 0.0  # seconds. It can still attack.
@@ -54,7 +59,9 @@ var _slide_crash: Callable  # (enemy), when it slides into a wall
 
 ## Call before adding the enemy to the tree.
 func setup(kind: String, health_factor: float, elite: bool = false) -> void:
+	_kind = kind
 	_stats = Data.balance.enemies[kind]
+	_moves = Data.moves.get(kind, {})
 	if _stats.get("always_same", false):  # neither depth nor elite rooms change it
 		health_factor = 1.0
 		elite = false
@@ -82,6 +89,8 @@ func _ready() -> void:
 		add_collision_exception_with(hedge)
 	_start(_max_health)
 	marker.visible = false
+	for move: Dictionary in _moves.values():
+		sprite.vframes += int(move.frames)
 	_set_size(_size)
 	died.connect(_burst)
 	var overhead := Overhead.new()
@@ -223,8 +232,42 @@ func _pace() -> float:
 	return 1.0 - vitals.stacks("chill") * Data.balance.effects.chill.slow
 
 
+## Which of its animations it shows now. It stands still in one it doesn't have.
+func _move() -> String:
+	return "walk" if velocity != Vector2.ZERO else "idle"
+
+
+## How far that is, from 0 to 1. Those with `pixels` go with its steps, the others loop.
+func _move_share(move: String) -> float:
+	return _stride if _moves[move].has("pixels") else fmod(_move_time / _moves[move].seconds, 1.0)
+
+
+## How much of a wind-up is over.
+func _windup_share() -> float:
+	return clampf(1.0 - _state_left / _stats.windup, 0.0, 1.0)
+
+
+func _animate(delta: float) -> void:
+	if is_frozen():
+		return
+	sprite.position.y = 0.0  # no need to hop
+	var move := _move()
+	_move_time = _move_time + delta if move == _move_shown else 0.0
+	_move_shown = move
+	if not _moves.has(move):
+		return
+	if _moves[move].has("pixels"):
+		_stride = fmod(_stride + velocity.length() * delta / (_moves[move].pixels * _size), 1.0)
+	sprite.frame = move_frame(_kind, move, _move_share(move), facing)
+
+
 func _update_vitals(delta: float) -> void:
+	var before := sprite.frame
 	super(delta)
+	if is_frozen():
+		sprite.frame = before
+	if not _moves.is_empty():
+		_animate(delta)
 	if is_frozen() and _flash <= 0.0:
 		sprite.modulate = FROZEN_COLOR
 	if vitals.protected and _flash <= 0.0:

@@ -373,6 +373,7 @@ func _dodge(direction: Vector2) -> void:
 	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
 	Feel.sound("dash")
+	Feel.effect("dust", self, Vector2(0, 10))
 	_dash_shots = int(run.twist("dessert", "dash_shot"))
 	var ghost_seconds := run.twist("dessert", "ghost")
 	if ghost_seconds > 0.0:

@@ -4,6 +4,11 @@ extends Node2D
 
 const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
+const Effect := preload("res://scripts/game/effect.gd")
+const FIRE := preload("res://art/effects/fire_blue.png")
+const PUDDLE := preload("res://art/effects/puddle.png")
+const FIRE_WIDTH := 36.0  # what of the picture burns, in pixels
+const PUDDLE_WIDTH := 58.0
 const FADE_SECONDS := 0.35
 const GROW_SECONDS := 0.12
 const PATCHES := "patches"
@@ -12,6 +17,7 @@ var touch: Callable  # (enemy)
 var again := INF  # seconds before it does it to the same enemy again
 var color := Color.WHITE
 var radius := 20.0
+var burning := false
 var _left: float
 var _time := 0.0
 var _touched: Dictionary[int, float] = {}  # enemy's instance id -> when
@@ -59,5 +65,9 @@ func _draw() -> void:
 	var size := radius * minf(0.4 + 0.6 * _time / GROW_SECONDS, 1.0)
 	var paint := color
 	paint.a *= clampf(_left / FADE_SECONDS, 0.0, 1.0)
-	draw_circle(Vector2.ZERO, size, paint)
-	draw_circle(Vector2(-size * 0.2, -size * 0.2), size * (0.5 + 0.06 * sin(_time * 7.0 + position.x)), Color(paint.lightened(0.35), paint.a * 0.8))
+	draw_circle(Vector2.ZERO, size, Color(paint, paint.a * 0.5))
+	var picture := FIRE if burning else PUDDLE
+	var part := Effect.loop_frame("fire" if burning else "puddle", picture, _time + absf(position.x + position.y) * 0.037)
+	var there := part.size * size * 2.0 / (FIRE_WIDTH if burning else PUDDLE_WIDTH)
+	var tint := Color(1, 1, 1, paint.a / color.a) if burning else Color(paint.lightened(0.2), minf(paint.a * 1.4, 1.0))
+	draw_texture_rect_region(picture, Rect2(-there * Vector2(0.5, 0.58 if burning else 0.5), there), part, tint)

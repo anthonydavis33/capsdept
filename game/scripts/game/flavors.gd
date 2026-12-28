@@ -172,7 +172,7 @@ func _acid_puddle(dish: String, form: String, rules: Dictionary, seconds: float,
 
 func _fire_patch(dish: String, form: String, rules: Dictionary, seconds: float, spot: Vector2, amount: float) -> void:
 	_patch(spot, seconds, _size(rules, form), FIRE, func(enemy: Node2D) -> void:
-		_hurt(dish, Hit.new(rules.damage, ["fire"] as Array[String]), enemy))
+		_hurt(dish, Hit.new(rules.damage, ["fire"] as Array[String]), enemy)).burning = true
 	var imps: Dictionary = Data.twists.specials.deviled_egg
 	if form == "eggs" and run.cooking.has_mix(dish, "deviled_egg") and get_tree().get_nodes_in_group(Imp.IMPS).size() < int(imps.most):
 		var imp := Imp.new()

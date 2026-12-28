@@ -1,7 +1,8 @@
 extends "res://scripts/game/enemy.gd"
 ## Beetrice's sprout. Once it has grown, it heals her until it's cut down.
 
-const DROP := Color(0.5, 1.0, 0.4, 0.9)
+const Effect := preload("res://scripts/game/effect.gd")
+const ORB := preload("res://art/effects/orb.png")
 const DROPS := 5
 
 var mother: Node2D
@@ -34,4 +35,6 @@ func _draw() -> void:
 	if not is_grown() or not is_instance_valid(mother):
 		return
 	for i in DROPS:
-		draw_circle(to_local(mother.global_position) * fmod(_age * 0.7 + float(i) / DROPS, 1.0), 3.0, DROP)
+		var spot := to_local(mother.global_position) * fmod(_age * 0.7 + float(i) / DROPS, 1.0)
+		var part := Effect.loop_frame("orb", ORB, _age + i * 0.1)
+		draw_texture_rect_region(ORB, Rect2((spot - part.size).round(), part.size * 2.0), part)

@@ -5,9 +5,13 @@ const Hit := preload("res://scripts/core/hit.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const HALF := Vector2(18.5, 9.5) * 32.0  # the floor
 const WARN := Color(1.0, 0.55, 0.1, 0.35)
-const ROOT := Color(0.55, 0.12, 0.3)
-const THORN := Color(0.85, 0.35, 0.55)
+const ROOT := Color(0.55, 0.12, 0.3, 0.35)
 const SHOWN_AFTER := 0.3
+const RISE := 0.06  # seconds
+const ART := preload("res://art/effects/roots.png")  # a few roots side by side
+const KINDS := 4
+const GAP := Vector2(36, 34)  # between two roots
+const STAGGER := 0.22  # of the gap, so they don't stand in lines
 
 var bands: Array[Rect2] = []
 var _target: Node2D
@@ -35,6 +39,7 @@ func setup(target: Node2D, damage: float, upright: bool, offset: int, width: flo
 func _ready() -> void:
 	add_to_group("shots")
 	z_index = -1
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func covers(spot: Vector2) -> bool:
@@ -61,9 +66,22 @@ func _draw() -> void:
 		for band in bands:
 			draw_rect(band, Color(WARN, WARN.a * (0.4 + 0.6 * share)))
 		return
-	var height := 26.0 * maxf(1.0 + _left / SHOWN_AFTER, 0.0) + 1.0
+	# Up at once, then slowly back down. Only what is above the ground is drawn.
+	var out := -_left
+	var share := minf(out / RISE, 1.0) if out < SHOWN_AFTER / 2.0 else maxf(2.0 * (1.0 - out / SHOWN_AFTER), 0.0)
+	var size := Vector2(ART.get_width() / KINDS, roundf(ART.get_height() * share))
 	for band in bands:
-		draw_rect(band, Color(ROOT, 0.3))
-		for x in range(int(band.position.x) + 12, int(band.end.x), 26):
-			for y in range(int(band.position.y) + 20, int(band.end.y) + 4, 30):
-				draw_colored_polygon(PackedVector2Array([Vector2(x - 6, y), Vector2(x + 6, y), Vector2(x + 3, y - height)]), ROOT if (x + y) % 4 == 0 else THORN)
+		draw_rect(band, ROOT)
+		_draw_roots(band, size)
+
+
+## Every foot is inside the band. Tips stick out a little at the top.
+func _draw_roots(band: Rect2, size: Vector2) -> void:
+	var across := floori(band.size.x / GAP.x)
+	var down := maxi(roundi(band.size.y / GAP.y), 1)
+	for y in range(down - 1, -1, -1):  # those behind first
+		var aside := 0.5 + (STAGGER if y % 2 == 0 else -STAGGER)
+		for x in across:
+			var pick := posmod(x * 7 + y * 5 + int(band.position.x), KINDS)
+			var foot := Vector2(band.position.x + band.size.x * (x + aside) / across, band.end.y - 2.0 - y * GAP.y)
+			draw_texture_rect_region(ART, Rect2((foot - Vector2(size.x / 2.0, size.y)).round(), size), Rect2(pick * size.x, 0, size.x, size.y))

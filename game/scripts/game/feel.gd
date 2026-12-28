@@ -7,6 +7,8 @@ extends Node
 const Data := preload("res://scripts/core/data.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const Burst := preload("res://scripts/game/burst.gd")
+const Effect := preload("res://scripts/game/effect.gd")
+const CHEST := Vector2(0, -14)
 const FROZEN_SPEED := 0.02
 const SOUND_PLAYERS := 12
 const SAME_SOUND_GAP := 30  # milliseconds, so hitting a group isn't five sounds at once
@@ -89,6 +91,15 @@ static func _jolt(what: String, share: float = 1.0) -> void:
 	_running._shake = maxf(_running._shake, Data.feel.shake_pixels[what] * share)
 
 
+## Plays a picture from data/effects.json next to someone, in the room.
+static func effect(id: String, who: Node2D, beside: Vector2 = Vector2.ZERO, paint: Color = Color.WHITE, angle: float = 0.0, size: float = 1.0) -> void:
+	if not _active() or not who.is_inside_tree():
+		return
+	var picture := Effect.new()
+	picture.setup(id, who.position + beside, paint, angle, size)
+	who.get_parent().add_child(picture)
+
+
 ## The edge of the screen stays red while you're badly hurt. Share is of your health.
 static func badly_hurt(share: float) -> void:
 	if is_instance_valid(_running):
@@ -118,6 +129,7 @@ static func landed(victim: Node2D, damage: float, hit: Hit) -> void:
 	var light: float = Data.feel.freeze_from_weight
 	if hit.weight > light:
 		_jolt("heaviest_hit", (hit.weight - light) / (1.0 - light))
+	effect("spark", victim, CHEST + Vector2(randf_range(-6.0, 6.0), 3.0), CRIT_COLOR if hit.crit else Color.WHITE, randf() * TAU, 0.8 + 0.6 * hit.weight)
 	sound("heavy_hit" if hit.weight >= Data.feel.heavy_from_weight else "hit")
 	number(victim, damage, CRIT_COLOR if hit.crit else NUMBER_COLOR, 26 if hit.crit else 18 + roundi(6.0 * hit.weight))
 

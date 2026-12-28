@@ -27,6 +27,7 @@ const PRIMARY := "main_dish"
 const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
 const GHOST_SWING_COLOR := Color(0.6, 0.6, 1.0, 0.35)
 const SWING_SHOWN := 0.12
+const SLASH_REACH := 45.0  # of the picture, from who swings
 const FLOOR_HALF := Vector2(18.4, 9.4)  # tiles from the middle of the room that a bomb can reach
 const CHEST := Vector2(0, -12)  # where shots seem to come from. Positions are at the feet.
 const RICOCHET_COLOR := Color(1.0, 0.95, 0.5)
@@ -202,6 +203,7 @@ func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: 
 		var direction := aim.rotated(angle)
 		var centre := who.global_position + direction * Data.pixels(weapon.forward)
 		_show_swing(centre, Data.pixels(weapon.radius), SWING_COLOR if who == player else GHOST_SWING_COLOR)
+		Feel.effect("slash", who, CHEST, Color.WHITE if who == player else GHOST_SWING_COLOR, direction.angle(), Data.pixels(weapon.forward + weapon.radius) / SLASH_REACH)
 		for enemy in player._fighters_seen_from(who.global_position, centre, Data.pixels(weapon.radius), Fighter.ENEMY_LAYER):
 			if enemy not in hit_already:
 				hit_already.append(enemy)
@@ -213,7 +215,7 @@ func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: 
 func _show_swing(centre: Vector2, radius: float, color: Color) -> void:
 	var marker := SwingMarker.new()
 	marker.radius = radius
-	marker.color = color
+	marker.color = Color(color, color.a * 0.3)
 	marker.z_index = -1
 	marker.position = centre
 	marker.add_to_group("shots")  # cleared along with them

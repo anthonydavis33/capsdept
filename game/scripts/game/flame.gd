@@ -2,6 +2,11 @@ extends Node2D
 ## A patch of burning floor, or anything else on it that hurts you. Small and harmless at first, so you see it coming.
 
 const Hit := preload("res://scripts/core/hit.gd")
+const Effect := preload("res://scripts/game/effect.gd")
+const FIRE := preload("res://art/effects/fire.png")
+const PUDDLE := preload("res://art/effects/puddle.png")
+const FIRE_WIDTH := 36.0  # what of the picture burns, in pixels
+const PUDDLE_WIDTH := 58.0
 const OUTSIDE := Color(1.0, 0.35, 0.08, 0.75)
 const INSIDE := Color(1.0, 0.8, 0.3, 0.85)
 const FADE_SECONDS := 0.4
@@ -49,6 +54,16 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	var size := _radius * minf(minf(0.35 + 0.65 * _time / _grows, 1.0), _left / FADE_SECONDS)
 	size *= 1.0 + 0.08 * sin(_time * 17.0 + position.x)
-	draw_circle(Vector2.ZERO, size, outside)
-	if _time >= _grows:
-		draw_circle(Vector2(0, 2), size * 0.55, inside)
+	var time := _time + absf(position.x + position.y) * 0.037  # so they don't all flicker alike
+	if outside != OUTSIDE:
+		draw_circle(Vector2.ZERO, size, Color(outside, outside.a * 0.5))
+		_draw_loop("puddle", PUDDLE, time, size * 2.0 / PUDDLE_WIDTH, 0.5, outside if _time < _grows else inside)
+		return
+	draw_circle(Vector2.ZERO, size, Color(outside, 0.3))
+	_draw_loop("fire", FIRE, time, size * 2.0 / FIRE_WIDTH, 0.58, Color.WHITE if _time >= _grows else Color(1, 1, 1, 0.65))
+
+
+## `foot` is how far down the picture its middle on the floor is.
+func _draw_loop(id: String, picture: Texture2D, time: float, size: float, foot: float, paint: Color) -> void:
+	var part := Effect.loop_frame(id, picture, time)
+	draw_texture_rect_region(picture, Rect2(-part.size * size * Vector2(0.5, foot), part.size * size), part, paint)

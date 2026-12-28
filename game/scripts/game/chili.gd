@@ -51,6 +51,10 @@ func _leave_flame() -> void:
 	get_parent().add_child(flame)
 
 
+func _move() -> String:
+	return "pant" if state == State.OPEN else super()
+
+
 func is_weak() -> bool:
 	return state == State.OPEN
 

@@ -4,10 +4,14 @@ extends "res://scripts/game/miniboss.gd"
 ## the rows in between follow right after.
 
 const Roots := preload("res://scripts/game/roots.gd")
+const SLAMMED := 0.625  # of her animation is over when her hands are down
+const RISE_SECONDS := 0.4  # for the rest
 const SPROUT_TILES: Array[Vector2] = [Vector2(-13, -6), Vector2(0, -7), Vector2(13, -6), Vector2(-13, 6), Vector2(0, 7), Vector2(13, 6)]
 
 var sprouts: Array = []
 var _turn := 0
+var _cast_time := INF  # since she began to raise her arms
+var _slam_after := 0.0
 
 
 func _act(to_target: Vector2, _delta: float) -> void:
@@ -23,7 +27,30 @@ func _act(to_target: Vector2, _delta: float) -> void:
 	_turn += 1
 
 
+func _cast(seconds: float) -> void:
+	_cast_time = 0.0
+	_slam_after = seconds
+
+
+func _update_vitals(delta: float) -> void:
+	_cast_time += delta
+	super(delta)
+
+
+func _move() -> String:
+	return "cast" if _cast_time < _slam_after + RISE_SECONDS else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "cast":
+		return super(move)
+	if _cast_time < _slam_after:
+		return SLAMMED * _cast_time / _slam_after
+	return lerpf(SLAMMED, 1.0, (_cast_time - _slam_after) / RISE_SECONDS)
+
+
 func _send_roots(upright: bool) -> void:
+	_cast(_stats.windup)
 	var first := randi() % 2
 	_add_roots(upright, first, _stats.windup)
 	if angry:
@@ -41,6 +68,7 @@ func _add_roots(upright: bool, offset: int, seconds: float) -> void:
 
 func _plant() -> void:
 	Feel.sound("throw", 0.6)
+	_cast(0.3)
 	var spots := SPROUT_TILES.duplicate()
 	spots.shuffle()
 	for spot: Vector2 in spots:

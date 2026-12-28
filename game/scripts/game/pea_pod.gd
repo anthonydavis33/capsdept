@@ -2,10 +2,12 @@ extends "res://scripts/game/enemy.gd"
 ## Keeps away from you and lets out peas every few seconds, up to a limit. They die with it,
 ## so push through them to the pod.
 
-const SWELL := 0.25
+const PUSHED := 0.6  # of its animation is over when the peas come out
+const SAG_SECONDS := 0.35  # for the rest
 const FLING := 120.0  # pixels per second, so they spread out
 
 var _out := 0  # peas alive
+var _sag_left := 0.0
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -17,9 +19,8 @@ func _act(to_target: Vector2, delta: float) -> void:
 			state = State.WINDUP
 			_state_left = _stats.windup
 	elif state == State.WINDUP:
-		sprite.scale = Vector2.ONE * _size * (1.0 + SWELL * (1.0 - _state_left / _stats.windup))
 		if _state_left <= 0.0:
-			sprite.scale = Vector2.ONE * _size
+			_sag_left = SAG_SECONDS
 			state = State.CHASE
 			_cooldown = _stats.attack_interval
 			_let_out(to_target)
@@ -39,6 +40,21 @@ func _let_out(to_target: Vector2) -> void:
 
 func _on_pea_died() -> void:
 	_out -= 1
+
+
+func _update_vitals(delta: float) -> void:
+	_sag_left = maxf(_sag_left - delta, 0.0)
+	super(delta)
+
+
+func _move() -> String:
+	return "birth" if state == State.WINDUP or _sag_left > 0.0 else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "birth":
+		return super(move)
+	return _windup_share() * PUSHED if state == State.WINDUP else lerpf(1.0, PUSHED, _sag_left / SAG_SECONDS)
 
 
 func debug_text() -> String:

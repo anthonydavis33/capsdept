@@ -160,6 +160,7 @@ func _test_animations() -> void:
 	for chef: String in Data.chefs:
 		main.run.choose_chef(chef)
 		await _test_moves(chef)
+	await _test_enemy_moves()
 	main.run.choose_chef("button")
 
 
@@ -243,3 +244,35 @@ func _take_pictures() -> void:
 	main._start_plan(plan, FloorPlan.ENTRANCE)
 	await frames(10)
 	await shot("g_safe_home")
+
+
+## Every animation is on its sheet, and an enemy shows the one for what it does.
+func _test_enemy_moves() -> void:
+	for kind: String in Data.moves:
+		if kind not in Data.balance.enemies:
+			continue
+		var enemy := await new_enemy(spot(8, 0), kind)
+		var rows := 1
+		for move: String in Data.moves[kind]:
+			check(int(Data.moves[kind][move].row) == rows, "%s: %s comes next" % [kind, move])
+			rows += int(Data.moves[kind][move].frames)
+		check(enemy.sprite.vframes == rows and enemy.sprite.texture.get_height() * Fighter.DIRECTIONS == enemy.sprite.texture.get_width() * rows, kind + " has square frames, all in use")
+	for id: String in Data.effects:
+		var picture: Texture2D = load("res://art/effects/%s.png" % id)
+		check(picture != null and picture.get_width() % int(Data.effects[id].frames) == 0, id + " has all its frames")
+	main.player.global_position = spot(-8, 0)
+	var tomato := await new_enemy(spot(-3, 0))
+	tomato._cooldown = 0.0
+	var seen := {}
+	for i in 400:
+		var row: int = tomato.sprite.frame / Fighter.DIRECTIONS
+		for move: String in Data.moves.tomato:
+			if row >= Data.moves.tomato[move].row and row < Data.moves.tomato[move].row + Data.moves.tomato[move].frames:
+				seen[move] = true
+		if tomato.state == Enemy.State.ROLL:
+			main.player.global_position = spot(-8, 4)  # out of its way, so it crashes
+		if seen.has("dizzy"):
+			break
+		await frames(1)
+	check(seen.has("tuck") and seen.has("ball") and seen.has("dizzy"), "a tomato curls up, rolls and gets dizzy (%s)" % [seen.keys()])
+	await clear_enemy()

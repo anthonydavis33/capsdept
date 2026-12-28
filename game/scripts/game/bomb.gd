@@ -6,7 +6,9 @@ const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const ARC := 52.0  # pixels
 const BLAST_SHOWN := 0.18
 const TARGET_COLOR := Color(1.0, 0.85, 0.4, 0.25)
-const BLAST_COLOR := Color(1.0, 0.5, 0.15, 0.75)
+const BLAST_COLOR := Color(1.0, 0.5, 0.15, 0.3)
+const Feel := preload("res://scripts/game/feel.gd")
+const BOOM_RADIUS := 35.0  # of the picture
 
 var _from: Vector2  # from the target
 var _seconds: float
@@ -39,6 +41,7 @@ func _physics_process(delta: float) -> void:
 		_landed = true
 		$Sprite.visible = false
 		$Marker.color = BLAST_COLOR
+		Feel.effect("boom", self, Vector2.ZERO, Color.WHITE, 0.0, $Marker.radius / BOOM_RADIUS)
 		_explode.call(global_position)
 	if _time >= _seconds + BLAST_SHOWN:
 		queue_free()

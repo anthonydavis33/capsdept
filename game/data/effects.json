@@ -1,0 +1,90 @@
+{
+	"boom": {
+		"frames": 8,
+		"seconds": 0.45,
+		"middle": [
+			50,
+			50
+		]
+	},
+	"spark": {
+		"frames": 4,
+		"seconds": 0.2,
+		"middle": [
+			24,
+			24
+		]
+	},
+	"dust": {
+		"frames": 6,
+		"seconds": 0.4,
+		"middle": [
+			20,
+			14
+		]
+	},
+	"orb": {
+		"frames": 6,
+		"seconds": 0.5,
+		"middle": [
+			14,
+			14
+		]
+	},
+	"slash": {
+		"frames": 4,
+		"seconds": 0.18,
+		"middle": [
+			-16,
+			34
+		]
+	},
+	"mound": {
+		"frames": 8,
+		"seconds": 0.6,
+		"middle": [
+			28,
+			32
+		]
+	},
+	"puddle": {
+		"frames": 8,
+		"seconds": 1.2,
+		"middle": [
+			32,
+			24
+		]
+	},
+	"dirt": {
+		"frames": 8,
+		"seconds": 0.5,
+		"middle": [
+			56,
+			82
+		]
+	},
+	"splash": {
+		"frames": 7,
+		"seconds": 0.4,
+		"middle": [
+			60,
+			56
+		]
+	},
+	"fire": {
+		"frames": 8,
+		"seconds": 0.7,
+		"middle": [
+			28,
+			45
+		]
+	},
+	"fire_blue": {
+		"frames": 8,
+		"seconds": 0.7,
+		"middle": [
+			28,
+			45
+		]
+	}
+}

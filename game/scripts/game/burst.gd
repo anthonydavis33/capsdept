@@ -2,11 +2,13 @@ extends Node2D
 ## What is left of a defeated enemy: it's knocked away, then bursts into bits.
 
 const Data := preload("res://scripts/core/data.gd")
-const BITS := 26
-const BIT_SIZE := 9.0
+const Effect := preload("res://scripts/game/effect.gd")
+const BITS := 12
+const BIT_SIZE := 5.0
 const BIT_SECONDS := 0.45
 
 var _sprite := Sprite2D.new()
+var _splash := Effect.new()
 var _bits := CPUParticles2D.new()
 var _velocity: Vector2
 var _time := 0.0
@@ -15,7 +17,7 @@ var _time := 0.0
 ## Call before adding the burst to the tree. Copies how the enemy looked.
 func setup(from: Sprite2D, direction: Vector2, color: Color) -> void:
 	add_to_group("effects")
-	for property: String in ["texture", "hframes", "frame", "offset", "flip_h", "scale"]:
+	for property: String in ["texture", "hframes", "vframes", "frame", "offset", "flip_h", "scale"]:
 		_sprite.set(property, from.get(property))
 	_velocity = direction * Data.pixels(Data.feel.kill_fly_distance) / Data.feel.kill_fly_seconds
 	_bits.emitting = false
@@ -34,6 +36,10 @@ func setup(from: Sprite2D, direction: Vector2, color: Color) -> void:
 	_bits.position = Vector2(0, -12)
 	add_child(_sprite)
 	add_child(_bits)
+	_splash.setup("splash", Vector2(0, -12), color.lightened(0.15), 0.0, clampf(from.scale.x * from.texture.get_width() / from.hframes / 60.0, 0.6, 2.0))
+	_splash.visible = false
+	_splash.set_process(false)
+	add_child(_splash)
 
 
 func _process(delta: float) -> void:
@@ -44,5 +50,7 @@ func _process(delta: float) -> void:
 		if _time >= Data.feel.kill_fly_seconds:
 			_sprite.visible = false
 			_bits.emitting = true
+			_splash.visible = true
+			_splash.set_process(true)
 	elif _time >= Data.feel.kill_fly_seconds + BIT_SECONDS + 0.1:
 		queue_free()

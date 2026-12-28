@@ -93,7 +93,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Enemies are about 45 pixels tall and the chefs about 65, and all face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Only the chefs are animated: they breathe, run, dash and flinch. There is base art for one more biome, the Freezer, which nothing in the game uses yet: see enemy-ideas.md.
 - Six mushrooms eat in the kitchen and give tips. You can't play as them.
 - Safe rooms use the kitchen tiles, so they feel like a bit of home.
-- **Art in the old style is a stand-in.** The Garden, the mushroom ring and the three tall chefs have the approved look, and the rest follows biome by biome: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
+- **Art in the old style is a stand-in.** The Garden with its enemies and Beetrice, the mushroom ring and the three tall chefs have the approved look, and the rest follows biome by biome: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
 
 **A run**
 - The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the big door to the Critic is at the top, open from the first run.

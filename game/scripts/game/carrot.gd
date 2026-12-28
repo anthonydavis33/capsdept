@@ -2,11 +2,11 @@ extends "res://scripts/game/enemy.gd"
 ## Digs after you, and nothing can touch it down there. You see the dirt move, then the floor
 ## cracks where you stand. It bursts out there and is stuck for a moment, so you choose the place.
 
-const DIRT := Color(0.36, 0.23, 0.15)
-const DIRT_LIGHT := Color(0.5, 0.34, 0.22)
+const Effect := preload("res://scripts/game/effect.gd")
+const MOUND := preload("res://art/effects/mound.png")
 const CRACK_COLOR := Color(0.9, 0.4, 0.1, 0.4)
-const TRAIL := 9
-const TRAIL_GAP := 7.0  # pixels
+const TRAIL := 5
+const TRAIL_GAP := 13.0  # pixels
 
 var _spot := Vector2.ZERO  # where it comes up
 var _dug := 0.0  # seconds
@@ -59,6 +59,7 @@ func _crack(spot: Vector2) -> void:
 
 func _burst_out() -> void:
 	Feel.sound("explode", 1.4)
+	Feel.effect("dirt", self, Vector2(0, 4))
 	velocity = Vector2.ZERO
 	state = State.OPEN
 	_state_left = _stats.stuck_seconds
@@ -87,10 +88,19 @@ func _update_vitals(delta: float) -> void:
 func _draw() -> void:
 	if not is_under():
 		return
-	for i in _trail.size():
-		draw_circle(_trail[i] - global_position, lerpf(8.0, 3.0, float(i) / TRAIL), DIRT)
-	draw_circle(Vector2.ZERO, 10.0, DIRT)
-	draw_circle(Vector2(-2, -3), 5.0, DIRT_LIGHT)
+	for i in range(_trail.size() - 1, -1, -1):  # small heaps behind it
+		_draw_mound(_trail[i] - global_position, lerpf(0.45, 0.2, float(i) / TRAIL), 0.0)
+	_draw_mound(Vector2.ZERO, 0.7, _dug)
+
+
+func _draw_mound(spot: Vector2, size: float, time: float) -> void:
+	var part := Effect.loop_frame("mound", MOUND, time)
+	var there := part.size * size
+	draw_texture_rect_region(MOUND, Rect2(spot - there * Vector2(0.5, 0.65), there), part)
+
+
+func _move() -> String:
+	return "stuck" if state == State.OPEN else super()
 
 
 func is_weak() -> bool:

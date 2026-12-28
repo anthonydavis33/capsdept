@@ -6,11 +6,16 @@ const LOCKED_COLOR := Color(1.0, 0.15, 0.1, 0.5)
 const SPIN := 16.0  # radians per second
 const HEAD_ON := -0.5  # how squarely it must hit something to crash rather than glance off
 const TOO_LONG := 3.0  # seconds, in case it ever gets stuck
-const CENTRE := Vector2(0, -11)
+const BALL := Vector2(0, -12)  # its middle while it rolls
+const DUST_GAP := 0.09  # seconds
 
 var _direction := Vector2.RIGHT
 var _has_hit := false  # one try per roll
+var _dust_wait := 0.0
 var _started := false  # collisions from before the roll don't count
+
+
+@onready var _standing: Vector2 = sprite.offset
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -73,6 +78,7 @@ func _keep_rolling() -> void:
 
 func _crash() -> void:
 	Feel.crashed()
+	Feel.effect("dust", self, _direction * 14.0, Color.WHITE, 0.0, 1.5)
 	_rest(0.0)
 	state = State.DIZZY
 	_state_left = _stats.dizzy_seconds
@@ -93,16 +99,34 @@ func take_hit(hit: Hit) -> float:
 
 func _update_vitals(delta: float) -> void:
 	super(delta)
-	# Spins around its middle while rolling, and sways while dizzy.
+	# Spins around its middle while rolling.
 	var rolling := state == State.ROLL
-	sprite.offset = Vector2.ZERO if rolling else CENTRE
+	sprite.offset = Vector2.ZERO if rolling else _standing
 	if rolling:
-		sprite.position = CENTRE * _size
+		sprite.position = BALL * _size
 		sprite.rotation += SPIN * delta * (1.0 if _direction.x >= 0.0 else -1.0)
-	elif state == State.DIZZY:
-		sprite.rotation = 0.3 * sin(_state_left * 9.0)
+		_dust_wait -= delta
+		if _dust_wait <= 0.0:
+			_dust_wait = DUST_GAP
+			Feel.effect("dust", self, -_direction * 16.0 + Vector2(0, 8))
 	else:
+		sprite.position.x = 0.0
 		sprite.rotation = 0.0
+
+
+func _move() -> String:
+	match state:
+		State.WINDUP:
+			return "tuck"
+		State.ROLL:
+			return "ball"
+		State.DIZZY:
+			return "dizzy"
+	return super()
+
+
+func _move_share(move: String) -> float:
+	return _windup_share() if move == "tuck" else super(move)
 
 
 func debug_text() -> String:

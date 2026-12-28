@@ -24,7 +24,8 @@ static var spores: Dictionary = _read("spores")
 static var opening: Dictionary = _read("opening")  # the first night, see FloorPlan.first_night
 static var tiles: Dictionary = _read("tiles")  # which picture of a tile set fits where, see room_art.gd
 static var grown: Dictionary = _read("grown")  # rooms with high ground, in letters, see room.gd
-static var moves: Dictionary = _read("moves")  # where the animations of a chef are on their sheet, see fighter.gd
+static var moves: Dictionary = _read("moves")  # where the animations of a chef or enemy are on their sheet, see fighter.gd
+static var effects: Dictionary = _read("effects")  # pictures that move, see effect.gd
 static var slots: Array[String] = _all_slots()
 
 
