@@ -9,9 +9,15 @@ const WHIRL := Color(0.25, 0.6, 0.95, 0.4)
 const SLAM := Color(1.0, 0.2, 0.15, 0.5)
 const ANGRY_PULL := 1.25
 const LAST_WARNING := 0.4
+const RAISED := 0.5  # of his slam, when his arms are up
+const RAISE_SECONDS := 0.8
+const SMASH_SECONDS := 0.25
+const GATHERED := 5.0 / 8.0  # of his ink, when it flies
+const FLING_SECONDS := 0.3
 
 var _pulling := false
 var _turn := 0
+var _since_ink := FLING_SECONDS
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -70,6 +76,7 @@ func _slam() -> void:
 
 func _spray() -> void:
 	Feel.sound("throw", 0.6)
+	_since_ink = 0.0
 	for i in _shots():
 		var direction := Vector2.from_angle(marker.rotation + deg_to_rad(_stats.ink_degrees) * (i / (_shots() - 1.0) - 0.5))
 		var shot: Shot = SHOT_SCENE.instantiate()
@@ -78,3 +85,27 @@ func _spray() -> void:
 		shot.texture = INK
 		shot.position = position
 		get_parent().add_child(shot)
+
+
+func _update_vitals(delta: float) -> void:
+	_since_ink += delta
+	super(delta)
+
+
+func _move() -> String:
+	if state == State.WINDUP:
+		return "slam" if _pulling else "ink"
+	if state == State.DIZZY:
+		return "slam" if _stats.dizzy_seconds - _state_left < SMASH_SECONDS else "stuck"
+	return "ink" if _since_ink < FLING_SECONDS else super()
+
+
+func _move_share(move: String) -> float:
+	match move:
+		"slam":
+			if state == State.WINDUP:
+				return minf((_stats.pull_seconds - _state_left) / RAISE_SECONDS, 0.99) * RAISED
+			return lerpf(RAISED, 1.0, (_stats.dizzy_seconds - _state_left) / SMASH_SECONDS)
+		"ink":
+			return _windup_share() * GATHERED * 0.99 if state == State.WINDUP else lerpf(GATHERED, 1.0, _since_ink / FLING_SECONDS)
+	return super(move)

@@ -5,6 +5,7 @@ extends "res://tests/scene_test.gd"
 const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
 const SAVE := "user://test_garden.json"
+const SHOW := ["crab", "clam", "popcorn", "lemon", "pufferfish", "calamari"]
 
 
 func _run() -> void:
@@ -275,4 +276,29 @@ func _test_enemy_moves() -> void:
 			break
 		await frames(1)
 	check(seen.has("tuck") and seen.has("ball") and seen.has("dizzy"), "a tomato curls up, rolls and gets dizzy (%s)" % [seen.keys()])
+	await clear_enemy()
+	for kind: String in SHOW:
+		await _test_shows_all(kind)
+
+
+## In a fight, an enemy shows each of its movements.
+func _test_shows_all(kind: String) -> void:
+	main.player.global_position = spot(-8, 0)
+	var enemy := await new_enemy(spot(-4, 0), kind)
+	enemy._cooldown = 0.0
+	var seen := {}
+	for i in 1200:
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or seen.size() == Data.moves[kind].size():
+			break
+		var row: int = enemy.sprite.frame / Fighter.DIRECTIONS
+		for move: String in Data.moves[kind]:
+			if row >= Data.moves[kind][move].row and row < Data.moves[kind][move].row + Data.moves[kind][move].frames:
+				seen[move] = true
+		main.player.vitals.heal(1000.0)
+		if kind == "lemon" and seen.has("throw"):
+			main.player.global_position = enemy.global_position + Vector2(-60, 0)  # it backs away
+		if kind == "pufferfish" and i % 10 == 9 and seen.has("walk"):
+			enemy.take_hit(Hit.new(5.0))
+		await frames(1)
+	check(seen.size() == Data.moves[kind].size(), "%s shows all its movements (%s)" % [kind, seen.keys()])
 	await clear_enemy()

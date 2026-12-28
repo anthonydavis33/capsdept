@@ -165,5 +165,87 @@
 			"frames": 8,
 			"seconds": 1.3
 		}
+	},
+	"crab": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 55
+		},
+		"snap": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 1.0
+		}
+	},
+	"clam": {
+		"open": {
+			"row": 1,
+			"frames": 6,
+			"seconds": 0.3
+		}
+	},
+	"popcorn": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 80
+		},
+		"swell": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.9
+		}
+	},
+	"lemon": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 60
+		},
+		"throw": {
+			"row": 9,
+			"frames": 7,
+			"seconds": 0.6
+		}
+	},
+	"pufferfish": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 45
+		},
+		"puffed": {
+			"row": 9,
+			"frames": 1,
+			"seconds": 1
+		},
+		"flat": {
+			"row": 10,
+			"frames": 6,
+			"seconds": 0.4
+		}
+	},
+	"calamari": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 95
+		},
+		"ink": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.9
+		},
+		"slam": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 1.0
+		},
+		"stuck": {
+			"row": 25,
+			"frames": 8,
+			"seconds": 1.1
+		}
 	}
 }

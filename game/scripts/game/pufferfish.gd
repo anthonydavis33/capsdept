@@ -4,17 +4,15 @@ extends "res://scripts/game/enemy.gd"
 
 const Shot := preload("res://scripts/game/shot.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
-const CALM_ART := preload("res://art/characters/pufferfish.png")
-const PUFFED_ART := preload("res://art/characters/pufferfish_puffed.png")
-const CALM_MIDDLE := -14.0
-const PUFFED_MIDDLE := -26.0
 const PUFFS_FROM := 0.75  # how large the puffed up one starts
 const PER_HIT := 0.13
+const FLAT_SECONDS := 0.3
 const ANGRY := Color(1.7, 0.85, 0.75)
 const SPIKE_COLOR := Color(1.0, 0.75, 0.35)
 
 var anger := 0  # hits in a row
 var _calm_in := 0.0
+var _was_puffed := false
 
 
 func take_hit(hit: Hit) -> float:
@@ -69,16 +67,26 @@ func _update_vitals(delta: float) -> void:
 			anger = 0
 	var size := 1.0 + PER_HIT * anger
 	var puffed := state == State.WINDUP
-	if puffed != (sprite.texture == PUFFED_ART):
-		_wear(PUFFED_ART if puffed else CALM_ART, PUFFED_MIDDLE if puffed else CALM_MIDDLE)
+	if puffed != _was_puffed:
 		sprite.scale = Vector2.ONE * _size * (PUFFS_FROM if puffed else 1.0)
-	if puffed:
+		_was_puffed = puffed
+	if state in [State.WINDUP, State.OPEN]:
 		size = 1.0
-	elif state == State.OPEN:
-		size = 0.8
 	sprite.scale = sprite.scale.move_toward(Vector2.ONE * _size * size, 5.0 * delta)
 	if _flash <= 0.0:
 		sprite.modulate *= Color.WHITE.lerp(ANGRY, minf(anger / float(_stats.hits), 1.0))
+
+
+func _move() -> String:
+	return "puffed" if state == State.WINDUP else "flat" if state == State.OPEN else super()
+
+
+## Lies there breathing once the air is out.
+func _move_share(move: String) -> float:
+	if move != "flat":
+		return super(move)
+	var time: float = _stats.flat_seconds - _state_left
+	return time / FLAT_SECONDS if time < FLAT_SECONDS else 0.8 + 0.2 * sin((time - FLAT_SECONDS) * 7.0 + PI / 2.0)
 
 
 func is_weak() -> bool:

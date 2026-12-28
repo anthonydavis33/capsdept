@@ -4,9 +4,10 @@ extends "res://scripts/game/enemy.gd"
 
 const Shot := preload("res://scripts/game/shot.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
-const SHUT_ART := preload("res://art/characters/clam.png")
-const OPEN_ART := preload("res://art/characters/clam_open.png")
+const GAPE_SECONDS := 0.25
 const PEARL_RADIUS := 9.0
+
+var _gape := 0.0  # how far open it looks
 
 
 func _is_open() -> bool:
@@ -57,8 +58,17 @@ func _make_room() -> void:
 
 
 func _update_vitals(delta: float) -> void:
+	if not is_frozen():
+		_gape = move_toward(_gape, 1.0 if _is_open() else 0.0, delta / GAPE_SECONDS)
 	super(delta)
-	sprite.texture = OPEN_ART if _is_open() else SHUT_ART
+
+
+func _move() -> String:
+	return "open" if _gape > 0.0 else super()
+
+
+func _move_share(move: String) -> float:
+	return _gape if move == "open" else super(move)
 
 
 func debug_text() -> String:

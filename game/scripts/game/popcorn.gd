@@ -4,7 +4,7 @@ extends "res://scripts/game/enemy.gd"
 
 const Bomb := preload("res://scripts/game/bomb.gd")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
-const SWELL := 0.45
+const SWELL := 0.2  # on top of its picture, which swells too
 const HOT := Color(1.8, 0.7, 0.4)
 const POP_COLOR := Color(1.0, 0.35, 0.1, 0.35)
 
@@ -60,6 +60,14 @@ func _show_blast() -> void:
 	blast.setup(position, 0.001, Data.pixels(_stats.pop_radius), func(_centre: Vector2) -> void: pass)
 	blast.get_node("Sprite").visible = false
 	get_parent().add_child(blast)
+
+
+func _move() -> String:
+	return "swell" if state == State.WINDUP else super()
+
+
+func _move_share(move: String) -> float:
+	return 1.0 - _state_left / _fuse if move == "swell" else super(move)
 
 
 func _update_vitals(delta: float) -> void:

@@ -5,6 +5,8 @@ extends "res://scripts/game/enemy.gd"
 const GUARD_COLOR := Color(1.0, 0.85, 0.6, 0.9)
 const GUARD_DISTANCE := 27.0
 const OPEN_COLOR := Color(1.25, 1.1, 0.9)
+const RAISED := 3.0 / 8.0  # of its snap, when the claw is up
+const SNAP_SECONDS := 0.4
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -61,6 +63,18 @@ func _draw() -> void:
 	if state != State.OPEN:
 		var half := deg_to_rad(_stats.guard_degrees / 2.0)
 		draw_arc(Vector2.ZERO, GUARD_DISTANCE * _size, facing.angle() - half, facing.angle() + half, 16, GUARD_COLOR, 3.0)
+
+
+func _move() -> String:
+	return "snap" if state == State.WINDUP or state == State.OPEN else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "snap":
+		return super(move)
+	if state == State.WINDUP:
+		return _windup_share() * RAISED * 0.99
+	return lerpf(RAISED, 1.0, minf((_stats.open_seconds - _state_left) / SNAP_SECONDS, 1.0))
 
 
 func is_weak() -> bool:
