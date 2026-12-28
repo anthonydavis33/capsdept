@@ -5,12 +5,15 @@ extends PanelContainer
 const Data := preload("res://scripts/core/data.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
 
-const EMPTY := Color(0.17, 0.18, 0.21)
-const FILLED := Color(0.24, 0.36, 0.27)
-const NOTHING := Color(0.11, 0.115, 0.135)
+const EMPTY := Color(0.2, 0.165, 0.155)
+const FILLED := Color(0.3, 0.24, 0.19)
+const NOTHING := Color(0.125, 0.105, 0.1)
 const BORDER := Color(1.0, 0.85, 0.3)
 const OPEN := Color(0.2, 0.42, 0.62)
-const HINT_LINES := 3  # more would stretch the row. Hovering shows all of it.
+const FORM := Color(1.0, 0.62, 0.25)
+const FLAVOR := Color(0.45, 0.82, 1.0)
+const ASLEEP := Color(0.5, 0.47, 0.46)
+const SIZE := Vector2(63, 66)
 
 signal chosen
 
@@ -22,39 +25,41 @@ var selected := false:
 var _cooking: Cooking
 var _style := StyleBoxFlat.new()
 var _icon := TextureRect.new()
-var _type := Label.new()
 var _name := Label.new()
-var _hint := Label.new()
+var _mark := ColorRect.new()  # orange under a form, blue under a flavor, grey if that is asleep
+var _note := Label.new()
 
 
 func setup(cooking: Cooking, which: String) -> void:
 	_cooking = cooking
 	slot = which
-	custom_minimum_size = Vector2(84, 82)
+	custom_minimum_size = SIZE
 	_style.set_corner_radius_all(6)
 	_style.border_color = BORDER
 	_style.set_content_margin_all(4)
 	add_theme_stylebox_override("panel", _style)
+	var box := VBoxContainer.new()
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 1)
+	add_child(box)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.add_theme_font_size_override("font_size", 10)
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(_name)
 	_icon.texture_filter = TEXTURE_FILTER_NEAREST
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.mouse_filter = MOUSE_FILTER_IGNORE
-	_icon.modulate.a = 0.3
-	add_child(_icon)
-	var box := VBoxContainer.new()
-	box.mouse_filter = MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 0)
-	add_child(box)
-	for label: Label in [_type, _name, _hint]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 13 if label == _name else 11)
-		box.add_child(label)
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.add_theme_constant_override("line_spacing", -3)
-	_hint.max_lines_visible = HINT_LINES
-	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_type.text = Data.type_of(slot).capitalize()
-	_type.modulate.a = 0.6
+	_icon.size_flags_vertical = SIZE_EXPAND_FILL
+	box.add_child(_icon)
+	_note.add_theme_font_size_override("font_size", 17)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_note.set_anchors_preset(PRESET_FULL_RECT)
+	_icon.add_child(_note)
+	_mark.custom_minimum_size.y = 4
+	_mark.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_child(_mark)
 	_cooking.changed.connect(refresh)
 	refresh()
 
@@ -63,18 +68,27 @@ func refresh() -> void:
 	var item: String = _cooking.slotted.get(slot, "")
 	tooltip_text = "" if item.is_empty() else "%s: %s" % [Data.item_name(item), _cooking.slot_hint(slot)]
 	_icon.texture = null if item.is_empty() else Data.icon(item)
-	_name.text = "" if item.is_empty() else Data.item_name(item)
+	_name.text = Data.type_of(slot).capitalize() if item.is_empty() else Data.ingredient_of(item).name
+	_name.modulate.a = 0.6 if item.is_empty() else 1.0
+	_mark.color = Color.TRANSPARENT
 	if item.is_empty():
-		var kinds := {}
-		for choice in _cooking.choices(slot):
-			kinds[Data.ingredient_of(choice).name] = true
-		_hint.text = "nothing fits" if kinds.is_empty() else "%d to try" % kinds.size()
-		_hint.modulate = Color(1, 1, 1, 0.35 if kinds.is_empty() else 0.75)
-		_style.bg_color = NOTHING if kinds.is_empty() else EMPTY
+		var empty := _cooking.choices(slot).is_empty()
+		_note.text = "" if empty else "+"
+		_note.modulate = Color(1, 1, 1, 0.45)
+		_style.bg_color = NOTHING if empty else EMPTY
 		return
-	_hint.text = _cooking.slot_hint(slot)
-	_hint.modulate = hint_color(_hint.text)
+	_note.text = "?" if _cooking.slot_hint(slot) == "???" else ""
+	_note.modulate = Color(0.75, 0.8, 1.0)
+	_icon.self_modulate.a = 0.45 if _note.text == "?" else 1.0
+	_mark.color = role_color(_cooking, item, slot)
 	_style.bg_color = FILLED
+
+
+static func role_color(cooking: Cooking, item: String, where: String) -> Color:
+	match cooking.role(item, where):
+		"form": return FORM
+		"flavor": return FLAVOR if cooking.has_moment(Data.dish_of(where)) else ASLEEP
+	return Color.TRANSPARENT
 
 
 static func hint_color(hint: String) -> Color:

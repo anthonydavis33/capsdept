@@ -6,9 +6,24 @@ const Shot := preload("res://scripts/game/shot.gd")
 const WIND := Color(1.0, 0.97, 0.88, 0.9)
 const WIND_EDGE := Color(0.35, 0.16, 0.05, 0.55)
 const WIND_WARN := Color(1.0, 0.6, 0.1, 0.13)
+const WIND_FOG := Color(0.95, 0.85, 0.65, 0.4)
+const CORE := Color(1.0, 0.35, 0.1, 0.45)
 const ARMS := 5
 
 var _spun := 0.0
+var _wind := SwingMarker.new()
+var _core := SwingMarker.new()
+
+
+func _ready() -> void:
+	super()
+	_wind.style = SwingMarker.FOG
+	_wind.color = WIND_FOG
+	_core.color = CORE
+	for area: SwingMarker in [_wind, _core]:
+		area.z_index = -1
+		area.visible = false
+		add_child(area)
 
 
 func is_blowing() -> bool:
@@ -64,9 +79,13 @@ func _update_vitals(delta: float) -> void:
 
 ## Arms of wind that show which way shots bend.
 func _draw() -> void:
-	if state not in [State.WINDUP, State.OPEN]:
+	_wind.visible = state in [State.WINDUP, State.OPEN]
+	_core.visible = is_blowing()
+	if not _wind.visible:
 		return
 	var reach := Data.pixels(_stats.wind_radius)
+	_wind.radius = reach
+	_core.radius = Data.pixels(_stats.core_radius)
 	var color := WIND
 	if state == State.WINDUP:
 		color.a *= 1.0 - _state_left / _stats.windup
@@ -77,7 +96,3 @@ func _draw() -> void:
 			points.append(Vector2.from_angle(_spun * 0.25 + TAU * i / ARMS - share * 1.6) * lerpf(16.0, reach, share))
 		draw_polyline(points, Color(WIND_EDGE, WIND_EDGE.a * color.a), 5.0)
 		draw_polyline(points, color, 2.0)
-	draw_arc(Vector2.ZERO, reach, 0.0, TAU, 56, Color(WIND_EDGE, WIND_EDGE.a * color.a), 4.0)
-	draw_arc(Vector2.ZERO, reach, 0.0, TAU, 56, color, 1.5)
-	if is_blowing():
-		draw_circle(Vector2.ZERO, Data.pixels(_stats.core_radius), Color(1.0, 0.35, 0.1, 0.3))

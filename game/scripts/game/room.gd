@@ -22,6 +22,7 @@ const SporePickup := preload("res://scripts/game/spore_pickup.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
 const Chalk := preload("res://scripts/game/chalk.gd")
 const GrownArt := preload("res://scripts/game/grown_art.gd")
+const KITCHEN_FLOOR := preload("res://art/tiles/kitchen_floor.png")
 const Steps := preload("res://scripts/game/steps.gd")
 const Flame := preload("res://scripts/game/flame.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
@@ -131,11 +132,15 @@ func _ready() -> void:
 	if info.biome != "" and Data.biomes[info.biome].has("maps"):
 		var grown := GrownArt.new()
 		_art = grown
+		grown.gate = info.biome
+		grown.theme = Data.biomes[info.biome].get("grown", {})
 		grown.high = high
 		grown.rims = rims
 		grown.stairs = stairs
 		grown.grow(tiles, "%s %s" % [info.biome, _cell], info.doors, elite_doors)
 	else:
+		if info.kind == FloorPlan.Kind.KITCHEN:
+			_art.floor_picture = KITCHEN_FLOOR
 		_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)
 	add_child(_art)
 	for prop in _art.props:

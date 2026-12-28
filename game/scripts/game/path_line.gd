@@ -1,6 +1,8 @@
 extends Node2D
 ## Shows a way with corners on the floor.
 
+const SwingMarker := preload("res://scripts/game/swing_marker.gd")
+
 var points := PackedVector2Array():
 	set(value):
 		points = value
@@ -15,6 +17,7 @@ var width := 10.0
 func _ready() -> void:
 	add_to_group("shots")  # cleared along with them
 	z_index = -1
+	material = SwingMarker.embers()
 
 
 func _draw() -> void:

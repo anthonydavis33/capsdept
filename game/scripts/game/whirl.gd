@@ -3,8 +3,9 @@ extends Node2D
 
 const Fighter := preload("res://scripts/game/fighter.gd")
 const WHIRLS := "whirls"
-const WIND := Color(0.6, 0.85, 1.0, 0.75)  # blue, so it isn't mistaken for a Twister's
-const RINGS := 5
+const Effect := preload("res://scripts/game/effect.gd")
+const ART := preload("res://art/effects/twist.png")  # blue, so it isn't mistaken for a Twister's
+const ART_WIDTH := 58.0
 const FADE_SECONDS := 0.25
 const CATCH := 0.12  # seconds of sliding at a time
 
@@ -59,12 +60,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var color := WIND
-	color.a *= clampf(_left / FADE_SECONDS, 0.0, 1.0)
-	for i in RINGS:
-		var share := (i + 1.0) / RINGS
-		var middle := Vector2(3.0 * sin(_time * 12.0 + i), 8.0 - 36.0 * share)
-		draw_set_transform(middle, 0.0, Vector2(1.0, 0.4))
-		var start := _time * 16.0 + i
-		draw_arc(Vector2.ZERO, _radius * lerpf(0.25, 0.85, share), start, start + TAU * 0.8, 20, color, 4.0)
-	draw_set_transform(Vector2.ZERO)
+	var part := Effect.loop_frame("twist", ART, _time)
+	var size := part.size * _radius * 2.0 / ART_WIDTH
+	draw_texture_rect_region(ART, Rect2(Vector2(2.0 * sin(_time * 12.0), 8.0) - size * Vector2(0.5, 0.92), size), part, Color(1, 1, 1, clampf(_left / FADE_SECONDS, 0.0, 1.0)))

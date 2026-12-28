@@ -42,6 +42,7 @@ var _move_time := 0.0
 var _stride := 0.0  # how far it is through a step
 var _health_factor := 1.0
 var _fleeing := Vector2.ZERO
+var _shown_for := 1.0  # how long the marker shows this attack
 var _stuck_left := 0.0  # seconds. It can still attack.
 var _scared_left := 0.0
 var _scared_of := Vector2.ZERO
@@ -316,6 +317,10 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if _slide_left > 0.0:
 		_check_slide()
+	if state == State.WINDUP:
+		if not marker.visible or _state_left > _shown_for:
+			_shown_for = _state_left + delta
+		marker.share = 1.0 - _state_left / _shown_for
 	marker.visible = state == State.WINDUP
 
 

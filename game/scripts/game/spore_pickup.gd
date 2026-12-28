@@ -1,6 +1,7 @@
 extends Area2D
 ## A Spore on the floor. Touch it to collect it.
 
+const LIGHT := preload("res://art/effects/light.png")
 const Spore := preload("res://scripts/core/spore.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const GLOW := Color(0.35, 0.75, 1.0, 0.25)
@@ -27,7 +28,8 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 17.0 + 2.0 * sin(Time.get_ticks_msec() / 300.0), GLOW)
+	var glow := 28.0 + 3.0 * sin(Time.get_ticks_msec() / 300.0)
+	draw_texture_rect(LIGHT, Rect2(-glow, -glow, glow * 2.0, glow * 2.0), false, Color(GLOW, 1.0))
 
 
 func _on_body_entered(_body: Node2D) -> void:

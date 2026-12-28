@@ -1,8 +1,8 @@
 extends Node2D
 ## Two claws that swing out from both sides and snap shut where they meet.
 
-const COLOR := Color(1.0, 0.5, 0.3, 0.95)
-const SIZE := 13.0
+const Feel := preload("res://scripts/game/feel.gd")
+const CLAW := preload("res://art/effects/claw.png")
 const SHOWN := 0.12
 
 var _from: Vector2
@@ -25,6 +25,7 @@ func setup(from: Vector2, spot: Vector2, bow: float, seconds: float, radius: flo
 	_pass = on_pass
 	_snap = on_snap
 	z_index = 1
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func _ready() -> void:
@@ -45,15 +46,17 @@ func _physics_process(delta: float) -> void:
 		_pass.call(_claw(-1.0))
 	elif not _shut:
 		_shut = true
+		Feel.effect("spark", self, _spot - position + Vector2(0, -10), Color(1.0, 0.75, 0.5), 0.0, _radius / 20.0)
 		_snap.call(_spot)
 	elif _time >= _seconds + SHOWN:
 		queue_free()
 
 
+## They open on the way, and close at the end.
 func _draw() -> void:
-	if _shut:
-		draw_circle(_spot, _radius, Color(COLOR, 0.35))
 	var ahead := _from.angle_to_point(_spot)
+	var wide := 0.25 + 0.75 * sin(minf(_time / _seconds, 1.0) * PI)
 	for side: float in [1.0, -1.0]:
-		var middle := _claw(side) + Vector2(0, -10)
-		draw_arc(middle, SIZE, ahead - PI * 0.5, ahead + PI * 0.5, 10, COLOR, 6.0)
+		draw_set_transform(_claw(side) + Vector2(0, -10) + Vector2.from_angle(ahead).orthogonal() * side * 6.0, ahead - side * 0.5 * wide, Vector2(1.0, side) * clampf(_radius / 26.0, 0.9, 1.7))
+		draw_texture(CLAW, -CLAW.get_size() * Vector2(0.75, 0.5))
+	draw_set_transform(Vector2.ZERO)

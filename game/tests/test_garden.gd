@@ -105,7 +105,7 @@ func _test_ledge() -> void:
 	key(KEY_S, false)
 	check(where().y > -0.6, "dashing gets you down (%s)" % where())
 	# From every tile of high ground, in every direction, a dash ends where you can stand.
-	for map: String in ["hill", "shelves", "bank", "terrace"]:
+	for map: String in Data.grown.keys().filter(func(id: String) -> bool: return id != "hollow"):
 		await enter_map(map)
 		player = main.player
 		player.run.cooking.meal.clear()

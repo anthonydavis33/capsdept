@@ -17,7 +17,7 @@ const Doughball := preload("res://scripts/game/doughball.gd")
 const Whirl := preload("res://scripts/game/whirl.gd")
 const ClosingRing := preload("res://scripts/game/closing_ring.gd")
 const Treat := preload("res://scripts/game/treat.gd")
-const SwingMarker := preload("res://scripts/game/swing_marker.gd")
+const Effect := preload("res://scripts/game/effect.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHOTS := "flavor_shots"
 const ECHOES := "echoes"
@@ -28,28 +28,24 @@ const ACID := Color(0.65, 0.95, 0.15, 0.5)
 const FIRE := Color(0.15, 0.6, 1.0, 0.7)  # blue, so it isn't mistaken for an enemy's fire
 const BUTTER := Color(1.0, 0.9, 0.45, 0.6)
 const HONEY := Color(1.0, 0.65, 0.05, 0.7)
-const STINK := Color(0.65, 0.75, 0.35, 0.35)
+const STINK := Color(0.65, 0.78, 0.35, 0.8)
+const STINK_COLOR := Color(0.75, 0.88, 0.45, 0.9)
 const DIRT := Color(0.36, 0.23, 0.15, 0.9)
-const SNEEZE := Color(0.9, 0.9, 0.9, 0.45)
+const SNEEZE := Color(0.92, 0.82, 0.72, 0.9)
 const WHIRL := Color(0.25, 0.65, 0.95, 0.4)
-const WINE := Color(0.6, 0.12, 0.3, 0.45)
-const ECHO := Color(1.0, 1.0, 1.0, 0.4)
-const SPINES := Color(1.0, 0.75, 0.35, 0.55)
-const FROST := Color(0.5, 0.85, 1.0, 0.45)
+const WINE := Color(0.72, 0.14, 0.34, 0.95)
 const CACTUS := Color(0.45, 0.75, 0.25, 0.4)
-const STING := Color(0.85, 0.2, 0.15, 0.45)
-const GINGER := Color(0.85, 0.55, 0.25, 0.5)
-const FLOUR := Color(1.0, 0.98, 0.9, 0.55)
+const FLOUR := Color(1.0, 0.97, 0.9, 0.85)
 const FLOUR_BLAST := Color(1.0, 0.8, 0.45, 0.75)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
-const FLASH_SHOWN := 0.14
 const TRAIL_STEP := 24.0  # pixels between patches
 const HEAVY := 0.7  # stops whoever it pushes
 
 signal acted(form: String, flavors: Array[String])
 
 var player: Fighter
+var _shoved: Dictionary[int, int] = {}  # enemy -> the frame from which it can be sent off again
 var run: RunState
 var _attacks: Node  # attacks.gd
 var _walked: Dictionary[String, float] = {}  # flavor -> pixels since it last did something
@@ -105,7 +101,7 @@ func _act(dish: String, form: String, ids: Array[String], spot: Vector2, way: Ve
 		if get_tree().get_nodes_in_group(ECHOES).size() >= int(Data.twists.most_echoes):
 			return
 		later(rules.delay * (i + 1), func() -> void:
-			_flash(spot, Data.pixels(rules.radius), ECHO)
+			_show("salt", spot, Data.pixels(rules.radius))
 			for enemy in _near(spot, rules.radius):
 				_hurt(dish, Hit.new(amount * rules.damage), enemy)
 			_do(dish, form, ids, spot, way, victims, amount), ECHOES)
@@ -126,7 +122,7 @@ func _do(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vec
 			"acid_puddle": _acid_puddle(dish, form, rules, level, spot)
 			"sticky": _sticky(dish, rules, level, spot, victims, amount)
 			"fire_patch": _fire_patch(dish, form, rules, level, spot, amount)
-			"sneeze": _sneeze(dish, rules, level, spot, way)
+			"sneeze": _sneeze(dish, rules, level, spot, way, amount)
 			"ring": _ring(dish, rules, level, spot, victims, amount)
 			"butter": _butter(dish, rules, level, spot, amount)
 			"strings": _strings(dish, form, rules, level, spot, victims)
@@ -172,7 +168,7 @@ func _acid_puddle(dish: String, form: String, rules: Dictionary, seconds: float,
 
 func _fire_patch(dish: String, form: String, rules: Dictionary, seconds: float, spot: Vector2, amount: float) -> void:
 	_patch(spot, seconds, _size(rules, form), FIRE, func(enemy: Node2D) -> void:
-		_hurt(dish, Hit.new(rules.damage, ["fire"] as Array[String]), enemy)).burning = true
+		_hurt(dish, Hit.new(rules.damage, ["fire"] as Array[String]), enemy), INF, "fire")
 	var imps: Dictionary = Data.twists.specials.deviled_egg
 	if form == "eggs" and run.cooking.has_mix(dish, "deviled_egg") and get_tree().get_nodes_in_group(Imp.IMPS).size() < int(imps.most):
 		var imp := Imp.new()
@@ -211,13 +207,24 @@ func _stick(enemy: Node2D, seconds: float) -> void:
 		enemy.stick(seconds)
 
 
-func _sneeze(_dish: String, rules: Dictionary, size: float, spot: Vector2, way: Vector2) -> void:
+## Not with every hit, or they'd be out of reach before you can hurt them.
+func _can_shove(enemy: Node2D, again: float) -> bool:
+	var now := Engine.get_physics_frames()
+	if now < _shoved.get(enemy.get_instance_id(), 0):
+		return false
+	_shoved[enemy.get_instance_id()] = now + int(again * Engine.physics_ticks_per_second)
+	return true
+
+
+func _sneeze(dish: String, rules: Dictionary, size: float, spot: Vector2, way: Vector2, amount: float) -> void:
 	var radius: float = rules.radius + rules.radius_per_size * size
 	Feel.sound("dash", 0.6)
-	_flash(spot, Data.pixels(radius), SNEEZE)
+	_show("puff", spot, Data.pixels(radius), SNEEZE)
 	for enemy in _near(spot, radius):
 		var away := spot.direction_to(enemy.global_position)
-		_push(enemy, (away if away != Vector2.ZERO else way) * Data.pixels(rules.push))
+		if _can_shove(enemy, rules.shoves_again):
+			_push(enemy, (away if away != Vector2.ZERO else way) * Data.pixels(rules.push))
+		_hurt(dish, Hit.new(amount * rules.damage), enemy)
 
 
 func _ring(dish: String, rules: Dictionary, amount_of_shots: float, spot: Vector2, victims: Array[Node2D], amount: float) -> void:
@@ -233,17 +240,18 @@ func _ring(dish: String, rules: Dictionary, amount_of_shots: float, spot: Vector
 		_attacks.add(shot)
 
 
-## Enemies slide on the way they were going, or away from you.
+## Enemies fall, and slide on the way they were going, or away from you.
 func _butter(dish: String, rules: Dictionary, seconds: float, spot: Vector2, amount: float) -> void:
 	var crash := func(enemy: Node2D) -> void:
 		Feel.sound("heavy_hit", 1.2)
 		_hurt(dish, Hit.new(amount * rules.damage), enemy)
 	_patch(spot, seconds, Data.pixels(rules.radius), BUTTER, func(enemy: Node2D) -> void:
-		if enemy.has_method("slide"):
+		if enemy.has_method("slide") and _can_shove(enemy, rules.shoves_again):
 			var way: Vector2 = enemy.velocity.normalized()
 			if way == Vector2.ZERO:
 				way = player.global_position.direction_to(enemy.global_position)
-			enemy.slide(way * Data.pixels(rules.speed), rules.seconds, crash), rules.again)
+			enemy.slide(way * Data.pixels(rules.speed), rules.seconds, crash)
+			_hurt(dish, Hit.new(amount * rules.fall), enemy), rules.again)
 
 
 ## Whoever is tied already only stays tied for longer.
@@ -282,7 +290,7 @@ func _stink(dish: String, form: String, rules: Dictionary, seconds: float, spot:
 		return
 	_patch(spot, seconds, Data.pixels(rules.radius), STINK, func(enemy: Node2D) -> void:
 		if enemy.has_method("scare"):
-			enemy.scare(spot, rules.scared), rules.again)
+			enemy.scare(spot, rules.scared), rules.again, "fog")
 
 
 ## Throws everyone around at the middle of the group, which hurts. Needs at least two.
@@ -293,7 +301,7 @@ func _herd(dish: String, rules: Dictionary, spot: Vector2, amount: float) -> boo
 	var middle := Vector2.ZERO
 	for enemy in group:
 		middle += enemy.global_position / group.size()
-	_flash(middle, Data.pixels(rules.radius), STINK)
+	_show("puff", middle, Data.pixels(rules.radius), STINK_COLOR)
 	for enemy in group:
 		_push(enemy, (middle - enemy.global_position) * 0.9)
 	later(Fighter.PUSH_SECONDS, func() -> void:
@@ -312,7 +320,7 @@ func _dig(dish: String, rules: Dictionary, most: float, spot: Vector2, victims: 
 			if not is_instance_valid(enemy) or enemy.vitals.is_dead():
 				return
 			Feel.sound("explode", 1.5)
-			_flash(enemy.global_position, 20.0, DIRT)
+			_show("dirt", enemy.global_position, 26.0)
 			var hit := Hit.new(amount * rules.damage)
 			hit.push = spot.direction_to(enemy.global_position) * Data.pixels(rules.push)
 			_hurt(dish, hit, enemy))
@@ -342,11 +350,11 @@ func _whirlpool(form: String, rules: Dictionary, seconds: float, spot: Vector2) 
 	_patch(spot, seconds, _size(rules, form), WHIRL, func(enemy: Node2D) -> void:
 		if enemy.has_method("slide"):
 			var speed := minf(Data.pixels(rules.speed), enemy.global_position.distance_to(spot) / 0.1)
-			enemy.slide(enemy.global_position.direction_to(spot) * speed, 0.12, func(_enemy: Node2D) -> void: pass), 0.1)
+			enemy.slide(enemy.global_position.direction_to(spot) * speed, 0.12, func(_enemy: Node2D) -> void: pass), 0.1, "whirl")
 
 
 func _tipsy(dish: String, rules: Dictionary, seconds: float, spot: Vector2, victims: Array[Node2D], amount: float) -> void:
-	_flash(spot, Data.pixels(rules.radius), WINE)
+	_show("splash", spot, Data.pixels(rules.radius), WINE)
 	var bump := func(enemy: Node2D) -> void:
 		var hit := Hit.new(amount * rules.damage)
 		hit.push = spot.direction_to(enemy.global_position) * Data.pixels(rules.push)
@@ -379,7 +387,7 @@ func _spines(dish: String, rules: Dictionary, size: float, spot: Vector2, victim
 		var centre := enemy.global_position
 		var radius: float = rules.burst_radius + rules.radius_per_size * size
 		Feel.sound("explode", 1.4)
-		_flash(centre, Data.pixels(radius), SPINES)
+		_show("spines", centre, Data.pixels(radius))
 		for other in _near(centre, radius):
 			var hit := Hit.new(amount * rules.damage)
 			hit.push = centre.direction_to(other.global_position) * Data.pixels(rules.push)
@@ -387,7 +395,7 @@ func _spines(dish: String, rules: Dictionary, size: float, spot: Vector2, victim
 
 
 func _frost(dish: String, rules: Dictionary, times: float, spot: Vector2, victims: Array[Node2D]) -> void:
-	_flash(spot, Data.pixels(rules.radius), FROST)
+	_show("frost", spot, Data.pixels(rules.radius))
 	var there := _near(spot, rules.radius)
 	for victim in victims:
 		if victim not in there:
@@ -423,16 +431,17 @@ func _cactus(dish: String, rules: Dictionary, count: float, spot: Vector2, amoun
 			var hit := Hit.new(amount * rules.damage)
 			var away := where.direction_to(enemy.global_position)
 			hit.push = (away if away != Vector2.ZERO else player.global_position.direction_to(where)) * Data.pixels(rules.push)
-			_hurt(dish, hit, enemy), rules.again)
+			_hurt(dish, hit, enemy), rules.again, "")
 		var plant := Sprite2D.new()
 		plant.texture = Data.icon("prickly_pear")
-		plant.scale = Vector2.ONE * 0.75
+		plant.scale = Vector2.ONE * 1.1
+		plant.position.y = -6.0
 		patch.add_child(plant)
 
 
 ## Everyone there gets hurt again a while later, wherever they are by then.
 func _sting(dish: String, rules: Dictionary, times: float, spot: Vector2, victims: Array[Node2D], amount: float) -> void:
-	_flash(spot, Data.pixels(rules.radius), STING)
+	_show("sting", spot, Data.pixels(rules.radius))
 	var there := _near(spot, rules.radius)
 	for victim in victims:
 		if victim not in there:
@@ -440,7 +449,7 @@ func _sting(dish: String, rules: Dictionary, times: float, spot: Vector2, victim
 	for enemy: Variant in there:
 		later(rules.seconds, func() -> void:
 			if is_instance_valid(enemy) and not enemy.vitals.is_dead():
-				_flash(enemy.global_position, 18.0, STING)
+				_show("sting", enemy.global_position, 24.0)
 				_hurt(dish, Hit.new(amount * times), enemy))
 
 
@@ -473,7 +482,7 @@ func _mirror(dish: String, rules: Dictionary, size: float, spot: Vector2, amount
 	if where.distance_to(player.global_position) < Data.pixels(rules.too_close):
 		where = spot
 	var radius: float = rules.radius + rules.radius_per_size * size
-	_flash(where, Data.pixels(radius), GINGER)
+	_show("ginger", where, Data.pixels(radius))
 	for enemy in _near(where, radius):
 		var hit := Hit.new(amount * rules.damage)
 		hit.push = where.direction_to(enemy.global_position) * Data.pixels(rules.push)
@@ -492,7 +501,7 @@ func _frosting(dish: String, rules: Dictionary, heals: float, spot: Vector2) -> 
 
 
 func _dust(dish: String, rules: Dictionary, size: float, spot: Vector2, amount: float) -> void:
-	var patch := _patch(spot, rules.seconds, Data.pixels(rules.radius + rules.radius_per_size * size), FLOUR)
+	var patch := _patch(spot, rules.seconds, Data.pixels(rules.radius + rules.radius_per_size * size), FLOUR, Callable(), INF, "powder")
 	patch.add_to_group(DUST)
 	patch.set_meta("dust", {"dish": dish, "amount": amount * rules.damage, "push": Data.pixels(rules.push), "settles": rules.settles})
 
@@ -507,7 +516,8 @@ func blow_up_dust(spot: Vector2) -> void:
 		patch.remove_from_group(DUST)
 		Feel.sound("explode", 1.2)
 		var centre := patch.global_position
-		_flash(centre, patch.radius, FLOUR_BLAST)
+		_show("boom", centre, patch.radius, FLOUR_BLAST)
+		_show("puff", centre, patch.radius * 1.2, FLOUR_BLAST)
 		for enemy: Node2D in _attacks.by_distance(centre, [] as Array[int], patch.radius):
 			var hit := Hit.new(dust.amount)
 			hit.push = centre.direction_to(enemy.global_position) * dust.push
@@ -558,7 +568,7 @@ func _size(rules: Dictionary, form: String) -> float:
 
 
 ## The oldest one goes if there are too many.
-func _patch(spot: Vector2, seconds: float, radius: float, color: Color, touch: Callable = Callable(), again: float = INF) -> Patch:
+func _patch(spot: Vector2, seconds: float, radius: float, color: Color, touch: Callable = Callable(), again: float = INF, look: String = "puddle") -> Patch:
 	var there := get_tree().get_nodes_in_group(Patch.PATCHES)
 	if there.size() >= int(Data.twists.most_patches):
 		there[0].queue_free()
@@ -566,6 +576,7 @@ func _patch(spot: Vector2, seconds: float, radius: float, color: Color, touch: C
 	var patch := Patch.new()
 	patch.setup(spot, seconds, radius, color, touch)
 	patch.again = again
+	patch.look = look
 	_attacks.add(patch)
 	return patch
 
@@ -580,15 +591,13 @@ func _trail(from: Vector2, to: Vector2, radius: float, color: Color, seconds: fl
 		_patch(from.move_toward(to, i * TRAIL_STEP), seconds, radius, color, touch, again)
 
 
-func _flash(spot: Vector2, radius: float, color: Color) -> void:
-	var marker := SwingMarker.new()
-	marker.radius = radius
-	marker.color = color
-	marker.z_index = -1
-	marker.position = spot
-	marker.add_to_group("shots")
-	_attacks.add(marker)
-	marker.create_tween().tween_callback(marker.queue_free).set_delay(FLASH_SHOWN)
+## A picture that plays once there, as big as what it reaches.
+func _show(id: String, spot: Vector2, radius: float, paint: Color = Color.WHITE) -> void:
+	if not Feel.on:
+		return
+	var picture := Effect.new()
+	picture.setup(id, spot, paint, 0.0, radius / Data.effects[id].reach)
+	_attacks.add(picture)
 
 
 ## Everyone alive around a spot, with radius in hundredths of a tile.

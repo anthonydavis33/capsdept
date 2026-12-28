@@ -2,8 +2,9 @@ extends Node2D
 ## A blob of frosting from your own food. Walk over it to get some health back.
 
 const Feel := preload("res://scripts/game/feel.gd")
-const PINK := Color(1.0, 0.65, 0.82)
-const DARK := Color(0.45, 0.12, 0.28)
+const ART := preload("res://art/effects/treat.png")
+const LIGHT := preload("res://art/effects/light.png")
+const GLOW := Color(1.0, 0.6, 0.8, 0.6)
 const GREEN := Color(0.35, 0.95, 0.45)
 const REACH := 26.0
 const FADE_SECONDS := 0.4
@@ -46,6 +47,6 @@ func _draw() -> void:
 	if _eaten:
 		return
 	var size := minf(_time / 0.15, 1.0) * minf(_left / FADE_SECONDS, 1.0)
-	draw_circle(Vector2(0, 2), 9.0 * size, DARK)
-	draw_circle(Vector2(0, 1), 7.5 * size, PINK)
-	draw_circle(Vector2(0, -5) * size, 5.0 * size, PINK.lightened(0.3))
+	draw_texture_rect(LIGHT, Rect2(-Vector2.ONE * 22.0 * size, Vector2.ONE * 44.0 * size), false, GLOW)
+	var there := ART.get_size() * size
+	draw_texture_rect(ART, Rect2(Vector2(0, 6.0 + 1.5 * sin(_time * 4.0)) - there * Vector2(0.5, 1.0), there), false)

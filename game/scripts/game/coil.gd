@@ -2,6 +2,7 @@ extends Node2D
 ## The Cobra's tail around you: a ring with a gap that closes in. Get out through the gap, or dash
 ## through. Whoever is still inside at the end gets squeezed.
 
+const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const WARN := Color(1.0, 0.6, 0.1, 0.4)
 const GAP := Color(0.25, 0.9, 0.35, 0.9)
@@ -70,6 +71,7 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	var start := gap + gap_size / 2.0
 	var length := TAU - gap_size
+	material = null if is_real() else SwingMarker.embers()
 	if not is_real():
 		draw_arc(Vector2.ZERO, radius, start, start + length, 72, WARN, _width)
 		for side: float in [-0.5, 0.5]:

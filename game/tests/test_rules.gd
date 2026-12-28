@@ -579,8 +579,11 @@ func _test_bag() -> void:
 func _test_weapons() -> void:
 	for biome: String in Data.biomes:
 		var place: Dictionary = Data.biomes[biome]
-		var props: Array = place.obstacles + place.big + place.bits
-		for look: Dictionary in place.looks:
+		for kind: String in ["closed", "open", "through", "south_closed", "south_open", "side_closed", "side_open", "side_dark"]:
+			check(ResourceLoader.exists("res://art/gates/%s_%s.png" % [biome, kind]), "%s has a gate that is %s" % [biome, kind])
+		check(place.has("looks") or place.has("maps"), biome + " is drawn from tiles or grown")
+		var props: Array = place.get("obstacles", []) + place.get("big", []) + place.get("bits", [])
+		for look: Dictionary in place.get("looks", []):
 			check(Data.tiles.has(look.walls), look.walls + " says which tile goes where")
 			props += look.decor
 			for tiles: String in [look.walls] + look.patches:
@@ -705,7 +708,7 @@ func _test_twists() -> void:
 	c.eat()
 	check(c.new_mixes.is_empty() and not "sticks" in c.meal_lines()[0], "a flavor needs a form")
 	c.place("clam:1", "main_dish/protein/0")
-	check(c.mix_hints("honey:2", "main_dish/topping/0") == (["with Clam: ???"] as Array[String]), "says there's something to find (%s)" % [c.mix_hints("honey:2", "main_dish/topping/0")])
+	check(c.mix_hints("honey:2", "main_dish/topping/0") == (["new with Clam: each bounce sticks enemies for 1.0 s and flies to the next"] as Array[String]), "says there's something to find (%s)" % [c.mix_hints("honey:2", "main_dish/topping/0")])
 	c.place("honey:2", "main_dish/topping/0")
 	check("each bounce ???" in c.preview_lines()[0] and not "Sticky" in c.preview_lines()[0], "but not what (%s)" % [c.preview_lines()])
 	c.eat()

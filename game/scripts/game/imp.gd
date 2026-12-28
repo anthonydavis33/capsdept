@@ -4,8 +4,9 @@ extends Node2D
 const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
 const IMPS := "imps"
-const COLOR := Color(1.7, 0.55, 0.4)
-const HORNS := Color(0.6, 0.05, 0.05)
+const ART := preload("res://art/effects/imp.png")
+const LIGHT := preload("res://art/effects/light.png")
+const GLOW := Color(1.0, 0.45, 0.15, 0.7)
 const FADE_SECONDS := 0.4
 
 var _left: float
@@ -25,9 +26,7 @@ func setup(spot: Vector2, rules: Dictionary, bite: Callable) -> void:
 	_reach = Data.pixels(rules.bite_radius)
 	_wait = rules.bite_wait
 	_bite = bite
-	_sprite.texture = Data.icon("egg")
-	_sprite.scale = Vector2.ONE * 0.8
-	_sprite.show_behind_parent = true
+	_sprite.texture = ART
 	add_child(_sprite)
 	z_index = 1
 
@@ -44,7 +43,7 @@ func _physics_process(delta: float) -> void:
 	if _left <= 0.0:
 		queue_free()
 		return
-	modulate = Color(COLOR, minf(_left / FADE_SECONDS, 1.0))
+	modulate.a = minf(_left / FADE_SECONDS, 1.0)
 	_sprite.position.y = -12.0 - 4.0 * absf(sin(_time * 9.0))
 	queue_redraw()
 	var nearest: Node2D = null
@@ -52,6 +51,8 @@ func _physics_process(delta: float) -> void:
 		if enemy.collision_layer & Fighter.ENEMY_LAYER and not enemy.vitals.is_dead():
 			if nearest == null or position.distance_to(enemy.global_position) < position.distance_to(nearest.global_position):
 				nearest = enemy
+	if nearest != null:
+		_sprite.flip_h = nearest.global_position.x < global_position.x
 	if nearest == null:
 		return
 	if position.distance_to(nearest.global_position) > _reach * 0.8:
@@ -62,6 +63,4 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	for side: float in [-1.0, 1.0]:
-		var root := _sprite.position + Vector2(5.0 * side, -9)
-		draw_line(root, root + Vector2(4.0 * side, -7), HORNS, 3.0)
+	draw_texture_rect(LIGHT, Rect2(-24, -20, 48, 40), false, GLOW)

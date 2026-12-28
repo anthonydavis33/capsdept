@@ -189,7 +189,7 @@ func _test_leftovers() -> void:
 	check(lost(enemy) == 10.0 and get_nodes_in_group("puffballs/main_dish").size() == 1, "a puffball waits")
 	enemy.global_position = at(-2, 4)
 	await frames(10)
-	check(lost(enemy) == 17.0, "until someone steps on it (%s)" % lost(enemy))
+	check(lost(enemy) == 20.0, "until someone steps on it (%s)" % lost(enemy))
 
 
 func _test_claws() -> void:
@@ -319,7 +319,7 @@ func _test_places() -> void:
 	enemy = still_enemy(at(15, 4))
 	moment(at(15, 4), ["butter"])
 	await frames(50)
-	check(enemy.global_position.x > at(17.3, 0).x and lost(enemy) == 8.0, "butter slides it into a wall (%.1f, %s)" % [enemy.global_position.x / TILE, lost(enemy)])
+	check(enemy.global_position.x > at(17.0, 0).x and lost(enemy) == 15.0, "butter slides it into a wall (%.1f, %s)" % [enemy.global_position.x / TILE, lost(enemy)])
 	# Stink: runs away instead of coming closer.
 	await ready(at(-3, 4), {})
 	enemy = await new_enemy(at(2, 4))
@@ -361,6 +361,13 @@ func _test_pushes() -> void:
 	moment(at(0, 4), ["sneeze"])
 	await frames(15)
 	check(left.global_position.x < at(-2.5, 0).x and right.global_position.x > at(2.5, 0).x, "pepper blows them away (%.1f, %.1f)" % [left.global_position.x / TILE, right.global_position.x / TILE])
+	check(lost(left) == 3.5 and lost(right) == 3.5, "and stings (%s, %s)" % [lost(left), lost(right)])
+	left.global_position = at(-1, 4)
+	await frames(2)
+	var before := left.global_position
+	moment(at(0, 4), ["sneeze"])
+	await frames(15)
+	check(left.global_position.distance_to(before) < 2.0 and lost(left) == 7.0, "the next one hurts, but doesn't send it off again so soon (%s)" % lost(left))
 
 
 func _test_small_attacks() -> void:
@@ -660,7 +667,7 @@ func _test_desert() -> void:
 	await shot("flavor_coil")
 	check(lost(enemy) == 0.0, "a coil closes first")
 	await frames(30)
-	check(lost(enemy) >= 6.0 and enemy.vitals.stacks("fire") == 1 and enemy.global_position.distance_to(at(0, 4)) < 0.9 * TILE, "then burns and gathers them (%s)" % lost(enemy))
+	check(lost(enemy) >= 3.5 and enemy.vitals.stacks("fire") == 1 and enemy.global_position.distance_to(at(0, 4)) < 0.9 * TILE, "then burns and gathers them (%s)" % lost(enemy))
 
 
 func _test_feast() -> void:

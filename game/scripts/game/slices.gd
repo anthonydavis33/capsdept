@@ -2,6 +2,7 @@ extends Node2D
 ## The Queen cuts the floor like a cake. First she shows which slices, one lot after the other. Then
 ## she cuts them in that same order, so remember where it was safe.
 
+const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const Data := preload("res://scripts/core/data.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const Feel := preload("res://scripts/game/feel.gd")
@@ -44,6 +45,7 @@ func setup(target: Node2D, damage: float, rules: Dictionary, order: Array[int], 
 
 
 func _ready() -> void:
+	material = SwingMarker.embers()
 	add_to_group("shots")
 	_dots.z_index = 3
 	_dots.draw.connect(_draw_dots)

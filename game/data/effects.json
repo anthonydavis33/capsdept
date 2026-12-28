@@ -2,89 +2,110 @@
 	"boom": {
 		"frames": 8,
 		"seconds": 0.45,
-		"middle": [
-			50,
-			50
-		]
+		"middle": [50, 50],
+		"reach": 35
 	},
 	"spark": {
 		"frames": 4,
 		"seconds": 0.2,
-		"middle": [
-			24,
-			24
-		]
+		"middle": [24, 24]
 	},
 	"dust": {
 		"frames": 6,
 		"seconds": 0.4,
-		"middle": [
-			20,
-			14
-		]
+		"middle": [20, 14]
 	},
 	"orb": {
 		"frames": 6,
 		"seconds": 0.5,
-		"middle": [
-			14,
-			14
-		]
+		"middle": [14, 14]
 	},
 	"slash": {
 		"frames": 4,
 		"seconds": 0.18,
-		"middle": [
-			-16,
-			34
-		]
+		"middle": [-16, 34]
 	},
 	"mound": {
 		"frames": 8,
 		"seconds": 0.6,
-		"middle": [
-			28,
-			32
-		]
+		"middle": [28, 32]
 	},
 	"puddle": {
 		"frames": 8,
 		"seconds": 1.2,
-		"middle": [
-			32,
-			24
-		]
+		"middle": [32, 24]
 	},
 	"dirt": {
 		"frames": 8,
 		"seconds": 0.5,
-		"middle": [
-			56,
-			82
-		]
+		"middle": [56, 82],
+		"reach": 26
 	},
 	"splash": {
 		"frames": 7,
 		"seconds": 0.4,
-		"middle": [
-			60,
-			56
-		]
+		"middle": [60, 56],
+		"reach": 46
 	},
 	"fire": {
 		"frames": 8,
 		"seconds": 0.7,
-		"middle": [
-			28,
-			45
-		]
+		"middle": [28, 45]
 	},
 	"fire_blue": {
 		"frames": 8,
 		"seconds": 0.7,
-		"middle": [
-			28,
-			45
-		]
+		"middle": [28, 45]
+	},
+	"frost": {
+		"frames": 7,
+		"seconds": 0.4,
+		"middle": [56, 56],
+		"reach": 50
+	},
+	"ginger": {
+		"frames": 6,
+		"seconds": 0.28,
+		"middle": [48, 43],
+		"reach": 45
+	},
+	"puff": {
+		"frames": 6,
+		"seconds": 0.38,
+		"middle": [60, 60],
+		"reach": 47
+	},
+	"sting": {
+		"frames": 6,
+		"seconds": 0.36,
+		"middle": [38, 38],
+		"reach": 36
+	},
+	"spines": {
+		"frames": 6,
+		"seconds": 0.32,
+		"middle": [62, 55],
+		"reach": 50
+	},
+	"whirl": {
+		"frames": 8,
+		"seconds": 0.62,
+		"middle": [56, 46]
+	},
+	"twist": {
+		"frames": 8,
+		"seconds": 0.5,
+		"middle": [36, 70]
+	},
+	"cloud": {
+		"frames": 8,
+		"seconds": 1.0,
+		"middle": [44, 40]
+	},
+	"salt": {
+		"frames": 5,
+		"seconds": 0.32,
+		"middle": [42, 42],
+		"reach": 32
 	}
 }

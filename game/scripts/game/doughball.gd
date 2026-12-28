@@ -5,9 +5,7 @@ extends Node2D
 const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
 const BALLS := "doughballs"
-const COLOR := Color(0.95, 0.82, 0.6)
-const LIGHT := Color(1.0, 0.94, 0.8)
-const DARK := Color(0.45, 0.28, 0.16)
+const ART := preload("res://art/effects/dough.png")
 const TOUCHING := 13.0
 const REACH := 20.0
 const FADE_SECONDS := 0.3
@@ -66,8 +64,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var radius := 5.0 * sqrt(size) * minf(_left / FADE_SECONDS, 1.0)
-	var middle := Vector2(0, -radius - 6.0 * absf(sin(_time * 10.0)))
-	draw_circle(middle, radius + 1.5, DARK)
-	draw_circle(middle, radius, COLOR)
-	draw_circle(middle - Vector2.ONE * radius * 0.3, radius * 0.45, LIGHT)
+	var there := ART.get_size() * 0.8 * sqrt(size) * minf(_left / FADE_SECONDS, 1.0)
+	draw_set_transform(Vector2(0, -7.0 * absf(sin(_time * 10.0))), 0.15 * sin(_time * 20.0))
+	draw_texture_rect(ART, Rect2(-there * Vector2(0.5, 1.0), there), false)

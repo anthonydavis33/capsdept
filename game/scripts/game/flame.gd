@@ -3,6 +3,7 @@ extends Node2D
 
 const Hit := preload("res://scripts/core/hit.gd")
 const Effect := preload("res://scripts/game/effect.gd")
+const LIGHT := preload("res://art/effects/light.png")
 const FIRE := preload("res://art/effects/fire.png")
 const PUDDLE := preload("res://art/effects/puddle.png")
 const FIRE_WIDTH := 36.0  # what of the picture burns, in pixels
@@ -56,10 +57,9 @@ func _draw() -> void:
 	size *= 1.0 + 0.08 * sin(_time * 17.0 + position.x)
 	var time := _time + absf(position.x + position.y) * 0.037  # so they don't all flicker alike
 	if outside != OUTSIDE:
-		draw_circle(Vector2.ZERO, size, Color(outside, outside.a * 0.5))
 		_draw_loop("puddle", PUDDLE, time, size * 2.0 / PUDDLE_WIDTH, 0.5, outside if _time < _grows else inside)
 		return
-	draw_circle(Vector2.ZERO, size, Color(outside, 0.3))
+	draw_texture_rect(LIGHT, Rect2(-Vector2.ONE * size * 1.35, Vector2.ONE * size * 2.7), false, Color(outside, 0.55))
 	_draw_loop("fire", FIRE, time, size * 2.0 / FIRE_WIDTH, 0.58, Color.WHITE if _time >= _grows else Color(1, 1, 1, 0.65))
 
 

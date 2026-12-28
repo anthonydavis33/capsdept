@@ -129,7 +129,8 @@ func _test_station() -> void:
 	check(main.station.choice_list.get_child_count() == 0, "nothing fits Carb yet")
 	await choose(CHOICE, MAIN_SLOT)
 	check(c.slotted.get(MAIN_SLOT) == CHOICE and c.count(CHOICE) == 3, "click a slot, then an ingredient")
-	check(main.station.selected == "main_dish/spice/1", "then the next spice slot is selected")
+	check(main.station.selected == "main_dish/spice/1", "then the next slot is selected")
+	check(main.station._next_after("main_dish/spice/3") == "appetizer/protein/0", "and after a dish the next dish")
 	await click_at(await card_at(PRIME))
 	check(c.slotted.get("main_dish/spice/1") == PRIME, "so the next click fills it")
 	await choose(PRIME, MAIN_SLOT)
@@ -542,7 +543,8 @@ func _test_new_reaction() -> void:
 	await choose("chili:2", MAIN_SLOT)
 	await choose("salt:3", "main_dish/spice/1")
 	await choose("vinegar:3", "drink/liquid/0")
-	check(main.station.slots["main_dish/protein/0"]._hint.text == "???", "unknown shows ???")
+	check(main.station.slots["main_dish/protein/0"]._note.text == "?", "unknown shows a question mark")
+	check(main.station._status.main_dish.text == "", "and nothing is given away (%s)" % main.station._status.main_dish.text)
 	await shot("station")
 	await _eat()
 	check(not main.station.choice_list.get_children().is_empty(), "choices stay listed after eating")
@@ -552,16 +554,17 @@ func _test_new_reaction() -> void:
 	await choose("garlic:3", "main_dish/extra/0")
 	await click_at(slot_at(MAIN_SLOT))
 	await click_at(slot_at(MAIN_SLOT), MOUSE_BUTTON_RIGHT)
-	check((await _hint_of("chili:2")).contains("makes Maillard"), "a choice says which known reaction it makes")
+	check((await _hint_of("chili:2")).containsn("makes Maillard"), "a choice says which known reaction it makes")
 	await shot("station_choices")
 	await choose("chili:2", MAIN_SLOT)
-	check(main.station.slots["main_dish/protein/0"]._hint.text != "???", "known after eating")
+	check(main.station.slots["main_dish/protein/0"]._note.text == "" and main.station._status.main_dish.text.contains("Maillard!"), "known after eating")
+	check(main.station.story_list.get_child_count() >= 4, "the dish says what it does, line by line")
 	await shot("station_known")
 	main.run.cooking.eat()
-	await click_at(main.station.combo_tab.get_global_rect().get_center())
-	check(" of 10 reactions" in main.station._choice_title.text and main.station.showing_combos, "a tab lists known combos")
+	await click_at(slot_at("main_dish/protein/0"))
+	check(main.station._combo_title.text.begins_with("Combos you know ("), "known combos are listed next to their dish")
 	await shot("station_combos")
-	var cards := main.station.choice_list.get_children().filter(func(node: Node) -> bool: return node is Button and not node.disabled)
+	var cards := main.station.combo_list.get_children().filter(func(node: Node) -> bool: return node is Button and not node.disabled)
 	check(not cards.is_empty(), "some can be placed")
 	await click_at(cards[0].get_global_rect().get_center())
 	check(main.run.cooking.slotted.size() >= 2, "clicking one puts it in")
@@ -576,7 +579,7 @@ func _hint_of(item: String) -> String:
 	await card_at(item)
 	for card: Control in main.station.choice_list.get_children():
 		if card.item == item:
-			return card.hint.text
+			return card.hint.text + " " + card.combo.text
 	return ""
 
 

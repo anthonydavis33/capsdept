@@ -115,6 +115,11 @@ static func describe(dish: String, sum: Dictionary, known_mixes: Dictionary) -> 
 	return "no effect yet" if parts.is_empty() else ", ".join(parts)
 
 
+## Only the effects and stats, for a screen that shows forms and flavors itself.
+static func numbers(dish: String, sum: Dictionary) -> String:
+	return ", ".join(_parts(dish, sum.stats, sum.grants, {}, {}))
+
+
 static func describe_item(item: String, dish: String) -> String:
 	var effect := Data.effect_in(item, dish)
 	var level := Data.quality_of(item)

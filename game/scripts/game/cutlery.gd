@@ -1,6 +1,7 @@
 extends Node2D
 ## A prong of the Critic's fork or his knife: shows a lane that fills up, then comes down on it.
 
+const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const Data := preload("res://scripts/core/data.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const Feel := preload("res://scripts/game/feel.gd")
@@ -74,6 +75,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	material = SwingMarker.embers() if not _landed or _time >= _seconds + SHOWN else null
 	if not _landed:
 		var done := _time / _seconds
 		_draw_lane(-_radius, _radius, WARN)

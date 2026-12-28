@@ -6,47 +6,56 @@
 		"big": ["garden_big_stump", "garden_big_bush", "garden_big_cabbages", "garden_big_boulder"],
 		"bits": ["garden_bit_1", "garden_bit_2", "garden_bit_3", "garden_bit_4", "garden_bit_5", "garden_bit_6"],
 		"enemies": ["tomato", "carrot", "pea_pod", "chili", "honey"],
-		"pantry": ["pepper", "chili", "honey"],
+		"pantry": ["pepper", "chili", "honey", "mushroom"],
 		"maps": ["terrace", "hill", "shelves", "bank"], "safe_map": "hollow", "miniboss": "beetrice"
 	},
 	"shore": {
 		"name": "Shore", "color": "#3f9fc4",
-		"looks": [{"walls": "shore_1", "patches": ["shore_1_patch_1", "shore_1_patch_2"], "decor": []}, {"walls": "shore_2", "patches": ["shore_2_patch_1", "shore_2_patch_2"], "decor": ["anchor", "buoy"]}],
-		"obstacles": ["shore_coral", "shore_clamshell", "shore_sea_rock", "shore_driftwood", "shore_crate"],
-		"big": ["shore_big_rocks", "shore_big_nets"],
-		"bits": ["shore_bit_1", "shore_bit_2", "shore_bit_3", "shore_bit_4", "shore_bit_5", "shore_bit_6"],
+		"grown": {
+			"art": "shore/", "cabbages": 9, "surface": "beach", "moss_from": 0.56, "warm": true, "light": "#0a2422", "dark": "#1d4c5a", "root": "#ffffff",
+			"tints": ["#fffdf6", "#b9cfd0", "#7fa3ab", "#4d7a88"],
+			"soil": ["#a09a80", "#b8b091", "#ccc3a1", "#dcd3b0"], "moss": ["#3f8d92", "#54a3a3", "#6cb6b0", "#93d0c4"]
+		},
 		"enemies": ["crab", "clam", "popcorn", "lemon", "pufferfish"],
 		"pantry": ["salt", "lemon", "butter"],
-		"miniboss": "calamari"
+		"maps": ["pier", "cove", "lagoon", "bank", "shelves"], "safe_map": "hollow", "miniboss": "calamari"
 	},
 	"cellar": {
 		"name": "Cellar", "color": "#a06a48",
-		"looks": [{"walls": "cellar_1", "patches": ["cellar_1_patch_1", "cellar_1_patch_2"], "decor": ["wine_rack", "candles"]}, {"walls": "cellar_2", "patches": ["cellar_2_patch_1", "cellar_2_patch_2"], "decor": ["wine_rack", "candles"]}],
-		"obstacles": ["cellar_barrel", "cellar_sacks", "cellar_cheeses", "cellar_jars", "cellar_crate"],
-		"big": ["cellar_big_cask", "cellar_big_crates", "cellar_big_shelf", "cellar_big_rubble"],
-		"bits": ["cellar_bit_1", "cellar_bit_2", "cellar_bit_3", "cellar_bit_4", "cellar_bit_5", "cellar_bit_6"],
+		"grown": {
+			"art": "cellar/", "cabbages": 12, "surface": "cobbles", "moss_from": 0.72, "warm": true, "panels": true, "light": "#7a4c14", "daylight": "#5cc4c0", "dark": "#0e1113", "root": "#ffffff",
+			"tints": ["#fff4e6", "#a39a98", "#66646a", "#3a3c44"],
+			"soil": ["#2c383d", "#39474c", "#47575b", "#56676a"], "moss": ["#33262f", "#42303c", "#523d49", "#624b56"],
+			"corners": {
+				"sleeping": {"large": ["bed", "table"], "rug": ["bed"], "small": [3, 4, 5, 7]},
+				"dining": {"large": ["table", "giant_2", "stump"], "rug": ["table"], "small": [3, 5, 7, 9, 11, 12]},
+				"workshop": {"large": ["bench", "hoist"], "small": [1, 2, 4, 6, 8]},
+				"storage": {"large": ["stump", "giant_1", "giant_2", "hoist"], "small": [1, 2, 8, 10, 11]}
+			}
+		},
 		"enemies": ["onion", "garlic", "rat", "egg", "kettle", "dough"],
 		"pantry": ["garlic", "mushroom", "egg", "vinegar"],
-		"miniboss": "baron"
+		"maps": ["arches", "vaults", "lodgings", "hill", "terrace"], "safe_map": "hollow", "miniboss": "baron"
 	},
 	"desert": {
 		"name": "Spice Desert", "color": "#dca23c",
-		"looks": [{"walls": "desert_1", "patches": ["desert_1_patch_1", "desert_1_patch_2"], "decor": ["bones", "lantern"]}, {"walls": "desert_2", "patches": ["desert_2_patch_1", "desert_2_patch_2"], "decor": ["rug", "lantern"]}],
-		"obstacles": ["desert_cacti", "desert_urn", "desert_spice_sacks", "desert_sandstone", "desert_skull"],
-		"big": ["desert_big_saguaro", "desert_big_pillar", "desert_big_market"],
-		"bits": ["desert_bit_1", "desert_bit_2", "desert_bit_3", "desert_bit_4", "desert_bit_5", "desert_bit_6"],
+		"grown": {
+			"art": "desert/", "cabbages": 9, "surface": "dunes", "moss_from": 0.57, "warm": true, "light": "#4a2408", "dark": "#5c2320", "root": "#ffffff", "sun": [22, 12],
+			"tints": ["#fff6ea", "#d9a59a", "#a86c6c", "#7a4650"],
+			"soil": ["#b27a4c", "#c78f5c", "#d8a46e", "#e6b884"], "moss": ["#a8643c", "#bb7546", "#cc8752", "#da9a62"]
+		},
 		"enemies": ["cactus", "scarab", "scorpion", "vulture", "twister"],
 		"pantry": ["paprika", "curry", "date"],
-		"miniboss": "cobra"
+		"maps": ["canyon", "ruins", "mesa", "shelves", "bank"], "safe_map": "hollow", "miniboss": "cobra"
 	},
 	"bakery": {
 		"name": "Bakery", "color": "#e58ab0",
-		"looks": [{"walls": "bakery_1", "patches": ["bakery_1_patch_1", "bakery_1_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}, {"walls": "bakery_2", "patches": ["bakery_2_patch_1", "bakery_2_patch_2"], "decor": ["bread_shelf", "oven", "awning"]}],
-		"obstacles": ["bakery_gumdrops", "bakery_cookies", "bakery_candy_canes", "bakery_flour"],
-		"big": ["bakery_big_cake", "bakery_big_oven", "bakery_big_lollipops", "bakery_big_gingerhouse"],
-		"bits": ["bakery_bit_1", "bakery_bit_2", "bakery_bit_3", "bakery_bit_4", "bakery_bit_5", "bakery_bit_6"],
+		"grown": {
+			"art": "bakery/", "cabbages": 9, "surface": "flagstones", "light": "#5c3210", "dark": "#0c070b",
+			"soil": ["#1c1319", "#281b22", "#35242b", "#432e34"], "moss": ["#241c26", "#332833", "#443643", "#574654"]
+		},
 		"enemies": ["gingerbread", "donut", "cupcake", "croissant", "macaron"],
-		"pantry": ["sugar", "flour", "strawberry"],
-		"miniboss": "cake_queen"
+		"pantry": ["sugar", "flour", "strawberry", "egg"],
+		"maps": ["terrace", "galley", "loft", "bank", "larder"], "safe_map": "hollow", "miniboss": "cake_queen"
 	}
 }

@@ -3,7 +3,10 @@ extends Node2D
 ## does. Starts at this node.
 
 const Fighter := preload("res://scripts/game/fighter.gd")
-const PUFF_GAP := 9.0
+const Effect := preload("res://scripts/game/effect.gd")
+const PUFF := preload("res://art/effects/cloud.png")
+const PUFF_WIDTH := 66.0  # of the cloud in its picture
+const PUFF_GAP := 13.0
 const CHEST := Vector2(0, -8)  # drawn a little above the floor
 
 var way := Vector2.RIGHT
@@ -37,12 +40,15 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_line(CHEST, CHEST + way * reach, edge, thickness * 2.0)
 	var across := way.orthogonal()
-	var along := fmod(_time * 260.0, PUFF_GAP)
-	var i := 0
-	while along < reach:
-		var wave := sin(_time * 11.0 + i * 1.7)
-		draw_circle(CHEST + way * along + across * wave * thickness * 0.35, thickness * (0.55 + 0.15 * sin(i * 2.3)), color)
-		along += PUFF_GAP
-		i += 1
+	for layer: Array in [[edge, 1.25, 0.0], [color, 0.9, 0.5]]:
+		var paint: Color = Color(layer[0], minf(layer[0].a * 1.7, 1.0))
+		var along := fmod(_time * 260.0 + PUFF_GAP * layer[2], PUFF_GAP)
+		var i := 0
+		while along < reach:
+			var wave := sin(_time * 11.0 + i * 1.7) * thickness * 0.3
+			var part := Effect.loop_frame("cloud", PUFF, _time * 2.0 + i * 0.31)
+			var size: Vector2 = part.size * thickness * 2.0 / PUFF_WIDTH * layer[1] * lerpf(0.6, 1.05, along / maxf(reach, 1.0))
+			draw_texture_rect_region(PUFF, Rect2(CHEST + way * along + across * wave - size / 2.0, size), part, paint)
+			along += PUFF_GAP
+			i += 1

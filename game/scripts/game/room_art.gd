@@ -10,8 +10,9 @@ extends Node2D
 const Data := preload("res://scripts/core/data.gd")
 const OLD_TILES := preload("res://art/tiles/kitchen.png")  # torches
 const Ring := preload("res://scripts/game/ring.gd")
-const DOOR := preload("res://art/props/door.png")
-const DANGER_DOOR := preload("res://art/props/danger_door.png")
+const LIGHT := preload("res://art/effects/light.png")
+const FLOOR := preload("res://art/tiles/home_floor.png")
+const GATE := "res://art/gates/%s_%s.png"
 const SKULL := preload("res://art/ui/skull.png")
 const SHADOW := preload("res://art/props/shadow.png")
 const HALF := Data.ROOM_HALF
@@ -20,13 +21,17 @@ const CRATE := Vector2i(4, 0)
 const WALL := Vector2i(3, 0)
 const WAY_OUT := Vector2i(7, 0)
 const SIZE := 32
-const OPENING := Color(0.0, 0.0, 0.0, 0.4)
-const DANGER := Color(0.75, 0.05, 0.1, 0.4)
+const DAYLIGHT := Color(1.0, 0.82, 0.5, 0.75)
+const DANGER := Color(1.0, 0.12, 0.12, 0.95)
+const DANGER_TINT := Color(1.0, 0.72, 0.72)
+const LIGHT_SIZE := 210.0
+const GATE_IN := 8.0  # how far those at the sides stand in the room
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const SQUARE: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]
 const HOME := {
-	"looks": [{"walls": "home", "patches": [], "decor": []}], "bits": [],
-	"obstacles": ["home_crate", "home_barrel", "home_sacks"], "big": [],
+	"looks": [{"walls": "home", "patches": [], "decor": ["bread_shelf", "wine_rack", "candles"]}], "bits": [],
+	"obstacles": ["grown/bakery/cabbage_1", "grown/bakery/cabbage_3", "grown/bakery/cabbage_5", "grown/bakery/cabbage_9", "home_crate"],
+	"big": ["grown/bakery/stump", "grown/bakery/giant_2"],
 }
 const TORCH_EVERY := 3
 const PATCH_FROM := 0.16  # of the noise, which goes from about -0.5 to 0.5
@@ -42,6 +47,13 @@ static var _found: Dictionary[String, Dictionary] = {}  # per tile set, the tile
 
 ## Things that stand in the room. The room adds them itself, so that you can walk behind them.
 var props: Array[Sprite2D] = []
+## Which gates it has. A room at home has boards for a floor.
+var gate := "kitchen"
+var floor_picture: Texture2D
+
+var _gates: Dictionary[Vector2i, Array] = {}  # the parts of each
+var _hole: Texture2D  # what is behind an open one
+var _side_hole: Texture2D
 
 var _doors: Array[Vector2i]
 var _dangerous: Array[Vector2i]
@@ -70,6 +82,10 @@ func setup(tiles: TileMapLayer, biome: String, cell: Vector2i, doors: Array[Vect
 	var place: Dictionary = Data.biomes[biome] if biome != "" else HOME
 	var look: Dictionary = place.looks[rng.randi() % place.looks.size()]
 	_look = _tile_set(look.walls)
+	if biome != "":
+		gate = biome
+	elif floor_picture == null:
+		floor_picture = FLOOR
 	var crates: Array[Vector2i] = []
 	var way_out := false
 	var ground: Array[Vector2i] = []
@@ -91,6 +107,7 @@ func setup(tiles: TileMapLayer, biome: String, cell: Vector2i, doors: Array[Vect
 	_place_props(crates, place, rng)
 	_place_decor(look.decor, biome == "", rng)
 	_make_shade(ground)
+	_add_gates()
 	var outside := Node2D.new()
 	outside.z_index = -3  # below the next room, which slides over it
 	outside.draw.connect(_draw_outside.bind(outside))
@@ -110,7 +127,8 @@ static func _tile_set(id: String) -> Texture2D:
 
 
 static func _picture(names: Array, rng: RandomNumberGenerator) -> Texture2D:
-	return load("res://art/props/%s.png" % names[rng.randi() % names.size()])
+	var id: String = names[rng.randi() % names.size()]
+	return load(("res://art/%s.png" if "/" in id else "res://art/props/%s.png") % id)
 
 
 func _door_cells() -> Array:
@@ -261,12 +279,12 @@ func _place_decor(names: Array, torches: bool, rng: RandomNumberGenerator) -> vo
 			var spot := Vector2i(x, y)
 			if x < next or _kind_of(spot) != 2 or _kind_of(spot + Vector2i.LEFT) != 2 or _kind_of(spot + Vector2i.RIGHT) != 2:
 				continue
-			if torches:
+			if torches and (names.is_empty() or _torches.size() <= _decor.size()):
 				_torches.append(spot)
 				next = x + TORCH_EVERY
 			elif not names.is_empty():
 				_decor[spot] = _picture(names, rng)
-				next = x + rng.randi_range(5, 9)
+				next = x + (TORCH_EVERY if torches else rng.randi_range(5, 9))
 
 
 ## Gets darker further from the room, so it's clear where you can go.
@@ -303,8 +321,78 @@ func _is_free(cell: Vector2i) -> bool:
 	return not _is_wall(cell) and cell not in _crates
 
 
+## Every door is a gate that stands in the wall. Those at the sides are seen at a slant, in two
+## parts so that you walk between their posts, and the one below from behind, so it hides nothing.
+func _add_gates() -> void:
+	_hole = load(GATE % [gate, "open"])
+	_side_hole = load(GATE % [gate, "side_dark"])
+	for side in _doors:
+		var middle := Vector2(side * HALF) * SIZE
+		var parts: Array[Sprite2D] = []
+		if side.x != 0:
+			for part in 2:  # the near post, and the far one
+				var sprite := _gate_part(middle + Vector2(0, 21 if part == 0 else -14))
+				sprite.region_enabled = true
+				sprite.flip_h = side.x > 0
+				parts.append(sprite)
+		else:
+			parts.append(_gate_part(middle + Vector2(0, 18 if side.y < 0 else 15)))
+		if side in _dangerous:
+			var skull := Sprite2D.new()
+			skull.texture = SKULL
+			parts[0].add_child(skull)
+			for part in parts:
+				part.self_modulate = DANGER_TINT
+		_gates[side] = parts
+	_dress_gates()
+
+
+func _gate_part(foot: Vector2) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.centered = false
+	sprite.position = foot
+	props.append(sprite)
+	return sprite
+
+
+func _gate_picture(side: Vector2i) -> Texture2D:
+	if side.x != 0:
+		return load(GATE % [gate, "side_open" if _open else "side_closed"])
+	if side.y > 0:
+		return load(GATE % [gate, "south_open" if _open else "south_closed"])
+	return load(GATE % [gate, "through" if _open else "closed"])
+
+
+func _dress_gates() -> void:
+	for side in _gates:
+		var picture := _gate_picture(side)
+		var size := picture.get_size()
+		var middle := Vector2(side * HALF) * SIZE
+		var parts := _gates[side]
+		for i in parts.size():
+			var sprite: Sprite2D = parts[i]
+			sprite.texture = picture
+			var corner := Vector2(-roundf(size.x / 2.0), -size.y)
+			if side.x != 0:
+				var half := floorf(size.x / 2.0)
+				sprite.region_rect = Rect2(half * i, 0, size.x - half if i == 1 else half, size.y)
+				corner.y += middle.y + 21.0 - sprite.position.y
+				if (i == 1) == (side.x < 0):
+					corner.x += half if side.x < 0 else size.x - half
+				corner.x -= side.x * GATE_IN
+			sprite.offset = corner
+		if side in _dangerous:
+			var on_top := Vector2(0, -size.y + 6.0)
+			if side.x != 0:
+				on_top = Vector2(-side.x * GATE_IN, -size.y + 22.0)
+			elif side.y > 0:
+				on_top.x = 9.0 - size.x / 2.0  # on a post
+			parts[0].get_child(0).position = on_top
+
+
 func set_doors(open: bool) -> void:
 	_open = open
+	_dress_gates()
 	queue_redraw()
 
 
@@ -333,6 +421,8 @@ func _draw() -> void:
 						kind += 1 << corner
 				if kind > 0:
 					draw_texture_rect_region(_patches[i], whole, Rect2(kind * SIZE, 0, SIZE, SIZE))
+	if floor_picture != null:
+		_draw_floor()
 	_draw_wall_shadows()
 	for bit in _bits:
 		var picture: Texture2D = bit[0]
@@ -376,14 +466,28 @@ func _draw_old(cell: Vector2i, tile: int, part: Rect2) -> void:
 	draw_texture_rect_region(OLD_TILES, Rect2(corner + part.position, part.size), Rect2(part.position + Vector2(tile * SIZE, 0), part.size))
 
 
+func _draw_floor() -> void:
+	var corner := _room_rect().position
+	for y in range(-HALF.y, HALF.y + 1):
+		for x in range(-HALF.x, HALF.x + 1):
+			var spot := Vector2i(x, y)
+			if not _is_wall(spot):
+				var box := Rect2(Vector2(spot) * SIZE - Vector2.ONE * SIZE / 2.0, Vector2.ONE * SIZE)
+				draw_texture_rect_region(floor_picture, box, Rect2(box.position - corner, box.size))
+
+
+## What is behind an open gate, and the light that falls in: red from a dangerous room.
 func _draw_door(side: Vector2i) -> void:
-	var middle := Vector2(side * HALF) * SIZE
-	var dangerous := side in _dangerous
 	if not _open:
-		var picture := DANGER_DOOR if dangerous else DOOR
-		draw_rect(Rect2(middle - Vector2.ONE * SIZE / 2.0, Vector2.ONE * SIZE), OPENING)
-		draw_texture(picture, (middle - picture.get_size() / 2.0).round())
 		return
-	draw_rect(Rect2(middle - Vector2.ONE * SIZE / 2.0, Vector2.ONE * SIZE), DANGER if dangerous else OPENING)
-	if dangerous:
-		draw_texture(SKULL, (middle - SKULL.get_size() / 2.0).round())
+	var middle := Vector2(side * HALF) * SIZE
+	var size := _side_hole.get_size()
+	if side == Vector2i.UP:
+		draw_texture(_hole, _gates[side][0].position + _gates[side][0].offset)
+	elif side.x != 0:
+		draw_texture_rect(_side_hole, Rect2(middle + Vector2(-roundf(size.x / 2.0) - side.x * GATE_IN, 21.0 - size.y), size * Vector2(-side.x, 1.0)), false)
+	_draw_light(middle - Vector2(side) * 22.0, DANGER if side in _dangerous else DAYLIGHT)
+
+
+func _draw_light(spot: Vector2, color: Color) -> void:
+	draw_texture_rect(LIGHT, Rect2(spot - Vector2.ONE * LIGHT_SIZE / 2.0, Vector2.ONE * LIGHT_SIZE), false, color)

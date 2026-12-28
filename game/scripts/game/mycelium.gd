@@ -2,6 +2,7 @@ extends "res://scripts/game/usable.gd"
 ## The fungus the whole dungeon grows out of, under the kitchen floor. Asleep until the Critic is
 ## beaten. Then it takes Spores.
 
+const LIGHT := preload("res://art/effects/light.png")
 const GLOW := Color(0.35, 0.75, 1.0)
 const ASLEEP := Color(0.45, 0.45, 0.5)
 const DOOR := Vector2(-448, 0)  # the way into the dungeon, in the room
@@ -37,7 +38,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if run == null or not run.is_mycelium_awake():
 		return
-	draw_circle(Vector2(0, 8), 24.0 + 2.0 * sin(_time * 2.0), Color(GLOW, 0.16))
+	var glow := 46.0 + 3.0 * sin(_time * 2.0)
+	draw_texture_rect(LIGHT, Rect2(-glow, 8.0 - glow, glow * 2.0, glow * 2.0), false, Color(GLOW, 0.8))
 	if not run.planted.is_empty():
 		_draw_way(DOOR - position, GLOW)
 	if not run.planted_boss.is_empty():

@@ -1,6 +1,7 @@
 extends Node2D
 ## Beetrice's roots: every other row or column of the room is marked, then bursts once.
 
+const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const Hit := preload("res://scripts/core/hit.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const HALF := Vector2(18.5, 9.5) * 32.0  # the floor
@@ -39,6 +40,7 @@ func setup(target: Node2D, damage: float, upright: bool, offset: int, width: flo
 func _ready() -> void:
 	add_to_group("shots")
 	z_index = -1
+	material = SwingMarker.embers()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
@@ -51,6 +53,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if _left <= 0.0 and not _burst:
 		_burst = true
+		material = null
 		Feel.sound("explode", 1.2)
 		if is_instance_valid(_target) and covers(_target.global_position):
 			_target.take_hit(Hit.new(_damage))

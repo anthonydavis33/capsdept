@@ -1,6 +1,7 @@
 extends Area2D
 ## An ingredient on the floor. Touch it to collect it.
 
+const LIGHT := preload("res://art/effects/light.png")
 const Data := preload("res://scripts/core/data.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
@@ -34,8 +35,8 @@ func _draw() -> void:
 		return
 	var color := Data.QUALITY_COLORS[quality]
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
-	draw_circle(Vector2.ZERO, 15.0 + pulse, Color(color, 0.22))
-	draw_arc(Vector2.ZERO, 15.0 + pulse, 0.0, TAU, 28, Color(color, 0.7), 1.5)
+	var glow := 24.0 + 2.0 * pulse
+	draw_texture_rect(LIGHT, Rect2(-glow, -glow, glow * 2.0, glow * 2.0), false, color)
 	if quality == 3:
 		for i in 4:
 			var spot := Vector2.from_angle(TAU * i / 4.0 + Time.get_ticks_msec() / 900.0) * 15.0

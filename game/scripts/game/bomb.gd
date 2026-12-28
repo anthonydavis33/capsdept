@@ -6,7 +6,6 @@ const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const ARC := 52.0  # pixels
 const BLAST_SHOWN := 0.18
 const TARGET_COLOR := Color(1.0, 0.85, 0.4, 0.25)
-const BLAST_COLOR := Color(1.0, 0.5, 0.15, 0.3)
 const Feel := preload("res://scripts/game/feel.gd")
 const BOOM_RADIUS := 35.0  # of the picture
 
@@ -37,10 +36,11 @@ func _physics_process(delta: float) -> void:
 	var share := minf(_time / _seconds, 1.0)
 	$Sprite.position = _from.lerp(Vector2.ZERO, share) + Vector2.UP * sin(share * PI) * ARC
 	$Sprite.rotation += 10.0 * delta
+	$Marker.share = share
 	if share >= 1.0 and not _landed:
 		_landed = true
 		$Sprite.visible = false
-		$Marker.color = BLAST_COLOR
+		$Marker.visible = false
 		Feel.effect("boom", self, Vector2.ZERO, Color.WHITE, 0.0, $Marker.radius / BOOM_RADIUS)
 		_explode.call(global_position)
 	if _time >= _seconds + BLAST_SHOWN:

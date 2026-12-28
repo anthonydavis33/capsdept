@@ -19,14 +19,11 @@ const Bloom := preload("res://scripts/game/bloom.gd")
 const Roller := preload("res://scripts/game/roller.gd")
 const Cream := preload("res://scripts/game/cream.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
-const SwingMarker := preload("res://scripts/game/swing_marker.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const LID_SCENE := preload("res://scenes/lid.tscn")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const PRIMARY := "main_dish"
-const SWING_COLOR := Color(0.5, 0.8, 1.0, 0.6)
 const GHOST_SWING_COLOR := Color(0.6, 0.6, 1.0, 0.35)
-const SWING_SHOWN := 0.12
 const SLASH_REACH := 45.0  # of the picture, from who swings
 const FLOOR_HALF := Vector2(18.4, 9.4)  # tiles from the middle of the room that a bomb can reach
 const CHEST := Vector2(0, -12)  # where shots seem to come from. Positions are at the feet.
@@ -202,7 +199,6 @@ func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: 
 			break  # all the way round
 		var direction := aim.rotated(angle)
 		var centre := who.global_position + direction * Data.pixels(weapon.forward)
-		_show_swing(centre, Data.pixels(weapon.radius), SWING_COLOR if who == player else GHOST_SWING_COLOR)
 		Feel.effect("slash", who, CHEST, Color.WHITE if who == player else GHOST_SWING_COLOR, direction.angle(), Data.pixels(weapon.forward + weapon.radius) / SLASH_REACH)
 		for enemy in player._fighters_seen_from(who.global_position, centre, Data.pixels(weapon.radius), Fighter.ENEMY_LAYER):
 			if enemy not in hit_already:
@@ -210,17 +206,6 @@ func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: 
 				var hit := make_hit(dish, direction, power * _side_power(i))
 				hit.from = who.global_position
 				strike(dish, hit, enemy, ricochets(dish), _from(i))
-
-
-func _show_swing(centre: Vector2, radius: float, color: Color) -> void:
-	var marker := SwingMarker.new()
-	marker.radius = radius
-	marker.color = Color(color, color.a * 0.3)
-	marker.z_index = -1
-	marker.position = centre
-	marker.add_to_group("shots")  # cleared along with them
-	add(marker)
-	marker.create_tween().tween_callback(marker.queue_free).set_delay(SWING_SHOWN)
 
 
 ## One hit of a charge. With spread, every one counts as a side hit, since there is no other.

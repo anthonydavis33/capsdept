@@ -5,6 +5,8 @@ extends RefCounted
 const Data := preload("res://scripts/core/data.gd")
 const Recipe := preload("res://scripts/core/recipe.gd")
 
+const DOES := {"main_dish": "your attacks", "appetizer": "your secondary attacks", "dessert": "your dashes", "side": "your steps", "drink": "your potion"}
+
 signal changed
 signal eaten
 signal improved  # the meal does more or less than before, from a stockpot or a dish that was sent back
@@ -20,6 +22,8 @@ var known_mixes: Dictionary[String, bool] = {}  # see Data.all_mixes
 var new_mixes: Array[String] = []
 var _active := {}  # Recipe.totals of the meal
 var sent_back: Array[String] = []  # dishes that do nothing for now
+var _combos := {}  # dish -> what known_combos found
+var _combos_for := []  # how much was known then
 
 
 func add(item: String, amount: int = 1) -> bool:
@@ -338,7 +342,8 @@ func new_reactions_with(item: String, slot: String) -> Array[String]:
 	return found
 
 
-## Mixes that putting this item in the slot would make: what the known ones do, and ??? for others.
+## Mixes that putting this item in the slot would make: what they do, and which are new to you.
+## Special ones you have never made stay a secret.
 func mix_hints(item: String, slot: String) -> Array[String]:
 	var hints: Array[String] = []
 	var dish := Data.dish_of(slot)
@@ -358,7 +363,7 @@ func mix_hints(item: String, slot: String) -> Array[String]:
 		for id in Data.mix_ingredients(mix):
 			if id != item.get_slice(":", 0):
 				partner = Data.ingredients[id].name
-		hints.append(Data.mix_text(mix) if known_mixes.has(mix) else "with %s: ???" % partner)
+		hints.append(("" if known_mixes.has(mix) else "new with %s: " % partner) + Data.mix_text(mix))
 	return hints
 
 
@@ -377,12 +382,14 @@ func mix_combos() -> Array[Dictionary]:
 
 ## Every way you know to set off a reaction: {"reaction", "dish", "ingredients": [ids]}.
 ## Only discovered reactions, and only ingredients you have eaten in that dish. Nothing superfluous.
-func combos() -> Array[Dictionary]:
+func combos(only: String = "") -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for reaction: String in Data.reactions:
 		if not known_reactions.has(reaction):
 			continue
 		for dish: Dictionary in Data.dishes:
+			if only != "" and dish.id != only:
+				continue
 			var pool: Array = Data.ingredients.keys().filter(func(id: String) -> bool: return known.has("%s/%s" % [id, dish.id]))
 			var working: Array[Array] = []
 			for size: int in [2, 3]:
@@ -394,6 +401,106 @@ func combos() -> Array[Dictionary]:
 			for ids: Array in working:
 				found.append({"reaction": reaction, "dish": dish.id, "ingredients": ids})
 	return found
+
+
+## Everything you know how to make in one dish, with what it does as "texts". Ingredients that do
+## several things together are one combo. What you can make now comes first, then what is in already.
+func known_combos(dish: String) -> Array[Dictionary]:
+	var learned := [known.size(), known_mixes.size(), known_reactions.size()]
+	if learned != _combos_for:
+		_combos_for = learned
+		_combos.clear()
+	if not _combos.has(dish):
+		var by_items := {}
+		for combo: Dictionary in mix_combos() + combos(dish):
+			if combo.dish != dish:
+				continue
+			var ids: Array = combo.ingredients.duplicate()
+			ids.sort()
+			var one: Dictionary = by_items.get_or_add(ids, combo)
+			one.merge(combo)
+			one.get_or_add("texts", []).append(Data.mix_text(combo.mix) if combo.has("mix") else "%s: %s" % [Data.reactions[combo.reaction].name, Data.reactions[combo.reaction].text])
+		_combos[dish] = by_items.values()
+	var ready: Array[Dictionary] = []
+	var placed: Array[Dictionary] = []
+	var lacking: Array[Dictionary] = []
+	for combo: Dictionary in _combos[dish]:
+		if is_placed(combo):
+			placed.append(combo)
+		elif missing_for(combo).is_empty():
+			ready.append(combo)
+		else:
+			lacking.append(combo)
+	return ready + placed + lacking
+
+
+## "form", "flavor" or "". This isn't a secret, unlike what it does.
+func role(item: String, slot: String) -> String:
+	var effect := Data.effect_in(item, Data.dish_of(slot))
+	return "form" if effect.form != "" else "flavor" if effect.flavor != "" else ""
+
+
+## Whether a flavor in this dish has a moment to happen at. A form has one, and so do dashing and walking.
+func has_moment(dish: String) -> bool:
+	return dish in ["dessert", "side"] or slotted.keys().any(func(slot: String) -> bool:
+		return Data.dish_of(slot) == dish and Data.effect_in(slotted[slot], dish).form != "")
+
+
+## What one dish of the slotted meal does, line by line, with ??? for what you haven't found out:
+## {"kind", "ingredients": [ids], "text"}. A kind is form, flavor, asleep (a flavor without a form),
+## combo or numbers.
+func story(dish: String) -> Array[Dictionary]:
+	var lines: Array[Dictionary] = []
+	var seen: Dictionary[String, String] = {}
+	var forms: Dictionary[String, bool] = {}  # id -> whether you know it
+	var flavors: Dictionary[String, bool] = {}
+	for slot in Data.slots:
+		if Data.dish_of(slot) != dish or not slotted.has(slot):
+			continue
+		var is_known := known.has(_known_key(slotted[slot], slot))
+		if is_known:
+			seen[slot] = slotted[slot]
+		var effect := Data.effect_in(slotted[slot], dish)
+		if effect.form != "":
+			forms[effect.form] = is_known
+		elif effect.flavor != "":
+			flavors[effect.flavor] = is_known
+		elif not is_known:
+			lines.append({"kind": "numbers", "ingredients": [slotted[slot].get_slice(":", 0)], "text": "???  Eat it here to find out"})
+	var sums := Recipe.totals(seen, known_reactions.keys())
+	var sum: Dictionary = sums.get(dish, {"stats": {}, "grants": [], "forms": {}, "flavors": {}, "mixes": [], "reactions": []})
+	for form in forms:
+		var maker: String = Data.twists.forms[form].ingredient
+		lines.append({"kind": "form", "ingredients": [maker], "text": _sentence("%s %s" % [DOES[dish], Data.twist_text(form, sum.forms[form])]) if forms[form] else "???  Eat it here to find out"})
+	for flavor in flavors:
+		var id: String = Data.twists.flavors[flavor].ingredient
+		if dish in ["dessert", "side"]:
+			var moment: String = Data.twists.dash_moment if dish == "dessert" else Data.twists.step_moment
+			lines.append({"kind": "flavor", "ingredients": [id], "text": _sentence("%s %s" % [moment, Data.twist_text(flavor, sum.flavors[flavor])]) if flavors[flavor] else "???  Eat it here to find out"})
+		elif forms.is_empty():
+			lines.append({"kind": "asleep", "ingredients": [id], "text": "Does something extra once there's a form"})
+		for form in forms:
+			if dish == "dessert" and not known_mixes.has(form + "/" + flavor):
+				continue
+			var text := "???  Eat it here to find out"
+			if flavors[flavor] and forms[form]:
+				text = _sentence("%s %s" % [Data.twists.forms[form].moment, Data.twist_text(flavor, sum.flavors[flavor])])
+				if not known_mixes.has(form + "/" + flavor):
+					text = "New! " + text
+			lines.append({"kind": "flavor", "ingredients": [Data.twists.forms[form].ingredient, id], "text": text})
+	for mix: String in sum.mixes:
+		if Data.twists.specials.has(mix) and known_mixes.has(mix):
+			lines.append({"kind": "combo", "ingredients": Data.mix_ingredients(mix), "text": Data.mix_text(mix)})
+	for reaction: String in sum.reactions:
+		lines.append({"kind": "combo", "ingredients": [], "text": "%s: %s" % [Data.reactions[reaction].name, Data.reactions[reaction].text]})
+	var numbers := Recipe.numbers(dish, sum)
+	if numbers != "":
+		lines.append({"kind": "numbers", "ingredients": [], "text": numbers})
+	return lines
+
+
+static func _sentence(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
 
 
 ## Ingredients there aren't enough of, counting what is already in that dish.
@@ -410,7 +517,7 @@ func missing_for(combo: Dictionary) -> Array[String]:
 
 func is_placed(combo: Dictionary) -> bool:
 	var inside := _in_dish(combo.dish)
-	return _contains(inside, combo.ingredients) and (combo.has("mix") or Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside)))
+	return _contains(inside, combo.ingredients) and (not combo.has("reaction") or Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside)))
 
 
 ## Puts a combination in its dish, best quality first. What is already there stays, unless it's in
@@ -419,7 +526,7 @@ func place_combo(combo: Dictionary) -> bool:
 	if not missing_for(combo).is_empty():
 		return false
 	var fit := _best_fit(combo.dish, combo.ingredients)
-	var blockers: Array = [] if combo.has("mix") else Data.reactions[combo.reaction].get("blocked_by", [])
+	var blockers: Array = Data.reactions[combo.reaction].get("blocked_by", []) if combo.has("reaction") else []
 	for slot: String in slotted.keys():
 		if Data.dish_of(slot) != combo.dish:
 			continue
@@ -503,9 +610,7 @@ func hint(item: String, slot: String) -> String:
 	var dish := Data.dish_of(slot)
 	var effect := Data.effect_in(item, dish)
 	# A flavor counts as long as its dish has a moment for it.
-	var has_moment := dish in ["dessert", "side"] or slotted.keys().any(func(other: String) -> bool:
-		return Data.dish_of(other) == dish and Data.effect_in(slotted[other], dish).form != "")
-	if not (has_moment and effect.flavor != "") and effect.stats.is_empty() and effect.amplify == 0.0 and not effect.grants.is_empty():
+	if not (has_moment(dish) and effect.flavor != "") and effect.stats.is_empty() and effect.amplify == 0.0 and not effect.grants.is_empty():
 		var already: Array = []
 		for other in Data.slots:
 			if other == slot:
