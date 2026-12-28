@@ -14,6 +14,7 @@ const Web := preload("res://scripts/core/web.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
 const Pantry := preload("res://tests/pantry.gd")
+const Hit := preload("res://scripts/core/hit.gd")
 const Vitals := preload("res://scripts/core/vitals.gd")
 
 const TABLE := "pepper:1"
@@ -59,6 +60,8 @@ func _test_rest() -> void:
 	_test_save()
 	_test_weapons()
 	_test_vitals()
+	_test_elements()
+	_test_rolls()
 	_test_twists()
 	_test_recipes()
 	_test_spores()
@@ -68,6 +71,7 @@ func _test_rest() -> void:
 	_test_traits()
 	_test_trait_loot()
 	_test_refining()
+	_test_benches()
 
 
 func check(passed: bool, what: String) -> void:
@@ -845,7 +849,7 @@ func _test_spores() -> void:
 	var plain := Spore.boss_rules({})
 	check(plain.health == 1.0 and plain.damage == 1.0 and plain.drops == 6 and plain.rares == 0 and plain.spores == 0 and plain.gifts == 0, "without one the Critic is as always")
 	var hard := Spore.boss_rules({"level": 10, "mods": ["impatient", "picky", "vintage"], "boss": true})
-	check(is_equal_approx(hard.health, 1.96) and hard.damage == 1.4 and hard.quick == 2.0 and hard.drops == 13 and hard.rares == 3 and hard.spores == 2 and hard.gifts == 1, "level 10 (%s)" % hard)
+	check(is_equal_approx(hard.health, 2.14) and hard.damage == 1.2 and hard.sap == 50 and hard.quick == 2.0 and hard.drops == 13 and hard.rares == 3 and hard.spores == 2 and hard.gifts == 1, "level 10 (%s)" % hard)
 	check(Data.spores.levels.size() == int(Data.spores.highest) + 1, "a row for every level")
 	# Planting, feeding and taking back.
 	var run := Pantry.fill(RunState.new())
@@ -1051,7 +1055,7 @@ func _test_vitals() -> void:
 	weak.apply_effect("heal")
 	check(weak.active_effects() == (["acid"] as Array[String]), "heal isn't put on the target")
 	var tough := Vitals.new(100.0)
-	tough.armor = 10.0
+	tough.resists.blunt = 10.0
 	tough.shield = 15.0
 	tough.damage(20.0)
 	check(tough.health == 97.0 and tough.shield == 0.0, "armor, then shield, then health")
@@ -1063,6 +1067,79 @@ func _test_vitals() -> void:
 	v.damage(5.0)
 	v.tick(5.0)
 	check(v.health == 0.0 and deaths[0] == 1, "dies once")
+
+
+func _test_elements() -> void:
+	var v := Vitals.new(100.0)
+	v.resists = {"fire": 50.0, "cold": -50.0, "poison": 100.0}
+	check(v.damage(10.0, {"fire": 1.0}) == 5.0 and v.damage(10.0, {"cold": 1.0}) == 15.0, "resistance, and less than none")
+	check(v.damage(10.0, {"poison": 1.0}) == 2.5, "never more than 75%")
+	check(v.damage(10.0, {"blunt": 0.5, "fire": 0.5}) == 7.5, "half and half")
+	check(v.damage(1000.0, {"blunt": 1.0}, 60.0) == 60.0, "at most this much at once")
+	v = Vitals.new(100.0)
+	v.shield = 50.0
+	v.damage(20.0, {"arcane": 0.5, "blunt": 0.5})
+	check(v.shield == 40.0 and v.health == 90.0, "arcane goes through a shield")
+	v.healing = 0.5
+	v.heal(10.0)
+	check(v.health == 95.0, "healing less")
+	v.shield = 0.0
+	v.resists.fire = 50.0
+	v.apply_effect("scorched", 0.4)
+	v.tick(3.0)
+	check(is_equal_approx(v.health, 94.0), "resistance counts for what burns on too (%s)" % v.health)
+	var hit := Hit.new(10.0).of("fire", true)
+	check(hit.times(2.0).kind == "fire" and hit.times(2.0).lingers, "a copy is of the same kind")
+	# Every kind can be protected from, by food you can find, in at least a Side and a Drink.
+	for kind: String in Data.elements.kinds:
+		var stat: String = Data.elements.kinds[kind].stat
+		check(Data.balance.player.stats.has(stat) and (kind == "blunt" or Data.elements.kinds[kind].has("place")), kind)
+		for dish: String in ["side", "drink"]:
+			var having := Data.ingredients.keys().filter(func(id: String) -> bool: return Data.ingredients[id].effects.get(dish, {}).get("stats", {}).has(stat))
+			check(having.size() >= 4 or (kind == "blunt" and dish == "drink"), "%s in a %s (%d)" % [stat, dish, having.size()])
+	check(Data.elements.biomes.keys().all(func(biome: String) -> bool: return Data.biomes.has(biome) and Data.elements.kinds.has(Data.elements.biomes[biome])), "biomes")
+	var run := Pantry.fill(RunState.new())
+	eat(run.cooking, {"side/base/0": "crab:3"})
+	run.dungeon = Spore.rules({"level": 8, "mods": ["twin"]})
+	check(run.defense("blunt") == run.stat("armor") - 30.0 and run.defense("fire") == -30.0, "deep down you're weaker")
+
+
+func _test_rolls() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var seen := {}
+	for level in range(1, 11):
+		for i in 120:
+			var boss := i % 3 == 0
+			var spore := Spore.make(rng, level, 0, boss)
+			var most: int = spore.mods.size() + int(level >= 6)
+			check(spore.rolls.size() == most, "one for each modifier, one more from level 6 (%s)" % spore)
+			var kinds: Array = spore.rolls.keys().filter(func(id: String) -> bool: return Data.spores.rolls[id].has("kind"))
+			check(kinds.size() <= (2 if level >= 9 else 1), "two elements only at the end")
+			var plain := {"level": level, "mods": spore.mods}
+			if boss:
+				plain.boss = true
+			var with: Dictionary = Spore.boss_rules(spore) if boss else Spore.rules(spore)
+			var without: Dictionary = Spore.boss_rules(plain) if boss else Spore.rules(plain)
+			for id: String in spore.rolls:
+				seen[id] = true
+				var text := Spore.roll_text(spore, id)
+				check(str(spore.rolls[id]) in text.danger and str(spore.rolls[id]) in text.short and text.reward != "" and "%d" not in text.reward, "says what it does (%s)" % text)
+				var alone := plain.duplicate()
+				alone.rolls = {id: spore.rolls[id]}
+				var one: Dictionary = Spore.boss_rules(alone) if boss else Spore.rules(alone)
+				var better: Array = ["extra", "luck", "traits", "more_rares", "elite_spores", "drops"].filter(func(what: String) -> bool: return one.get(what, 0.0) > without.get(what, 0.0))
+				var worse: Array = ["health", "damage", "quick", "boss_health", "sap", "heal"].filter(func(what: String) -> bool: return one[what] > without[what])
+				check(better.size() == 1 and (worse.size() == 1 or one.kinds.size() == 1), "each is worse and pays for it (%s: %s %s)" % [id, better, worse])
+				if "traits" in better:
+					check(Data.traits.percent[level] >= 10, "traits only where they drop")
+				if "more_rares" in better:
+					check(not Data.rare(level).is_empty(), "rare food only where it drops")
+			check(with.health >= without.health and with.sap <= 95.0, "all together")
+	check(seen.size() == Data.spores.rolls.size(), "all of them happen")
+	check(not Spore.restored({"level": 3, "mods": ["twin"]}).has("rolls"), "older ones stay as they were")
+	var odd := Spore.restored({"level": 3, "mods": ["twin"], "rolls": {"tough": 9999, "gone": 5, "quick": "fast"}})
+	check(odd.rolls == {"tough": 60}, "broken ones are put right (%s)" % odd)
 
 
 func _test_web() -> void:
@@ -1261,3 +1338,60 @@ func _test_refining() -> void:
 		run.spores.append({"level": 7, "mods": ["volatile", "famine"]})
 		seen[Data.trait_of(run.cure(rng, "salt:3", run.spores[-1]))] = true
 	check(seen.keys().size() == 2 and seen.has("smoked") and seen.has("fermented"), "several modifiers: one of theirs (%s)" % [seen.keys()])
+
+
+func _test_benches() -> void:
+	for dish: Dictionary in Data.dishes:
+		check(Data.benches.benches.has(dish.id), "%s has a station" % dish.id)
+	var homes: Array = Data.benches.benches.values().map(func(bench: Dictionary) -> String: return bench.biome)
+	check(Data.biomes.keys().all(func(id: String) -> bool: return homes.count(id) == 1), "one from each biome (%s)" % [homes])
+	check([0.0, 0.44, 0.45, 0.72, 0.9, 1.0].map(Cooking.result_of) == [0, 0, 1, 2, 3, 3], "scores")
+	var run := Pantry.fill(RunState.new())
+	var c := run.cooking
+	c.add("garlic:3", 3)
+	c.add("egg:3", 1)
+	c.place("garlic:3", "main_dish/spice/0")
+	c.place("egg:3", "main_dish/protein/0")
+	check(not c.can_cook("main_dish") and not c.begin_cooking("main_dish"), "not without the station")
+	check(run.find_bench("cobra") == "main_dish" and run.find_bench("cobra") == "" and run.is_open("bench/main_dish") and not run.is_open("bench/side"), "its miniboss leaves it once")
+	run.find_bench("beetrice")
+	check(not c.can_cook("side") and c.can_cook("main_dish"), "only a dish with something in it")
+	var before := c.count("garlic:3")
+	check(c.begin_cooking("main_dish") and not c.begin_cooking("main_dish"), "one try")
+	check(not c.take_out("main_dish/spice/0") and not c.place("garlic:3", "main_dish/spice/1") and not c.place("garlic:3", "main_dish/spice/0") and not c.move("main_dish/spice/0", "main_dish/spice/1") and c.choices("main_dish/spice/1").is_empty() and c.count("garlic:3") == before, "a cooked dish can't be changed")
+	var path := "user://test_rules_benches.json"
+	SaveFile.store(run, path, true)
+	var other := RunState.new()
+	SaveFile.restore(other, path)
+	check(other.cooking.cooked == {"main_dish": 0} and other.cooking.slotted.size() == 2 and other.cooking.count("garlic:3") == before and "side" in other.cooking.benches, "quitting halfway gives no second try")
+	# What each result is worth.
+	var damage: Array[float] = []
+	var eggs: Array[float] = []
+	for result in 4:
+		var one := RunState.new()
+		SaveFile.restore(one, path)
+		one.cooking.finish_cooking("main_dish", result)
+		one.cooking.eat()
+		damage.append(one.cooking.bonus("attack_damage"))
+		eggs.append(one.twist("main_dish", "eggs"))
+		check(one.cooking.cooked.is_empty() and one.cooking.served == {"main_dish": result}, "eaten")
+		SaveFile.store(one, path + "2", true)
+		var again := RunState.new()
+		SaveFile.restore(again, path + "2")
+		check(is_equal_approx(again.cooking.bonus("attack_damage"), damage[-1]), "and saved with the meal")
+		one.cooking.clear_meal()
+		check(one.cooking.served.is_empty(), "gone with it")
+	for i in 4:
+		check(is_equal_approx(damage[i], damage[0] * [1.0, 1.05, 1.1, 1.15][i]), "result %d: %s" % [i, damage[i]])
+	check(eggs[1] == eggs[0] and eggs[2] == eggs[0] and eggs[3] == eggs[0] + 1, "only Perfect helps forms (%s)" % [eggs])
+	c.finish_cooking("main_dish", 3)
+	check(c.story("main_dish").any(func(line: Dictionary) -> bool: return line.kind == "cooked" and "Perfect" in line.text), "the hearth says so")
+	c.throw_out("main_dish")
+	check(c.cooked.is_empty() and c.slotted.is_empty() and c.count("garlic:3") == before, "throwing it out loses it")
+	# What is bad about a dish doesn't grow, and what is better smaller does.
+	var bad := Recipe.totals({"side/base/0": "lemon:3"} as Dictionary[String, String], [], [] as Array[String], {}, 0, {"side": 3})
+	check(bad.side.stats.move_speed == -60.0, "lemon still slows you as much (%s)" % bad.side.stats)
+	var quick := Recipe.totals({"dessert/garnish/0": "lemon:3"} as Dictionary[String, String], [], [] as Array[String], {}, 0, {"dessert": 3})
+	check(is_equal_approx(quick.dessert.stats.dodge_cooldown, -0.345), "a shorter wait gets shorter (%s)" % quick.dessert.stats)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + "2")

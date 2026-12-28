@@ -37,7 +37,7 @@ func _process(_delta: float) -> void:
 
 ## Changes whenever something on it does.
 func _state() -> String:
-	return text() + run.chef + run.secondary + str(Pad.used)
+	return text() + _defense_text() + run.chef + run.secondary + str(Pad.used)
 
 
 ## Everything on it, as text.
@@ -55,11 +55,36 @@ func run_lines() -> Array[String]:
 	var spore := _plan.boss_spore if _info.kind == FloorPlan.Kind.BOSS else _plan.spore
 	if not spore.is_empty():
 		lines.append("Level %d: %s" % [spore.level, Spore.mod_names(spore, true)])
+		if Spore.roll_names(spore) != "":
+			lines.append(Spore.roll_names(spore))
 	if _info.mod != "":
 		lines.append("Here: %s" % Data.spores.mods[_info.mod].name)
 	if not run.spore_bag.is_empty():
 		lines.append("Spores: %d" % run.spore_bag.size())
 	return lines
+
+
+## What of each kind of damage you ignore here, in its color.
+static func defenses(of: RunState) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 14)
+	for kind: String in Data.elements.kinds:
+		var about: Dictionary = Data.elements.kinds[kind]
+		_add_defense(row, "%s %d%%" % [about.defense, roundi(of.defense(kind))], Color(str(about.color)))
+	_add_defense(row, "Evasion %d%%" % roundi(of.evasion()), Color(0.7, 1.0, 0.85))
+	return row
+
+
+static func _add_defense(row: Container, words: String, color: Color) -> void:
+	var label := Label.new()
+	label.text = words
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", color)
+	row.add_child(label)
+
+
+func _defense_text() -> String:
+	return " ".join(Data.elements.kinds.keys().map(func(kind: String) -> String: return str(roundi(run.defense(kind))))) + " %d" % roundi(run.evasion())
 
 
 func _passive_lines() -> Array[String]:
@@ -117,6 +142,7 @@ func _fill() -> void:
 	if dishes.is_empty():
 		_add_label(_list, "Nothing cooked", 14)
 	_add_label(_list, "Damage: %s %d, %s %d" % [run.weapon("main_dish").name, roundi(run.weapon_damage("main_dish")), run.weapon("appetizer").name, roundi(run.weapon_damage("appetizer"))], 14)
+	_list.add_child(defenses(run))
 	for line in _passive_lines():
 		_add_label(_list, line, 14)
 	var told := _page_lines()

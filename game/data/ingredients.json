@@ -7,8 +7,8 @@
 			"main_dish": {"grants": ["fire"]},
 			"appetizer": {"stats": {"secondary_damage": [2, 3, 5]}},
 			"dessert": {"flavor": "dash_shot", "stats": {"dodge_distance": [45, 60, 90]}},
-			"side": {"stats": {"move_speed": [60, 90, 120]}},
-			"drink": {"grants": ["fire"]}
+			"side": {"stats": {"move_speed": [60, 90, 120], "cold_resist": [10, 16, 24]}},
+			"drink": {"stats": {"cold_resist": [10, 16, 24]}, "grants": ["fire"]}
 		}
 	},
 	"chili": {
@@ -19,8 +19,8 @@
 			"main_dish": {"grants": ["fire"], "stats": {"attack_damage": [2, 3, 5]}},
 			"appetizer": {"grants": ["fire"]},
 			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
-			"side": {"stats": {"move_speed": [40, 60, 80]}},
-			"drink": {"grants": ["fire", "poison"]}
+			"side": {"stats": {"move_speed": [40, 60, 80], "cold_resist": [10, 16, 24]}},
+			"drink": {"stats": {"cold_resist": [10, 16, 24]}, "grants": ["fire", "poison"]}
 		}
 	},
 	"lemon": {
@@ -31,7 +31,8 @@
 			"main_dish": {"grants": ["poison"]},
 			"appetizer": {"grants": ["poison"]},
 			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
-			"side": {"stats": {"move_speed": -60}}
+			"side": {"stats": {"move_speed": -60, "lightning_resist": [10, 16, 24]}},
+			"drink": {"stats": {"lightning_resist": [10, 16, 24]}}
 		}
 	},
 	"garlic": {
@@ -42,8 +43,8 @@
 			"main_dish": {"stats": {"attack_damage": [3, 5, 7], "crit_chance": [3, 5, 8]}},
 			"appetizer": {"stats": {"secondary_damage": [2, 3, 5]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
-			"side": {"stats": {"move_speed": [100, 150, 200]}},
-			"drink": {"grants": ["heal"]}
+			"side": {"stats": {"move_speed": [100, 150, 200], "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"poison_resist": [10, 16, 24]}, "grants": ["heal"]}
 		}
 	},
 	"mushroom": {
@@ -54,8 +55,8 @@
 			"main_dish": {"form": "puffballs", "stats": {"max_health": [10, 15, 20]}},
 			"appetizer": {"form": "puffballs", "stats": {"room_heal": [5, 8, 12]}},
 			"dessert": {"stats": {"max_health": [15, 20, 30]}},
-			"side": {"stats": {"max_health": [7, 10, 15], "move_speed": -30}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"max_health": [7, 10, 15], "move_speed": -30, "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "poison_resist": [10, 16, 24]}}
 		}
 	},
 	"butter": {
@@ -66,8 +67,8 @@
 			"main_dish": {"stats": {"attack_damage": [3, 4, 6]}},
 			"appetizer": {"stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"stats": {"dodge_distance": [90, 120, 180]}},
-			"side": {"stats": {"move_speed": [120, 180, 240]}},
-			"drink": {"stats": {"potion_charges": 1}}
+			"side": {"stats": {"move_speed": [120, 180, 240], "evasion": [4, 6, 10]}},
+			"drink": {"stats": {"potion_charges": 1, "lightning_resist": [10, 16, 24]}}
 		}
 	},
 	"honey": {
@@ -78,8 +79,8 @@
 			"main_dish": {"grants": ["heal"]},
 			"appetizer": {"grants": ["heal"]},
 			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
-			"side": {"stats": {"move_speed": -30}},
-			"drink": {"stats": {"potion_heal": [20, 30, 40]}}
+			"side": {"stats": {"move_speed": -30, "cold_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [20, 30, 40], "cold_resist": [10, 16, 24]}}
 		}
 	},
 	"egg": {
@@ -90,8 +91,8 @@
 			"main_dish": {"form": "eggs", "stats": {"max_health": [7, 10, 15], "attack_damage": [2, 3, 5]}},
 			"appetizer": {"form": "eggs", "stats": {"max_health": [5, 8, 12]}},
 			"dessert": {"form": "ghost"},
-			"side": {"stats": {"max_health": [7, 10, 15]}},
-			"drink": {"stats": {"potion_heal": [10, 15, 20], "potion_shield": [10, 15, 20]}}
+			"side": {"stats": {"max_health": [7, 10, 15], "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [10, 15, 20], "potion_shield": [10, 15, 20], "poison_resist": [10, 16, 24]}}
 		}
 	},
 	"salt": {
@@ -102,7 +103,7 @@
 			"main_dish": {"amplify": [10, 15, 20]},
 			"appetizer": {"amplify": [10, 15, 20]},
 			"dessert": {"amplify": [10, 15, 20]},
-			"side": {"amplify": [10, 15, 20]},
+			"side": {"amplify": [10, 15, 20], "stats": {"lightning_resist": [6, 10, 16]}},
 			"drink": {"amplify": [10, 15, 20], "stats": {"potion_charges": 1}}
 		}
 	},
@@ -114,7 +115,8 @@
 			"main_dish": {"grants": ["acid"]},
 			"appetizer": {"grants": ["acid"]},
 			"dessert": {"stats": {"dodge_cooldown": [-0.05, -0.1, -0.15]}},
-			"side": {"stats": {"move_speed": [40, 60, 80], "armor": [3, 5, 8]}}
+			"side": {"stats": {"move_speed": [40, 60, 80], "armor": [3, 5, 8]}},
+			"drink": {"stats": {"poison_resist": [10, 16, 24]}}
 		}
 	},
 	"tomato": {
@@ -125,8 +127,8 @@
 			"main_dish": {"stats": {"attack_damage": [2, 4, 6]}},
 			"appetizer": {"grants": ["acid"]},
 			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
-			"side": {"stats": {"move_speed": [80, 120, 160]}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"move_speed": [80, 120, 160], "cold_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "cold_resist": [10, 16, 24]}}
 		}
 	},
 	"onion": {
@@ -137,8 +139,8 @@
 			"main_dish": {"grants": ["poison"]},
 			"appetizer": {"stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"grants": ["poison"]},
-			"side": {"stats": {"max_health": [7, 10, 15]}},
-			"drink": {"grants": ["poison"]}
+			"side": {"stats": {"max_health": [7, 10, 15], "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"poison_resist": [10, 16, 24]}, "grants": ["poison"]}
 		}
 	},
 	"crab": {
@@ -150,7 +152,7 @@
 			"appetizer": {"form": "claws", "stats": {"secondary_damage": [3, 5, 7]}},
 			"dessert": {"stats": {"room_block": 1}},
 			"side": {"stats": {"armor": [5, 8, 12], "move_speed": -30}},
-			"drink": {"stats": {"potion_shield": [20, 30, 45]}}
+			"drink": {"stats": {"potion_shield": [20, 30, 45], "lightning_resist": [10, 16, 24]}}
 		}
 	},
 	"peas": {
@@ -161,8 +163,8 @@
 			"main_dish": {"form": "spread", "stats": {"attack_damage": [1, 2, 3]}},
 			"appetizer": {"form": "spread", "stats": {"room_heal": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_heal": [1, 2, 3]}},
-			"side": {"stats": {"move_speed": [60, 90, 120]}},
-			"drink": {"stats": {"potion_charges": 1}}
+			"side": {"stats": {"move_speed": [60, 90, 120], "evasion": [3, 5, 8]}},
+			"drink": {"stats": {"potion_charges": 1, "cold_resist": [10, 16, 24]}}
 		}
 	},
 	"corn": {
@@ -173,8 +175,8 @@
 			"main_dish": {"form": "burst", "stats": {"crit_chance": [5, 8, 12]}},
 			"appetizer": {"form": "burst", "stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
-			"side": {"stats": {"max_health": [7, 10, 15]}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"max_health": [7, 10, 15], "evasion": [3, 5, 8]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "lightning_resist": [10, 16, 24]}}
 		}
 	},
 	"clam": {
@@ -186,7 +188,7 @@
 			"appetizer": {"form": "ricochet", "stats": {"armor": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
 			"side": {"stats": {"armor": [4, 6, 10]}},
-			"drink": {"stats": {"potion_shield": [15, 20, 30]}}
+			"drink": {"stats": {"potion_shield": [15, 20, 30], "lightning_resist": [10, 16, 24]}}
 		}
 	},
 	"carrot": {
@@ -197,8 +199,8 @@
 			"main_dish": {"stats": {"crit_chance": [4, 6, 10]}},
 			"appetizer": {"stats": {"crit_chance": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
-			"side": {"stats": {"move_speed": [100, 150, 200]}},
-			"drink": {"stats": {"potion_heal": [20, 25, 35]}}
+			"side": {"stats": {"move_speed": [100, 150, 200], "cold_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [20, 25, 35], "cold_resist": [10, 16, 24]}}
 		}
 	},
 	"cheese": {
@@ -209,8 +211,8 @@
 			"main_dish": {"stats": {"max_health": [8, 12, 18]}},
 			"appetizer": {"grants": ["heal"]},
 			"dessert": {"stats": {"room_heal": [4, 6, 10]}},
-			"side": {"stats": {"max_health": [10, 15, 20]}},
-			"drink": {"grants": ["heal"]}
+			"side": {"stats": {"max_health": [10, 15, 20], "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"poison_resist": [10, 16, 24]}, "grants": ["heal"]}
 		}
 	},
 	"coffee": {
@@ -221,8 +223,8 @@
 			"main_dish": {"form": "jet", "stats": {"attack_damage": [1, 2, 3]}},
 			"appetizer": {"form": "jet", "stats": {"secondary_damage": [2, 3, 4]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
-			"side": {"stats": {"move_speed": [60, 90, 120]}},
-			"drink": {"stats": {"potion_charges": 1}}
+			"side": {"stats": {"move_speed": [60, 90, 120], "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_charges": 1, "poison_resist": [10, 16, 24]}}
 		}
 	},
 	"fish": {
@@ -234,8 +236,8 @@
 			"main_dish": {"stats": {"crit_chance": [5, 8, 12]}},
 			"appetizer": {"stats": {"armor": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
-			"side": {"stats": {"armor": [4, 6, 10]}},
-			"drink": {"stats": {"potion_shield": [15, 20, 30]}}
+			"side": {"stats": {"armor": [3, 5, 8], "lightning_resist": [6, 10, 16]}},
+			"drink": {"stats": {"potion_shield": [15, 20, 30], "lightning_resist": [10, 16, 24]}}
 		}
 	},
 	"bread": {
@@ -247,8 +249,8 @@
 			"main_dish": {"stats": {"max_health": [8, 12, 18]}},
 			"appetizer": {"stats": {"room_heal": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
-			"side": {"stats": {"max_health": [10, 15, 20]}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"max_health": [10, 15, 20], "poison_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "poison_resist": [10, 16, 24]}}
 		}
 	},
 	"prickly_pear": {
@@ -260,7 +262,7 @@
 			"appetizer": {"stats": {"armor": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
 			"side": {"stats": {"armor": [5, 8, 12]}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "fire_resist": [10, 16, 24]}}
 		}
 	},
 	"date": {
@@ -271,8 +273,8 @@
 			"main_dish": {"form": "ball", "stats": {"attack_damage": [1, 2, 3]}},
 			"appetizer": {"form": "ball", "stats": {"secondary_damage": [2, 3, 4]}},
 			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
-			"side": {"stats": {"max_health": [7, 10, 15]}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"max_health": [7, 10, 15], "fire_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "fire_resist": [10, 16, 24]}}
 		}
 	},
 	"paprika": {
@@ -283,8 +285,8 @@
 			"main_dish": {"grants": ["poison"], "stats": {"attack_damage": [1, 2, 3]}},
 			"appetizer": {"grants": ["poison"], "stats": {"secondary_damage": [2, 3, 5]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
-			"side": {"stats": {"move_speed": [60, 90, 120]}},
-			"drink": {"grants": ["poison"]}
+			"side": {"stats": {"move_speed": [60, 90, 120], "fire_resist": [10, 16, 24]}},
+			"drink": {"stats": {"fire_resist": [10, 16, 24]}, "grants": ["poison"]}
 		}
 	},
 	"drumstick": {
@@ -295,8 +297,8 @@
 			"main_dish": {"form": "beat", "stats": {"max_health": [7, 10, 15]}},
 			"appetizer": {"form": "beat", "stats": {"max_health": [7, 10, 15]}},
 			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
-			"side": {"stats": {"max_health": [10, 15, 20]}},
-			"drink": {"stats": {"potion_heal": [20, 25, 35]}}
+			"side": {"stats": {"max_health": [10, 15, 20], "evasion": [4, 6, 10]}},
+			"drink": {"stats": {"potion_heal": [20, 25, 35], "fire_resist": [10, 16, 24]}}
 		}
 	},
 	"curry": {
@@ -307,8 +309,8 @@
 			"main_dish": {"stats": {"attack_damage": [2, 3, 5]}},
 			"appetizer": {"stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
-			"side": {"stats": {"move_speed": [80, 120, 160]}},
-			"drink": {"stats": {"potion_charges": 1}}
+			"side": {"stats": {"move_speed": [80, 120, 160], "evasion": [3, 5, 8]}},
+			"drink": {"stats": {"potion_charges": 1, "fire_resist": [10, 16, 24]}}
 		}
 	},
 	"ginger": {
@@ -319,8 +321,8 @@
 			"main_dish": {"stats": {"attack_damage": [2, 3, 5]}},
 			"appetizer": {"stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
-			"side": {"stats": {"move_speed": [60, 90, 120]}},
-			"drink": {"stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"move_speed": [60, 90, 120], "arcane_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [15, 20, 30], "arcane_resist": [10, 16, 24]}}
 		}
 	},
 	"sugar": {
@@ -331,8 +333,8 @@
 			"main_dish": {"stats": {"crit_chance": [3, 5, 8]}},
 			"appetizer": {"stats": {"crit_chance": [3, 5, 8]}},
 			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
-			"side": {"stats": {"move_speed": [60, 90, 120]}},
-			"drink": {"stats": {"potion_charges": 1}}
+			"side": {"stats": {"move_speed": [60, 90, 120], "arcane_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_charges": 1, "arcane_resist": [10, 16, 24]}}
 		}
 	},
 	"strawberry": {
@@ -343,8 +345,8 @@
 			"main_dish": {"stats": {"max_health": [8, 12, 18]}},
 			"appetizer": {"stats": {"room_heal": [4, 6, 10]}},
 			"dessert": {"stats": {"dodge_heal": [1, 2, 3]}},
-			"side": {"stats": {"max_health": [8, 12, 18]}},
-			"drink": {"stats": {"potion_heal": [20, 30, 40]}}
+			"side": {"stats": {"max_health": [8, 12, 18], "arcane_resist": [10, 16, 24]}},
+			"drink": {"stats": {"potion_heal": [20, 30, 40], "arcane_resist": [10, 16, 24]}}
 		}
 	},
 	"flour": {
@@ -356,7 +358,7 @@
 			"appetizer": {"stats": {"secondary_damage": [2, 3, 4]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
 			"side": {"stats": {"armor": [4, 6, 10]}},
-			"drink": {"stats": {"potion_shield": [15, 20, 30]}}
+			"drink": {"stats": {"potion_shield": [15, 20, 30], "arcane_resist": [10, 16, 24]}}
 		}
 	},
 	"almond": {
@@ -368,7 +370,7 @@
 			"appetizer": {"form": "line", "stats": {"crit_chance": [3, 5, 8]}},
 			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
 			"side": {"stats": {"armor": [5, 8, 12]}},
-			"drink": {"stats": {"potion_shield": [15, 20, 30]}}
+			"drink": {"stats": {"potion_shield": [15, 20, 30], "arcane_resist": [10, 16, 24]}}
 		}
 	},
 	"beet_heart": {
@@ -379,8 +381,8 @@
 			"main_dish": {"form": "blooms", "stats": {"max_health": [10, 15, 20]}},
 			"appetizer": {"form": "blooms", "stats": {"room_heal": [5, 8, 12]}},
 			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
-			"side": {"stats": {"max_health": [15, 20, 30]}},
-			"drink": {"stats": {"potion_heal": [25, 35, 50]}}
+			"side": {"stats": {"max_health": [15, 20, 30], "cold_resist": [14, 22, 32]}},
+			"drink": {"stats": {"potion_heal": [25, 35, 50], "cold_resist": [14, 22, 32]}}
 		}
 	},
 	"calamari": {
@@ -391,8 +393,8 @@
 			"main_dish": {"stats": {"attack_damage": [3, 5, 7]}},
 			"appetizer": {"stats": {"secondary_damage": [3, 5, 7]}},
 			"dessert": {"stats": {"dodge_distance": [60, 90, 130]}},
-			"side": {"stats": {"armor": [5, 8, 12]}},
-			"drink": {"stats": {"potion_shield": [25, 35, 50]}}
+			"side": {"stats": {"armor": [4, 6, 10], "lightning_resist": [8, 14, 20]}},
+			"drink": {"stats": {"potion_shield": [25, 35, 50], "lightning_resist": [14, 22, 32]}}
 		}
 	},
 	"barons_wine": {
@@ -403,8 +405,8 @@
 			"main_dish": {"stats": {"crit_chance": [6, 10, 15]}},
 			"appetizer": {"stats": {"crit_chance": [6, 10, 15]}},
 			"dessert": {"stats": {"dodge_safety": [0.05, 0.1, 0.15]}},
-			"side": {"stats": {"move_speed": [80, 120, 160]}},
-			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20]}}
+			"side": {"stats": {"move_speed": [80, 120, 160], "poison_resist": [14, 22, 32]}},
+			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20], "poison_resist": [14, 22, 32]}}
 		}
 	},
 	"cobra_pepper": {
@@ -415,8 +417,8 @@
 			"main_dish": {"grants": ["fire"], "stats": {"attack_damage": [2, 4, 6]}},
 			"appetizer": {"grants": ["fire"], "stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.15, -0.2, -0.3]}},
-			"side": {"stats": {"move_speed": [100, 150, 200]}},
-			"drink": {"grants": ["fire"], "stats": {"potion_heal": [15, 20, 30]}}
+			"side": {"stats": {"move_speed": [100, 150, 200], "fire_resist": [14, 22, 32]}},
+			"drink": {"grants": ["fire"], "stats": {"potion_heal": [15, 20, 30], "fire_resist": [14, 22, 32]}}
 		}
 	},
 	"queens_cherry": {
@@ -427,8 +429,8 @@
 			"main_dish": {"form": "cherry", "stats": {"attack_damage": [2, 4, 6]}},
 			"appetizer": {"form": "cherry", "stats": {"secondary_damage": [2, 4, 6]}},
 			"dessert": {"stats": {"dodge_heal": [2, 3, 5]}},
-			"side": {"stats": {"max_health": [10, 15, 20], "room_heal": [4, 6, 10]}},
-			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20]}}
+			"side": {"stats": {"max_health": [10, 15, 20], "room_heal": [4, 6, 10], "arcane_resist": [14, 22, 32]}},
+			"drink": {"stats": {"potion_charges": 1, "potion_heal": [10, 15, 20], "arcane_resist": [14, 22, 32]}}
 		}
 	},
 	"ice": {
@@ -439,8 +441,8 @@
 			"main_dish": {"grants": ["chill"], "stats": {"attack_damage": [2, 3, 5]}},
 			"appetizer": {"grants": ["chill"], "stats": {"secondary_damage": [2, 3, 5]}},
 			"dessert": {"grants": ["chill"], "stats": {"dodge_cooldown": [-0.1, -0.15, -0.25]}},
-			"side": {"stats": {"armor": [6, 10, 15]}},
-			"drink": {"grants": ["chill"]}
+			"side": {"stats": {"armor": [6, 10, 15], "cold_resist": [14, 22, 32]}},
+			"drink": {"stats": {"cold_resist": [14, 22, 32]}, "grants": ["chill"]}
 		}
 	},
 	"saffron": {
@@ -451,8 +453,8 @@
 			"main_dish": {"form": "feast", "stats": {"crit_chance": [5, 8, 12]}},
 			"appetizer": {"form": "feast", "stats": {"crit_chance": [5, 8, 12]}},
 			"dessert": {"stats": {"dodge_heal": [3, 4, 6]}},
-			"side": {"stats": {"move_speed": [80, 120, 160], "room_heal": [4, 6, 10]}},
-			"drink": {"stats": {"potion_heal": [30, 40, 60]}}
+			"side": {"stats": {"move_speed": [80, 120, 160], "room_heal": [4, 6, 10], "fire_resist": [14, 22, 32]}},
+			"drink": {"stats": {"potion_heal": [30, 40, 60], "fire_resist": [14, 22, 32]}}
 		}
 	},
 	"truffle_oil": {
@@ -475,8 +477,8 @@
 			"main_dish": {"stats": {"attack_damage": [12, 17, 24], "max_health": [-30, -25, -20]}},
 			"appetizer": {"stats": {"secondary_damage": [12, 17, 24], "max_health": [-30, -25, -20]}},
 			"dessert": {"stats": {"dodge_cooldown": [-0.3, -0.4, -0.5], "max_health": [-20, -15, -10]}},
-			"side": {"stats": {"move_speed": [200, 260, 340], "max_health": [-20, -15, -10]}},
-			"drink": {"stats": {"potion_shield": [50, 65, 90], "max_health": [-20, -15, -10]}}
+			"side": {"stats": {"move_speed": [200, 260, 340], "max_health": [-20, -15, -10], "arcane_resist": [14, 22, 32]}},
+			"drink": {"stats": {"potion_shield": [50, 65, 90], "max_health": [-20, -15, -10], "arcane_resist": [14, 22, 32]}}
 		}
 	},
 	"steak": {

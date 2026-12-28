@@ -46,7 +46,7 @@ func _act(to_target: Vector2, delta: float) -> void:
 func _blow() -> void:
 	_steam.point(facing, Data.pixels(_stats.jet_length))
 	if _steam.touches(target.global_position, BODY):
-		target.take_hit(Hit.new(_damage))
+		target.take_hit(Hit.new(_damage).of("fire"))
 
 
 func _update_vitals(delta: float) -> void:

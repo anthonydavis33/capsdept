@@ -1,5 +1,5 @@
 extends RefCounted
-## Health, shield, armor and effects over time for one character.
+## Health, shield, resistances and effects over time for one character.
 
 const Data := preload("res://scripts/core/data.gd")
 
@@ -10,7 +10,8 @@ signal saved  # by a last chance
 var max_health: float
 var health: float
 var shield := 0.0
-var armor := 0.0  # percent of damage ignored
+var resists := {}  # kind of damage -> percent of it ignored. Below zero it hurts more.
+var healing := 1.0  # how much of it works
 var last_chance := 0.0  # health to get back up with, once, instead of dying
 var protected := false  # nothing hurts, effects over time included
 var _over_time: Dictionary[String, Dictionary] = {}  # effect -> {ticks, wait, stacks}
@@ -25,14 +26,30 @@ func is_dead() -> bool:
 	return health <= 0.0
 
 
-## Returns the damage done after armor and Acid, including what the shield took.
-func damage(amount: float) -> float:
+## What is left of a hit after armor and resistances, by kind. Shares say how much of it is what.
+func after_resists(amount: float, shares: Dictionary) -> Dictionary:
+	var left := {}
+	for kind: String in shares:
+		left[kind] = amount * shares[kind] * (1.0 - clampf(resists.get(kind, 0.0), Data.elements.least, Data.elements.most) / 100.0)
+	return left
+
+
+## Returns the damage done after resistances and Acid, including what the shield took. Arcane goes
+## through a shield. Never more than `most`.
+func damage(amount: float, shares: Dictionary = {"blunt": 1.0}, most: float = INF) -> float:
 	if is_dead() or protected or amount <= 0.0:
 		return 0.0
-	amount *= 1.0 - clampf(armor, 0.0, 90.0) / 100.0
+	var left := after_resists(amount, shares)
+	amount = 0.0
+	for kind: String in left:
+		amount += left[kind]
+	if amount <= 0.0:
+		return 0.0
+	var arcane: float = left.get("arcane", 0.0) / amount
 	for effect in _over_time:
 		amount *= Data.balance.effects[effect].get("damage_taken", 1.0)
-	var absorbed := minf(shield, amount)
+	amount = minf(amount, most)
+	var absorbed := minf(shield, amount * (1.0 - arcane))
 	shield -= absorbed
 	health = maxf(health - (amount - absorbed), 0.0)
 	hurt.emit(amount)
@@ -60,7 +77,7 @@ func _die() -> void:
 
 func heal(amount: float) -> void:
 	if not is_dead():
-		health = minf(health + amount, max_health)
+		health = minf(health + amount * healing, max_health)
 
 
 ## Extra maximum health comes filled. Losing some only caps the current health.
@@ -106,6 +123,6 @@ func tick(delta: float) -> void:
 		while state.wait <= 0.0001 and state.ticks > 0 and not is_dead():
 			state.wait += data.interval
 			state.ticks -= 1
-			damage(data.damage * state.stacks)
+			damage(data.damage * state.stacks, {data.get("kind", "blunt"): 1.0})
 		if state.ticks <= 0:
 			_over_time.erase(effect)

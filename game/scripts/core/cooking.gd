@@ -27,6 +27,9 @@ var _combos := {}  # dish -> what known_combos found
 var _combos_for := []  # how much was known then
 var rooms := 0  # cleared since this meal was eaten, for what is Fermented
 var wild := {}  # slot, or the number of an extra -> the flavor that a Wild ingredient brings in this room
+var benches: Array[String] = []  # dishes you have the station with a minigame for
+var cooked: Dictionary[String, int] = {}  # slotted dishes that were cooked there -> how well
+var served: Dictionary[String, int] = {}  # the same for the meal
 var reducing := false  # three into a better one, once you have beaten a miniboss
 var one_pot := false  # the passives in the middle of the web, see bend
 var raw := 0
@@ -73,7 +76,7 @@ func reduce(item: String) -> String:
 
 ## Stock to slot. Whatever was in the slot goes back to stock.
 func place(item: String, slot: String) -> bool:
-	if count(item) < 1 or not Data.fits(item, slot):
+	if count(item) < 1 or not Data.fits(item, slot) or is_cooked(slot):
 		return false
 	_take(item)
 	if slotted.has(slot):
@@ -85,7 +88,7 @@ func place(item: String, slot: String) -> bool:
 
 ## Slot to slot. Swaps if the target is taken, as long as both items fit.
 func move(from: String, to: String) -> bool:
-	if from == to or not slotted.has(from) or not Data.fits(slotted[from], to):
+	if from == to or not slotted.has(from) or not Data.fits(slotted[from], to) or is_cooked(from) or is_cooked(to):
 		return false
 	var item := slotted[from]
 	if slotted.has(to):
@@ -101,12 +104,94 @@ func move(from: String, to: String) -> bool:
 
 ## Slot back to stock.
 func take_out(slot: String) -> bool:
-	if not slotted.has(slot):
+	if not slotted.has(slot) or is_cooked(slot):
 		return false
 	_give_back(slotted[slot])
 	slotted.erase(slot)
 	changed.emit()
 	return true
+
+
+func is_cooked(slot: String) -> bool:
+	return cooked.has(Data.dish_of(slot))
+
+
+## What is slotted for one dish.
+func slotted_in(dish: String) -> Array[String]:
+	var items: Array[String] = []
+	for slot in Data.slots:
+		if Data.dish_of(slot) == dish and slotted.has(slot):
+			items.append(slotted[slot])
+	return items
+
+
+func can_cook(dish: String) -> bool:
+	return dish in benches and not cooked.has(dish) and not slotted_in(dish).is_empty()
+
+
+## From here on the dish is what it is, so there is one try. It counts as plain until it's finished.
+func begin_cooking(dish: String) -> bool:
+	if not can_cook(dish):
+		return false
+	cooked[dish] = 0
+	changed.emit()
+	return true
+
+
+func finish_cooking(dish: String, result: int) -> void:
+	if cooked.has(dish):
+		cooked[dish] = clampi(result, 0, Data.benches.results.size() - 1)
+		changed.emit()
+
+
+## The only way to change a cooked dish. Its ingredients are gone.
+func throw_out(dish: String) -> void:
+	if not cooked.has(dish):
+		return
+	cooked.erase(dish)
+	for slot: String in slotted.keys():
+		if Data.dish_of(slot) == dish:
+			slotted.erase(slot)
+	changed.emit()
+
+
+## How good a score from 0 to 1 is.
+static func result_of(score: float) -> int:
+	var best := 0
+	for i in Data.benches.results.size():
+		if score >= Data.benches.results[i].from:
+			best = i
+	return best
+
+
+static func result_text(result: int) -> String:
+	var about: Dictionary = Data.benches.results[result]
+	if about.percent == 0:
+		return "Plain: like from the hearth"
+	return "%s: %d%% better" % [about.name, about.percent] + (", and forms and flavors one level higher" if about.levels > 0 else "")
+
+
+## Cooked dishes and how good the meal is, from a save. They come after everything else.
+func restore_cooked(dishes: Variant, how_good: Variant) -> void:
+	if dishes is Dictionary:
+		for dish: String in dishes:
+			if not dishes[dish] is Dictionary or not dishes[dish].get("items") is Dictionary:
+				continue
+			for slot: String in dishes[dish].items:
+				if Data.dish_of(slot) == dish and Data.fits(dishes[dish].items[slot], slot):
+					slotted[slot] = dishes[dish].items[slot]
+					cooked[dish] = _some_result(dishes[dish].get("result"))
+	if how_good is Dictionary:
+		for dish: String in how_good:
+			if meal.keys().any(func(slot: String) -> bool: return Data.dish_of(slot) == dish):
+				served[dish] = _some_result(how_good[dish])
+	_work_out()
+	improved.emit()
+	changed.emit()
+
+
+static func _some_result(from: Variant) -> int:
+	return clampi(int(from), 0, Data.benches.results.size() - 1) if from is float or from is int else 0
 
 
 ## Uses up everything slotted. The new meal replaces the old one.
@@ -115,6 +200,8 @@ func eat() -> bool:
 		return false
 	meal = slotted
 	slotted = {}
+	served = cooked
+	cooked = {}
 	for item: String in meal.values():
 		if Data.trait_of(item) == "leftover":
 			_give_back(Data.make_item(item.get_slice(":", 0), 3))
@@ -156,7 +243,7 @@ func _work_out() -> void:
 	var here: Array[String] = []
 	for item in extras:
 		here.append(ripe(item, rooms))
-	_active = Recipe.totals(_ripe(meal, rooms), Data.reactions.keys(), here, _gifts(), raw)
+	_active = Recipe.totals(_ripe(meal, rooms), Data.reactions.keys(), here, _gifts(), raw, served)
 
 
 ## What an item counts as after that many rooms. Only Fermented ones change, and they can become
@@ -259,6 +346,7 @@ func _learn_mixes() -> Array[String]:
 ## When a run ends.
 func clear_meal() -> void:
 	meal = {}
+	served.clear()
 	extras.clear()
 	sent_back.clear()
 	rooms = 0
@@ -274,6 +362,8 @@ func clear_meal() -> void:
 func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_reactions_known: Array, new_mixes_known: Array = [], new_pages: Array = []) -> void:
 	stock.clear()
 	slotted.clear()
+	cooked.clear()
+	served.clear()
 	meal.clear()
 	extras.clear()
 	sent_back.clear()
@@ -431,6 +521,8 @@ func meal_names() -> Array[String]:
 				names.append("%s!" % Data.twists.recipes[mix].name)
 		for reaction: String in _active[dish].reactions:
 			names.append("%s!" % Data.reactions[reaction].name)
+		if served.get(dish, 0) > 0:
+			names.append("%s!" % Data.benches.results[served[dish]].name)
 		lines.append("%s: %s" % [Data.dish_name(dish), ", ".join(names)])
 	return lines
 
@@ -451,7 +543,7 @@ func preview_lines() -> Array[String]:
 			seen[slot] = slotted[slot]
 		elif Data.dish_of(slot) not in hidden:
 			hidden.append(Data.dish_of(slot))
-	var sums := Recipe.totals(_ripe(seen, 0), known_reactions.keys(), [] as Array[String], {}, raw)
+	var sums := Recipe.totals(_ripe(seen, 0), known_reactions.keys(), [] as Array[String], {}, raw, cooked)
 	var lines: Array[String] = []
 	for dish: Dictionary in Data.dishes:
 		var parts: Array[String] = []
@@ -468,6 +560,8 @@ func preview_lines() -> Array[String]:
 ## the best quality.
 func choices(slot: String) -> Array[String]:
 	var items: Array[String] = []
+	if is_cooked(slot):
+		return items
 	for id: String in Data.ingredients:
 		for item in _kinds(id):
 			if count(item) > 0 and Data.fits(item, slot):
@@ -693,7 +787,7 @@ func story(dish: String) -> Array[Dictionary]:
 		lines.append({"kind": "numbers", "ingredients": [], "text": "No potions, with Raw Food"})
 	if slow and not forms.is_empty() and dish in ["main_dish", "appetizer"]:
 		lines.append({"kind": "numbers", "ingredients": [], "text": "Slow Cooker: forms only work on every third attack, but go much further"})
-	var sums := Recipe.totals(_ripe(seen, 0), known_reactions.keys(), [] as Array[String], {}, raw)
+	var sums := Recipe.totals(_ripe(seen, 0), known_reactions.keys(), [] as Array[String], {}, raw, cooked)
 	var sum: Dictionary = sums.get(dish, {"stats": {}, "grants": [], "forms": {}, "flavors": {}, "mixes": [], "reactions": []})
 	for form in forms:
 		var maker: String = Data.twists.forms[form].ingredient
@@ -719,6 +813,8 @@ func story(dish: String) -> Array[Dictionary]:
 			lines.append({"kind": "combo", "ingredients": Data.mix_ingredients(mix), "text": Data.mix_text(mix)})
 	for reaction: String in sum.reactions:
 		lines.append({"kind": "combo", "ingredients": [], "text": "%s: %s" % [Data.reactions[reaction].name, Data.reactions[reaction].text]})
+	if cooked.has(dish):
+		lines.append({"kind": "cooked", "ingredients": [], "text": result_text(cooked[dish])})
 	var numbers := Recipe.numbers(dish, sum)
 	if numbers != "":
 		lines.append({"kind": "numbers", "ingredients": [], "text": numbers})
@@ -749,7 +845,7 @@ func is_placed(combo: Dictionary) -> bool:
 ## Puts a combination in its dish, best quality first. What is already there stays, unless it's in
 ## the way or would stop the reaction. Never uses one with a trait up, you have to pick those yourself.
 func place_combo(combo: Dictionary) -> bool:
-	if not missing_for(combo).is_empty():
+	if not missing_for(combo).is_empty() or cooked.has(combo.dish):
 		return false
 	var fit := _best_fit(combo.dish, combo.ingredients)
 	var blockers: Array = Data.reactions[combo.reaction].get("blocked_by", []) if combo.has("reaction") else []

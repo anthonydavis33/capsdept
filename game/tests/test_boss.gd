@@ -282,6 +282,7 @@ func _test_losing() -> void:
 	await calm(at(0, 5))
 	await frames(2)
 	var stock: Dictionary = main.run.cooking.stock.duplicate()
+	main.player.vitals.health = 1.0
 	main.player.take_hit(Hit.new(1000.0))
 	await frames(120)
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and "Zero stars" in main.message.text and "50%" in main.message.text, "losing says how close it was (%s)" % main.message.text)

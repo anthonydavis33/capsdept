@@ -195,6 +195,7 @@ func _test_page_room() -> void:
 	file.close()
 	check("\"tomes\"" in old and SaveFile.restore(again, save) and again.cooking.pages.has("carbonara"), "saves from when they were tomes still count")
 	main.player._hurt_safe = 0.0
+	main.player.vitals.health = 1.0
 	main.player.take_hit(Hit.new(100000.0))
 	await frames(130)
 	check(cooking.pages.has("carbonara") and not run.in_dungeon, "yours even if you die")

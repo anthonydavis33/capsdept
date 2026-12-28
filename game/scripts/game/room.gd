@@ -29,6 +29,7 @@ const GrownArt := preload("res://scripts/game/grown_art.gd")
 const HallArt := preload("res://scripts/game/hall_art.gd")
 const KITCHEN_FLOOR := preload("res://art/tiles/kitchen_floor.png")
 const Steps := preload("res://scripts/game/steps.gd")
+const Bolt := preload("res://scripts/game/bolt.gd")
 const Flame := preload("res://scripts/game/flame.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
 const ENEMY_SCENES := {
@@ -273,6 +274,7 @@ func enter(who: Player) -> void:
 	player = who
 	info.visited = true
 	_active = true
+	run.dungeon = rules if run.in_dungeon else {}
 	player.start_room()
 	player.room_centre = global_position
 	player.room = self
@@ -489,11 +491,23 @@ func _spawn_group() -> void:
 
 func _health_factor() -> float:
 	var limits: Dictionary = Data.balance.floor
-	return rules.health * (1.0 + info.depth * (limits.miniboss_health_per_room if info.kind in [FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.PAGE] else limits.health_per_room))
+	return rules.health * (rules.boss_health if info.kind == FloorPlan.Kind.MINIBOSS else 1.0) * (1.0 + info.depth * (limits.miniboss_health_per_room if info.kind in [FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.PAGE] else limits.health_per_room))
 
 
 ## Enemies hit harder the further from the kitchen they are, up to a point. The Critic's numbers
 ## are his own.
+## The kind of damage that hits here are half made of, or "" for only blunt.
+func element() -> String:
+	return Data.elements.biomes.get(info.biome, "")
+
+
+func strike(spot: Vector2, damage: float) -> void:
+	var bolt := Bolt.new()
+	bolt.setup(player, damage)
+	bolt.position = to_local(spot)
+	add_child.call_deferred(bolt)
+
+
 func _damage_factor() -> float:
 	if info.kind == FloorPlan.Kind.BOSS:
 		return 1.0
@@ -656,7 +670,7 @@ func _leave_blast(spot: Vector2) -> void:
 	bomb.setup(spot, mod.seconds, Data.pixels(mod.radius), func(centre: Vector2) -> void:
 		Feel.sound("explode")
 		for victim in player._fighters_seen_from(centre, centre, Data.pixels(mod.radius), Player.PLAYER_LAYER | Player.ENEMY_LAYER):
-			victim.take_hit(Hit.new(roundf(mod.damage * rules.damage if victim == player else mod.damage_to_enemies * rules.health))))
+			victim.take_hit(Hit.new(roundf(mod.damage * rules.damage if victim == player else mod.damage_to_enemies * rules.health)).of("fire")))
 	bomb.get_node("Marker").color = BLAST_WARNING
 	bomb.get_node("Sprite").texture = PUFFBALL
 	add_child(bomb)

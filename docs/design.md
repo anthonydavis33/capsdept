@@ -147,7 +147,7 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 **The Mycelium and its Spores** (numbers are first guesses, in `spores.json`)
 - The dungeon grows out of a fungus under the kitchen floor. It sleeps until the Critic is beaten for the first time, which also gives the first Spore.
 - Plant a Spore at the mushrooms in the kitchen, and the next dungeon grows from it. It's used up when you go in, win or lose. Without one you get the regular dungeon, always. Facing the Critic doesn't use it, and only a boss Spore changes him.
-- Levels go up to 10. Enemies have 7, 14, 25, 35 and 50% more health at levels 1 to 5, and 70, 90, 110, 135 and 160% at 6 to 10. They hit 5% harder from level 3, 10% at 5, 20% from 6, 30% from 8 and 40% at 10, on top of what depth does. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
+- Levels go up to 10. Enemies have 7, 14, 25, 35 and 50% more health at levels 1 to 5, and 75, 100, 130, 160 and 190% at 6 to 10. They hit 5% harder from level 3, 10% at 5, and then 2% more per level up to 20% at 10, on top of what depth does. From level 6 your armor and all resistances are 10% lower, and 10% more for each level after that, so 50% at level 10. From level 3 there is a third elite room, and two rooms fill again at a time from the start. Each level drops more, and better.
 - From level 6 minibosses are furious from the start. From level 8 a Spore has at least two modifiers, and every elite room gets one more of its own (Volatile, Caffeinated or Crowded). At level 10 a Spore always has three.
 - Spores above level 5 can't be found until the Critic is beaten with a boss Spore of level 5 or higher.
 - A Spore's quality is its number of modifiers: Table 1, Choice 2, Prime 3. Each makes the dungeon harder in one way and better in another. The third one is "???" until you go in.
@@ -155,10 +155,27 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - Feed it up to three ingredients, and it grows more of the biome they come from. A biome you feed it is always one of the three. Better ones pull harder: a biome that is there has about 6 of 18 rooms normally, 7.5 with three Table ones and 9 with three Prime ones. The rest of the map stays secret.
 - Every miniboss lair leaves a Spore of the dungeon's level, 30% of the time one higher, and the third lair in a run always gives one higher. Elite rooms leave one 25% of the time. The regular dungeon drops level 1. Dying keeps a random half of the Spores you found, rounded up.
 
+**Percentages on Spores** (`rolls` in `spores.json`, `_roll` in `spore.gd`), after the waystones of Path of Exile 2
+- Besides its modifiers, a Spore rolls percentages: one for each modifier, and one more from level 6. So a Prime Spore of level 10 has four. Higher levels roll higher. You see all of them before you plant it.
+- Each makes it harder and pays for that by the same roll: more enemy health or speed for more ingredients, more enemy damage or less healing for better quality, more miniboss health for more Spores from elites, lower defenses for more rare ingredients (from level 5), and an element for more traits (from level 6, more ingredients before that).
+- An element (fire, cold, lightning, poison or arcane) is damage on top of every hit. There's never more than one before level 9, and two at most.
+- Boss Spores roll those that make sense for the Critic, and each leaves one more Prime ingredient.
+- Spores from before this have none, and stay as they were.
+
+**Elements and defenses** (`elements.json`)
+- Damage has kinds: blunt, fire, cold, lightning, poison and arcane. In a biome with an element, half of a regular hit is that: Shore lightning, Cellar poison, Spice Desert fire, Bakery arcane. The Garden is only blunt. Burning floors, steam and the Volatile blast are all fire, and venom and spikes of the Pufferfish all poison. You're told when you first walk into a biome.
+- Seven defenses: armor against blunt, one resistance for each element, and evasion. A percentage off that kind, 75% at most. Below zero you take more.
+- They come from Sides and Drinks: an ingredient protects from what lives where it's from. Desert food against fire, Shore food against lightning, Cellar food against poison, Bakery food against arcane. Garden food, which has been through winters, and Ice protect against cold.
+- Evasion counts up instead of rolling dice: 25% means every fourth hit misses, and rings around you show that the next one will. 50% at most. Butter, Corn, Peas, Drumstick and Curry in a Side give it. It doesn't help against burning floors and the like.
+- In a dungeon from a Spore, elements do more: fire burns on, cold slows you, poison adds up, and lightning strikes again where you were when it hit you, so step off the mark. Resistance makes them shorter too. Arcane goes through a shield everywhere.
+- One hit never does more than 75% of your full health, whatever the Spore. Enemies have no resistances, so no meal is ever useless.
+- The map screen shows your defenses here, and the Mycelium what they'd be in the planted dungeon.
+- By numbers only (no dodging, forms or passives): with Prime food you survive about 4 hits in a regular dungeon, 3 at level 6 and under 2 at level 10. With a Side and Drink against the right two elements that's 6.5, 5 and 2.5.
+
 **Boss Spores** (numbers are first guesses, `boss_mods` in `spores.json`)
 - The third miniboss lair in a run always leaves one of the dungeon's level, and the others 20% of the time.
 - Planted at the Mycelium like the others, next to one for the dungeon. It makes the next fight with the Critic harder, and is used up when you go in, win or lose.
-- He gets 60% of the extra health enemies have at that level, so 8520 at level 5 and 14280 at level 10, and all of the extra damage. From level 6 he is furious from the start.
+- He gets 60% of the extra health enemies have at that level, so 6500 at level 5 and 10700 at level 10, and all of the extra damage. From level 6 he is furious from the start.
 - Impatient: rests half as long / two more ingredients. Picky: sends back one more dish at a time / another Spore. Crosscut: his knife cuts two ways at once / two more ingredients. Vintage: a ring of wine follows his fork and knife / a weapon, one you don't own if there is one. Flambé: fire burns for 2.5 seconds where his fork came down / two more ingredients. Company: he brings a miniboss with 60% health / it drops its own ingredient.
 - Winning leaves one more Prime ingredient for every two levels, a dungeon Spore one level higher, and Prime rare ingredients: 1 from level 5, 2 from level 8 and 3 at level 10.
 
@@ -322,6 +339,24 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - If Prime gets too common, make reducing four to one before anything else.
 - The table is drawn in code, as a stand-in.
 
+**Stations with a minigame** (`benches.json`, `bench_menu.gd`, one `bench_*.gd` each)
+- The hearth stays the quick way to cook. Five stations cook one dish better, if you're good at it. The first time you beat a biome's miniboss in a dungeon grown from a Spore, it leaves the station of that biome. It's yours at once, even if you die.
+
+| Station | Dish | Miniboss of | What you do |
+|---|---|---|---|
+| Grill | Main Dish | Spice Desert | flip each piece twice, right when it's gold |
+| Cutting Board | Appetizer | Shore | chop as each ingredient passes the knife |
+| Cake Stand | Dessert | Bakery | drop swinging layers straight on top of each other |
+| Wok | Side | Garden | move to catch what you tossed, in the middle |
+| Tap | Drink | Cellar | hold to pour, and let go before the line, because foam turns into drink |
+
+- A dish becomes Plain (as from the hearth), Good (+5%), Great (+10%) or Perfect (+15%, and its forms and flavors count one level higher). The percentage is on its numbers and how long its effects last. What is bad about a dish doesn't grow.
+- You choose ingredients at the hearth, then cook the dish at its station, or with the button next to it at the hearth. Then you eat everything together.
+- One try per dish. It counts as Plain from the moment you start and is saved then, so quitting doesn't help. A cooked dish can't be changed, only thrown out, which loses its ingredients.
+- Practice is always free. In the practice room, F3 also gives you all stations.
+- The numbers aim for this: someone with normal timing gets Perfect about half the time, and hammering the button gets you Good at most.
+- They are drawn in code, and the stations are props on a drawn table, as stand-ins.
+
 **First Night**, how a new game starts (`opening.json`, `FloorPlan.first_night`)
 - The kitchen is dark and cold, the pantry empty, and only the left door is open. Behind it are always the same five rooms in a row, each about one thing: a Tomato to shoot and sidestep, two walls of fire to dash through, a fight with three enemies that leaves the first ingredients, a safe room to leave from, and Beetrice, who will probably win.
 - All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step into the mushroom ring, then choose; cut down sprouts, stand between the roots.
@@ -331,12 +366,11 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - Enter, twice, skips it in the cold kitchen. Then everything is open, with one Table of each pantry ingredient. Saves from before there was a First Night have everything open too.
 
 **Saving**
-- Stock, discoveries, the current meal, the chef, passives, whether you can reduce, and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
+- Stock, discoveries, the current meal, the chef, passives, whether you can reduce, stations, cooked dishes and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
 
 ## Not built yet
 
-- The Mycelium under the kitchen, which wakes when the Critic is first beaten, and its Spores. Only the win is remembered so far.
-- Lemon and Vinegar in Drink should remove bad effects, but nothing puts any on the player yet. For now they only give the potion.
+- Lemon and Vinegar in Drink should remove bad effects, which there are now, from elements. For now they only give the potion and a resistance.
 
 ## Open questions
 

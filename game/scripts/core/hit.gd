@@ -8,6 +8,8 @@ var from := Vector2.INF  # where it came from, or INF if it can't be blocked fro
 var push := Vector2.ZERO  # pixels
 var weight := 0.0  # how heavy it feels, 0 to 1. A heavy push also stops whoever it hits.
 var plain := false  # sets off no forms, because they only work now and then
+var kind := ""  # from elements.json, or "" for what the place and the Spore make of it
+var lingers := false  # from the floor or another hit: no evading it, and it sets off nothing more
 var crit := false  # shown bigger and in yellow, also for other extra damage
 
 
@@ -15,6 +17,13 @@ func _init(amount: float = 0.0, what: Array[String] = [], effect_length: float =
 	damage = amount
 	effects = what
 	lasting = effect_length
+
+
+## Says what kind of damage it is. Returns itself.
+func of(what: String, from_the_floor: bool = false) -> RefCounted:
+	kind = what
+	lingers = from_the_floor
+	return self
 
 
 ## A copy with more or less damage. Others may still be hit by the same one.
@@ -25,6 +34,8 @@ func times(amount: float) -> RefCounted:
 	copy.weight = weight
 	copy.crit = crit
 	copy.plain = plain
+	copy.kind = kind
+	copy.lingers = lingers
 	return copy
 
 

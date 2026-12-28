@@ -2,6 +2,7 @@
 	"player": {
 		"stats": {
 			"max_health": 100, "armor": 0, "move_speed": 600,
+			"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "poison_resist": 0, "arcane_resist": 0, "evasion": 0,
 			"attack_damage": 10, "secondary_damage": 15, "crit_chance": 0,
 			"dodge_distance": 300, "dodge_cooldown": 1.0, "dodge_safety": 0.25, "dodge_heal": 0,
 			"potion_charges": 0, "potion_heal": 30, "potion_shield": 0,
@@ -385,7 +386,7 @@
 			"dizzy_seconds": 2.2, "dizzy_damage_taken": 1.5
 		}
 	},
-	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "best_quality": [0, 25, 75], "best_at_luck": 10, "deep_at": 5,
+	"drops": {"min": 1, "max": 2, "shallow_quality": [65, 30, 5], "deep_quality": [15, 45, 40], "best_quality": [0, 10, 90], "best_at_luck": 15, "deep_at": 5,
 		"weapon_percent": 4, "elite_weapon_percent": 15, "new_weapon_weight": 3},
 	"starting_chef": "button",
 	"starting_secondaries": ["big_ladle", "rolling_pin"],
@@ -420,10 +421,14 @@
 		"poison": {"name": "Poison", "verb": "poison", "color": "#9b4dff", "damage": 1, "interval": 0.5, "ticks": 8, "max_stacks": 4},
 		"acid": {"name": "Acid", "verb": "weaken", "color": "#b8f02a", "damage": 0, "interval": 0.5, "ticks": 8, "max_stacks": 1, "damage_taken": 1.25},
 		"chill": {"name": "Chill", "verb": "chill", "color": "#7fd4ff", "damage": 0, "interval": 0.5, "ticks": 6, "max_stacks": 5, "slow": 0.1, "freeze_seconds": 1.2, "warm_seconds": 3},
+		"scorched": {"name": "Scorched", "verb": "scorch", "color": "#ff7a2a", "damage": 1, "interval": 0.5, "ticks": 5, "max_stacks": 1, "kind": "fire"},
+		"frosted": {"name": "Frosted", "verb": "frost", "color": "#7fd4ff", "damage": 0, "interval": 0.25, "ticks": 6, "max_stacks": 1, "slow": 0.3, "kind": "cold"},
+		"envenomed": {"name": "Envenomed", "verb": "envenom", "color": "#a6e04a", "damage": 0.5, "interval": 0.5, "ticks": 8, "max_stacks": 5, "kind": "poison"},
 		"heal": {"name": "Heal", "verb": "heal you", "color": "#ffb0d0", "share_of_damage": 0.1}
 	},
 	"stat_text": {
-		"max_health": "%+d health", "armor": "%+d%% armor", "move_speed": "%+d speed",
+		"max_health": "%+d health", "armor": "%+d%% armor", "fire_resist": "%+d%% fire resistance", "cold_resist": "%+d%% cold resistance", "lightning_resist": "%+d%% lightning resistance",
+		"poison_resist": "%+d%% poison resistance", "arcane_resist": "%+d%% arcane resistance", "evasion": "%+d%% evasion", "move_speed": "%+d speed",
 		"attack_damage": "%+d damage", "secondary_damage": "%+d secondary damage", "crit_chance": "%+d%% crit",
 		"dodge_distance": "%+d dash", "dodge_cooldown": "%+.2f s dash wait", "dodge_safety": "%+.2f s dash safety", "dodge_heal": "%+d health per dash",
 		"potion_charges": "%+d potion", "potion_heal": "%+d potion heal", "potion_shield": "%+d shield",

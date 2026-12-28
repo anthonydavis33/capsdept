@@ -59,7 +59,7 @@ func _strike(to_target: Vector2) -> void:
 	if not _has_hit:
 		for victim in _fighters_in(global_position, Data.pixels(_stats.strike_radius), PLAYER_LAYER):
 			_has_hit = true
-			victim.take_hit(Hit.new(_damage))
+			victim.take_hit(Hit.new(_damage).of("poison"))
 	if _state_left > 0.0:
 		return
 	velocity = Vector2.ZERO

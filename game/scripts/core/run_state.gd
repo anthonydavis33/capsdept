@@ -39,6 +39,7 @@ var favor := {}  # what someone in the kitchen wants for a rumor: {"guest", "ing
 var deeds := 0  # what cleared rooms and beaten bosses are worth for the web of passives
 var paths: Dictionary[String, Array] = {}  # chef -> passives, see web.gd
 var traits_found: Array[String] = []
+var dungeon := {}  # the rules of the room you're in, see spore.gd
 var rumor := false  # someone saw a page behind the left door, so there will be one
 
 
@@ -64,6 +65,8 @@ func skip_opening() -> void:
 
 ## Whether something in the kitchen is there yet. See opening.json.
 func is_open(what: String) -> bool:
+	if what.begins_with("bench/"):
+		return what.get_slice("/", 1) in cooking.benches
 	return what == "" or nights >= int(Data.opening.open_after[what])
 
 
@@ -202,6 +205,16 @@ func _grow() -> void:
 	if not in_dungeon:
 		refill_potions()
 	grown.emit()
+
+
+## A miniboss in a Spore's dungeon leaves the station of its biome, the first time. Yours at once.
+## Returns the dish it's for, or "".
+func find_bench(miniboss: String) -> String:
+	for dish: String in Data.benches.benches:
+		if Data.biomes[Data.benches.benches[dish].biome].miniboss == miniboss and dish not in cooking.benches:
+			cooking.benches.append(dish)
+			return dish
+	return ""
 
 
 ## What a cleared room is worth. Those that filled up again are worth nothing.
@@ -451,6 +464,7 @@ func _finish(keep: int, rng: RandomNumberGenerator) -> int:
 		cooking.add(items.pop_at(rng.randi() % items.size() if rng != null else 0))
 	bag.clear()
 	in_dungeon = false
+	dungeon = {}
 	cooking.clear_meal()
 	return keep
 
@@ -459,6 +473,15 @@ func _finish(keep: int, rng: RandomNumberGenerator) -> int:
 func stat(stat_name: String) -> float:
 	var value: float = Data.balance.player.stats[stat_name] + cooking.bonus(stat_name)
 	return maxf(value, Data.balance.player.least_health) if stat_name == "max_health" else value
+
+
+## Percent of a kind of damage that you ignore here. The deepest dungeons take some away.
+func defense(kind: String) -> float:
+	return minf(stat(Data.elements.kinds[kind].stat) - dungeon.get("sap", 0.0), Data.elements.most)
+
+
+func evasion() -> float:
+	return minf(stat("evasion"), Data.elements.most_evasion)
 
 
 func twist(dish: String, id: String) -> float:

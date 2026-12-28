@@ -55,10 +55,20 @@ func _react(hit: Hit, damage: float) -> void:
 	Feel.landed(self, damage, hit)
 
 
+## What kinds of damage a hit does here, adding up to 1 or more. Enemies don't care.
+func _shares(_hit: Hit) -> Dictionary:
+	return {"blunt": 1.0}
+
+
+## No hit does more than this.
+func _most_at_once() -> float:
+	return INF
+
+
 ## Every hit goes through here, whoever it comes from. Returns the damage done.
 func take_hit(hit: Hit) -> float:
 	_last_hit = hit
-	var done := vitals.damage(hit.damage)
+	var done := vitals.damage(hit.damage, _shares(hit), _most_at_once())
 	_last_hit = null
 	_react(hit, done)
 	for effect in hit.effects:

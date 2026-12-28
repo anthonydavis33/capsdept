@@ -123,6 +123,12 @@ static func blocked(victim: Node2D) -> void:
 	_float_text(victim, "blocked", BLOCKED_COLOR, 15)
 
 
+## A hit missed the player.
+static func evaded(player: Node2D) -> void:
+	sound("dash", 1.5)
+	_float_text(player, "evaded", BLOCKED_COLOR, 15)
+
+
 ## The player's hit landed on someone.
 static func landed(victim: Node2D, damage: float, hit: Hit) -> void:
 	if not _active() or damage <= 0.0:
@@ -135,14 +141,14 @@ static func landed(victim: Node2D, damage: float, hit: Hit) -> void:
 	number(victim, damage, CRIT_COLOR if hit.crit else NUMBER_COLOR, 26 if hit.crit else 18 + roundi(6.0 * hit.weight))
 
 
-static func hurt(player: Node2D, damage: float) -> void:
+static func hurt(player: Node2D, damage: float, color: Color = HURT_COLOR) -> void:
 	if not _active() or damage <= 0.0:
 		return
 	_jolt("hurt")
 	_running._edge = 1.0
 	Pad.rumble(0.4, 0.7, 0.18)
 	sound("hurt")
-	number(player, damage, HURT_COLOR, 24)
+	number(player, damage, color, 24)
 
 
 static func killed(sprite: Sprite2D, direction: Vector2, color: Color) -> void:

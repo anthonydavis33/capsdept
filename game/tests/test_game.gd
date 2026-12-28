@@ -592,6 +592,7 @@ func _hint_of(item: String) -> String:
 
 func _test_death_keeps_run() -> void:
 	var stock := main.run.cooking.stock.duplicate()
+	main.player.vitals.health = 1.0
 	main.player.take_hit(Hit.new(1000.0))
 	await frames(120)
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and main.player.vitals.health == 100.0, "back in the kitchen")

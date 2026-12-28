@@ -35,7 +35,7 @@ func _draw() -> void:
 func _on_body_entered(_body: Node2D) -> void:
 	if not spore.is_empty() and not is_queued_for_deletion():
 		_run.collect_spore(spore)
-		taken.emit("%s: %s." % [Spore.title(spore), Spore.mod_names(spore)])
+		taken.emit("%s: %s." % [Spore.title(spore), Spore.mod_names(spore)] + ("\n%s" % Spore.roll_names(spore) if Spore.roll_names(spore) != "" else ""))
 		queue_free()
 
 

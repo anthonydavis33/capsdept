@@ -9,6 +9,11 @@
 [ext_resource type="PackedScene" path="res://scenes/boss_door.tscn" id="boss"]
 [ext_resource type="PackedScene" path="res://scenes/mycelium.tscn" id="mycelium"]
 [ext_resource type="Script" path="res://scripts/game/web_knot.gd" id="web"]
+[ext_resource type="Script" path="res://scripts/game/bench.gd" id="bench"]
+[ext_resource type="Texture2D" path="res://art/props/oven.png" id="bench_oven"]
+[ext_resource type="Texture2D" path="res://art/props/ham.png" id="bench_ham"]
+[ext_resource type="Texture2D" path="res://art/props/bakery_cupcake.png" id="bench_cupcake"]
+[ext_resource type="Texture2D" path="res://art/props/cellar_big_cask.png" id="bench_cask"]
 [ext_resource type="Script" path="res://scripts/game/curing_table.gd" id="curing"]
 [ext_resource type="Texture2D" path="res://art/props/cellar_jars.png" id="jars"]
 [ext_resource type="Texture2D" path="res://art/characters/table.png" id="table"]
@@ -88,6 +93,41 @@ reach = 38.0
 [node name="Sprite" type="Sprite2D" parent="CuringTable"]
 position = Vector2(0, -19)
 texture = ExtResource("jars")
+
+[node name="Grill" type="Node2D" parent="."]
+position = Vector2(-344, 216)
+script = ExtResource("bench")
+dish = "main_dish"
+picture = ExtResource("bench_oven")
+reach = 42.0
+
+[node name="CuttingBoard" type="Node2D" parent="."]
+position = Vector2(-262, 216)
+script = ExtResource("bench")
+dish = "appetizer"
+picture = ExtResource("bench_ham")
+reach = 42.0
+
+[node name="CakeStand" type="Node2D" parent="."]
+position = Vector2(-180, 216)
+script = ExtResource("bench")
+dish = "dessert"
+picture = ExtResource("bench_cupcake")
+reach = 42.0
+
+[node name="Wok" type="Node2D" parent="."]
+position = Vector2(170, 216)
+script = ExtResource("bench")
+dish = "side"
+reach = 42.0
+
+[node name="Tap" type="Node2D" parent="."]
+position = Vector2(256, 216)
+script = ExtResource("bench")
+dish = "drink"
+picture = ExtResource("bench_cask")
+on_table = false
+reach = 42.0
 
 [node name="WebKnot" type="Node2D" parent="."]
 position = Vector2(176, 40)

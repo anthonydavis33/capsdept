@@ -23,6 +23,7 @@ const RIGHT_WIDTH := 326.0
 
 signal closed
 signal book_wanted
+signal bench_wanted(dish: String)
 
 var slots: Dictionary[String, StationSlot] = {}
 var choice_list := VBoxContainer.new()
@@ -39,6 +40,8 @@ var _choice_note := Label.new()
 var _put_back := Button.new()
 var _story_title := Label.new()
 var _combo_title := Label.new()
+var bench_buttons: Dictionary[String, Button] = {}  # dish -> cook it well, or throw it out again
+var _sure := ""  # the dish you were asked about before throwing it out
 var _status := {}  # dish -> the label behind its name
 var _current := Label.new()
 var _news := Label.new()
@@ -227,6 +230,13 @@ func _dish_row(dish: Dictionary) -> Control:
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.add_child(status)
 	_status[dish.id] = status
+	var bench := Button.new()
+	bench.focus_mode = FOCUS_NONE
+	bench.custom_minimum_size = Vector2(150, 24)
+	bench.add_theme_font_size_override("font_size", 13)
+	bench.pressed.connect(_use_bench.bind(dish.id), CONNECT_DEFERRED)
+	bench_buttons[dish.id] = bench
+	title.add_child(bench)
 	var line := _box(HBoxContainer.new(), 4)
 	body.add_child(line)
 	for slot in Data.slots:
@@ -276,11 +286,13 @@ func _label(text: String, font_size: int) -> Label:
 ## Starts at the first empty slot every time.
 func open() -> void:
 	_reduced = ""
+	_sure = ""
 	select(Data.slots[0] if not _cooking.slotted.has(Data.slots[0]) else _next_after(Data.slots[0]))
 
 
 func select(slot: String) -> void:
 	selected = slot
+	_sure = ""
 	for other in slots:
 		slots[other].selected = other == slot
 	_refresh()
@@ -314,12 +326,35 @@ func _refresh() -> void:
 	_list_combos()
 	for dish: String in _status:
 		_show_status(dish)
+		_show_bench(dish)
 	eat_button.disabled = _cooking.slotted.is_empty()
 	_current.text = "Eaten: " + ("nothing yet" if _cooking.meal.is_empty() else "   |   ".join(_cooking.meal_names()))
 	_current.tooltip_text = "Eaten:\n" + "\n".join(_cooking.meal_lines())
 	var news := _cooking.news()
 	_news.text = "   ".join(news)
 	_news.tooltip_text = "\n".join(news)
+
+
+## Next to a dish: cook it on its station, once you have that, or throw out what was cooked there.
+func _show_bench(dish: String) -> void:
+	var button := bench_buttons[dish]
+	var is_cooked := _cooking.cooked.has(dish)
+	button.visible = is_cooked or _cooking.can_cook(dish)
+	button.text = "Lose it all? Yes" if is_cooked and _sure == dish else "%s: throw it out" % Data.benches.results[_cooking.cooked[dish]].name if is_cooked else "Cook: %s" % Data.benches.benches[dish].name
+	button.tooltip_text = "Its ingredients are lost." if is_cooked else "One try to make this dish better."
+	style_button(button, RED if is_cooked else Color(0.2, 0.42, 0.3))
+
+
+func _use_bench(dish: String) -> void:
+	if _cooking.cooked.has(dish):
+		if _sure != dish:
+			_sure = dish
+			_refresh()
+			return
+		_sure = ""
+		_cooking.throw_out(dish)
+	else:
+		bench_wanted.emit(dish)
 
 
 func _clear(list: Container) -> void:
@@ -424,6 +459,9 @@ func _list_choices() -> void:
 	if _put_back.visible:
 		_put_back.text = "Put back %s" % Data.item_name(_cooking.slotted[selected])
 		_choice_note.text = Pad.words("{pick} one to swap it in.") if not choices.is_empty() else "Nothing else you have fits here."
+	if _cooking.is_cooked(selected):
+		_put_back.visible = false
+		_choice_note.text = "Your %s is cooked, so its ingredients stay as they are. You can only throw it out." % Data.dish_name(dish)
 	if can_reduce:
 		_choice_note.text += " %d > 1 cooks that many down into a better one." % int(Data.balance.refine.reduce)
 

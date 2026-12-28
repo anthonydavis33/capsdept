@@ -297,7 +297,7 @@ func _test_company() -> void:
 
 func _test_level_10() -> void:
 	await face(10, ["picky", "flambe", "company"])
-	check(critic.vitals.max_health == 9800.0 and critic._damage == 36.0, "level 10 (%s)" % critic.vitals.max_health)
+	check(critic.vitals.max_health == 10700.0 and critic._damage == 31.0, "level 10 (%s)" % critic.vitals.max_health)
 	check(critic.angry and main.room.enemies[0].angry, "everyone is furious from the start")
 	critic._passed = 3
 	await win()
@@ -353,12 +353,14 @@ func _test_cinnamon() -> void:
 	main.player.start_room()
 	var player := main.player
 	player._hurt_safe = 0.0
+	player.vitals.health = 1.0
 	player.take_hit(Hit.new(1000.0))
 	check(player.vitals.health == 50.0 and not player.vitals.is_dead() and "cinnamon" in main.message.text, "back up with 50 (%s)" % player.vitals.health)
 	player.take_hit(Hit.new(1000.0))
 	check(player.vitals.health == 50.0, "safe for a moment")
 	player.start_room()
 	player._hurt_safe = 0.0
+	player.vitals.health = 1.0
 	player.take_hit(Hit.new(1000.0))
 	check(player.vitals.is_dead(), "once per run, not per room")
 	await frames(120)

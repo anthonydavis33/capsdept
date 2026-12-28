@@ -53,7 +53,7 @@ func _fire() -> void:
 	Feel.sound("throw", 0.7)
 	for i in int(_stats.spikes):
 		var spike: Shot = SHOT_SCENE.instantiate()
-		spike.setup(self, Vector2.from_angle(TAU * i / _stats.spikes), Hit.new(_damage), _stats.spike_speed, _stats.spike_range, PLAYER_LAYER)
+		spike.setup(self, Vector2.from_angle(TAU * i / _stats.spikes), Hit.new(_damage).of("poison"), _stats.spike_speed, _stats.spike_range, PLAYER_LAYER)
 		spike.tint = SPIKE_COLOR
 		spike.position = position
 		get_parent().add_child(spike)

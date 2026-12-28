@@ -4,12 +4,12 @@ extends PanelContainer
 
 const Data := preload("res://scripts/core/data.gd")
 const StationSlot := preload("res://scripts/game/station_slot.gd")
-const TITLES := {"form": "FORM", "flavor": "FLAVOR", "asleep": "FLAVOR, ASLEEP", "combo": "COMBO", "page": "TORN PAGE", "numbers": ""}
+const TITLES := {"form": "FORM", "flavor": "FLAVOR", "asleep": "FLAVOR, ASLEEP", "combo": "COMBO", "page": "TORN PAGE", "cooked": "COOKING", "numbers": ""}
 const ICON := 28.0
 
 
 static func color_of(kind: String) -> Color:
-	return {"form": StationSlot.FORM, "flavor": StationSlot.FLAVOR, "combo": Color(1.0, 0.85, 0.3), "page": Color(0.93, 0.72, 0.5)}.get(kind, Color(0.6, 0.56, 0.54))
+	return {"form": StationSlot.FORM, "flavor": StationSlot.FLAVOR, "combo": Color(1.0, 0.85, 0.3), "cooked": Color(0.56, 0.83, 0.42), "page": Color(0.93, 0.72, 0.5)}.get(kind, Color(0.6, 0.56, 0.54))
 
 
 func setup(line: Dictionary) -> void:

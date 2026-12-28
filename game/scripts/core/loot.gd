@@ -30,7 +30,7 @@ static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: boo
 ## Now and then something that only exists in the harder dungeons, or "".
 static func roll_rare(rng: RandomNumberGenerator, depth: int, rules: Dictionary, who: String) -> String:
 	var ids := Data.rare(rules.level)
-	if ids.is_empty() or rng.randf() * 100.0 >= Data.spores.rare_percent[who]:
+	if ids.is_empty() or rng.randf() * 100.0 >= Data.spores.rare_percent[who] * (1.0 + rules.get("more_rares", 0.0) / 100.0):
 		return ""
 	return with_trait(rng, Data.make_item(ids[rng.randi() % ids.size()], rng.rand_weighted(quality_weights(depth, rules.luck)) + 1), rules)
 
@@ -38,7 +38,7 @@ static func roll_rare(rng: RandomNumberGenerator, depth: int, rules: Dictionary,
 ## A Prime ingredient from a dungeon that grew from a Spore can have a trait, more often the harder
 ## it is. Which one depends on its modifiers.
 static func with_trait(rng: RandomNumberGenerator, item: String, rules: Dictionary, is_sure: bool = false) -> String:
-	if Data.quality_of(item) != 3 or not (is_sure or rng.randf() * 100.0 < Data.traits.percent[int(rules.get("level", 0))]):
+	if Data.quality_of(item) != 3 or not (is_sure or rng.randf() * 100.0 < Data.traits.percent[int(rules.get("level", 0))] * (1.0 + rules.get("traits", 0.0) / 100.0)):
 		return item
 	var ids := traits_from(rules.get("mods", []))
 	return Data.make_item(item.get_slice(":", 0), 3, ids[rng.randi() % ids.size()])

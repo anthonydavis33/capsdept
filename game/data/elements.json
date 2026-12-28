@@ -1,0 +1,17 @@
+{
+	"kinds": {
+		"blunt": {"name": "Blunt", "defense": "Armor", "stat": "armor", "color": "#e6d8c8"},
+		"fire": {"name": "Fire", "defense": "Fire", "stat": "fire_resist", "color": "#ff7a2a", "effect": "scorched", "place": "The air is hot"},
+		"cold": {"name": "Cold", "defense": "Cold", "stat": "cold_resist", "color": "#7fd4ff", "effect": "frosted", "place": "It's freezing"},
+		"lightning": {"name": "Lightning", "defense": "Lightning", "stat": "lightning_resist", "color": "#ffe95c", "place": "The air crackles"},
+		"poison": {"name": "Poison", "defense": "Poison", "stat": "poison_resist", "color": "#a6e04a", "effect": "envenomed", "place": "The air is foul"},
+		"arcane": {"name": "Arcane", "defense": "Arcane", "stat": "arcane_resist", "color": "#d88cff", "place": "The sugar hums"}
+	},
+	"biomes": {"shore": "lightning", "cellar": "poison", "desert": "fire", "bakery": "arcane"},
+	"biome_share": 0.5,
+	"most": 75, "least": -200,
+	"most_evasion": 50,
+	"most_at_once": 0.75,
+	"works_from_share": 0.3,
+	"bolt": {"seconds": 0.7, "radius": 75, "damage": 0.35}
+}

@@ -14,6 +14,7 @@ const FADE_SECONDS := 0.4
 
 var outside := OUTSIDE
 var inside := INSIDE
+var kind := ""  # of damage, for what isn't fire
 var _target: Node2D
 var _damage: float
 var _radius: float
@@ -49,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if _time >= _grows and _left > FADE_SECONDS and is_instance_valid(_target):
 		if global_position.distance_to(_target.global_position) <= _radius:
-			_target.take_hit(Hit.new(_damage))
+			_target.take_hit(Hit.new(_damage).of("fire" if outside == OUTSIDE else kind, true))
 
 
 func _draw() -> void:

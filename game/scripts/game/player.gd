@@ -92,6 +92,7 @@ var _stride := 0.0
 var _dash_shown := 0.0
 var _dash_way := Vector2.RIGHT
 var _hurt_shown := 0.0
+var _slip := 0.0  # evasion, counted up. At 1 a hit misses.
 
 var _pad_aim := Vector2.UP  # without the help
 var _pad_goal := Vector2.ZERO  # what a mouse would point at
@@ -184,8 +185,65 @@ func _on_loadout_changed() -> void:
 
 func _apply_meal() -> void:
 	vitals.set_max_health(run.stat("max_health"))
-	vitals.armor = run.stat("armor")
+	_apply_defenses()
 	_ready_last_chance()
+
+
+## What the meal protects from, less what this dungeon takes away.
+func _apply_defenses() -> void:
+	for kind: String in Data.elements.kinds:
+		vitals.resists[kind] = run.defense(kind)
+	vitals.healing = 1.0 - run.dungeon.get("heal", 0.0) / 100.0
+
+
+## Without a kind of its own, a hit is what the biome makes of it. Some Spores add more on top.
+func _shares(hit: Hit) -> Dictionary:
+	var shares := {}
+	var here: String = room.element() if room != null else ""
+	if hit.kind != "":
+		shares[hit.kind] = 1.0
+	elif here != "":
+		shares = {"blunt": 1.0 - Data.elements.biome_share, here: Data.elements.biome_share}
+	else:
+		shares.blunt = 1.0
+	var more: Dictionary = run.dungeon.get("kinds", {})
+	for kind: String in more:
+		shares[kind] = shares.get(kind, 0.0) + more[kind] / 100.0
+	return shares
+
+
+## However hard the dungeon is, one hit never kills you from full health.
+func _most_at_once() -> float:
+	return vitals.max_health * Data.elements.most_at_once
+
+
+## Counts up instead of rolling dice, so 25% means every fourth hit. Returns whether this one misses.
+func _evades() -> bool:
+	_slip += run.evasion() / 100.0
+	if _slip < 0.9999:
+		return false
+	_slip -= 1.0
+	return true
+
+
+## The next hit will miss.
+func is_slippery() -> bool:
+	return run.evasion() > 0.0 and _slip + run.evasion() / 100.0 >= 0.9999
+
+
+## In dungeons grown from a Spore, the elements do more than hurt. Resistance makes that shorter.
+func _suffer(hit: Hit, shares: Dictionary) -> void:
+	if hit.lingers or run.dungeon.get("level", 0) == 0:
+		return
+	for kind: String in shares:
+		if shares[kind] < Data.elements.works_from_share:
+			continue
+		var lasting := 1.0 - clampf(vitals.resists.get(kind, 0.0), -100.0, 100.0) / 100.0
+		var effect: String = Data.elements.kinds[kind].get("effect", "")
+		if effect != "":
+			vitals.apply_effect(effect, lasting)
+		elif kind == "lightning" and room != null:
+			room.strike(global_position, hit.damage * Data.elements.bolt.damage)
 
 
 func _on_eaten() -> void:
@@ -218,6 +276,7 @@ func deal(hit: Hit, victim: Node2D) -> void:
 
 
 func start_room() -> void:
+	_apply_defenses()
 	_ready_last_chance()
 	blocks = int(run.stat("room_block"))
 	let_go()
@@ -261,7 +320,7 @@ func _physics_process(delta: float) -> void:
 	facing = aim_direction
 	if _pressed.has("dodge") and dodge_wait <= 0.0 and _dash_left <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
-	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() + _pulled
+	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() * (1.0 - vitals.stacks("frosted") * Data.balance.effects.frosted.slow) + _pulled
 	_pulled = Vector2.ZERO
 	if is_held():
 		velocity = Vector2.ZERO
@@ -357,6 +416,10 @@ func secondary_wait() -> float:
 func _draw() -> void:
 	if vitals == null or vitals.is_dead():
 		return
+	if is_slippery():
+		for i in 3:
+			var turn := Time.get_ticks_msec() / 500.0 + TAU * i / 3.0
+			draw_arc(BUBBLE_MIDDLE, 27.0, turn, turn + 1.1, 10, Color(0.8, 1.0, 0.9, 0.55), 2.0)
 	draw_set_transform(Vector2(0, 9), 0.0, Vector2(1.0, 0.55))
 	if dodge_wait > 0.0:
 		var share := 1.0 - dodge_wait / _dodge_full
@@ -608,6 +671,9 @@ func take_hit(hit: Hit) -> float:
 		return 0.0
 	if hit.damage > 0.0:
 		_hurt_safe = _stats.hurt_safe_seconds
+		if not hit.lingers and _evades():
+			Feel.evaded(self)
+			return 0.0
 		if attacks.passives.stands():
 			return 0.0
 		if shell_left > 0.0:
@@ -621,13 +687,19 @@ func take_hit(hit: Hit) -> float:
 			return 0.0
 	var done := super(hit)
 	if done > 0.0:
+		_suffer(hit, _shares(hit))
 		attacks.passives.hurt()
 		_hurt_shown = Data.moves.get(run.chef, {}).get("hurt", {}).get("seconds", 0.0)
 	return done
 
 
-func _react(_hit: Hit, damage: float) -> void:
-	Feel.hurt(self, damage)
+func _react(hit: Hit, damage: float) -> void:
+	var left := vitals.after_resists(1.0, _shares(hit))
+	var most := "blunt"
+	for kind: String in left:
+		if kind != "blunt" and left[kind] >= left.get(most, 0.0) * 0.6:
+			most = kind
+	Feel.hurt(self, damage, Feel.HURT_COLOR if most == "blunt" else Color(str(Data.elements.kinds[most].color)))
 
 
 func debug_text() -> String:

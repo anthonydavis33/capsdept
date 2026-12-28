@@ -416,6 +416,7 @@ func _test_death() -> void:
 	var stock: Dictionary = main.run.cooking.stock.duplicate()
 	main.run.hold("pepper_bomb")
 	main.run.collect("salt:3", 5)
+	main.player.vitals.health = 1.0
 	main.player.take_hit(Hit.new(1000.0))
 	await frames(120)
 	check(main.room.info.kind == FloorPlan.Kind.KITCHEN and main.player.vitals.health == 100.0, "wakes up in the kitchen")

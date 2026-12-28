@@ -34,7 +34,7 @@ func _physics_process(delta: float) -> void:
 	# Dashing at the last moment only puts it off.
 	if venom <= 0.001 and target._safe_left <= 0.0 and target._hurt_safe <= 0.0:
 		_end_venom()
-		target.take_hit(Hit.new(roundf(_damage * _stats.venom_damage / _stats.stats.attack_damage)))
+		target.take_hit(Hit.new(roundf(_damage * _stats.venom_damage / _stats.stats.attack_damage)).of("poison"))
 
 
 func _end_venom() -> void:

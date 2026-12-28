@@ -119,7 +119,7 @@ func _notification(what: int) -> void:
 
 
 func _get_drag_data(_at: Vector2) -> Variant:
-	if not _cooking.slotted.has(slot):
+	if not _cooking.slotted.has(slot) or _cooking.is_cooked(slot):
 		return null
 	var item := _cooking.slotted[slot]
 	set_drag_preview(make_preview(item))
@@ -127,7 +127,7 @@ func _get_drag_data(_at: Vector2) -> Variant:
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-	return data is Dictionary and data.has("item") and data.from != slot and Data.fits(data.item, slot)
+	return data is Dictionary and data.has("item") and data.from != slot and Data.fits(data.item, slot) and not _cooking.is_cooked(slot)
 
 
 func _drop_data(_at: Vector2, data: Variant) -> void:

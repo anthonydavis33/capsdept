@@ -22,6 +22,8 @@ const WebKnot := preload("res://scripts/game/web_knot.gd")
 const WebMenu := preload("res://scripts/game/web_menu.gd")
 const CuringTable := preload("res://scripts/game/curing_table.gd")
 const CuringMenu := preload("res://scripts/game/curing_menu.gd")
+const Bench := preload("res://scripts/game/bench.gd")
+const BenchMenu := preload("res://scripts/game/bench_menu.gd")
 const RecipeBook := preload("res://scripts/game/recipe_book.gd")
 const Guest := preload("res://scripts/game/guest.gd")
 const Pad := preload("res://scripts/game/pad.gd")
@@ -59,6 +61,7 @@ var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
 var _boss_spore_before := {}  # when the Mycelium was opened
 var _skip_asked := false
+var _bench_from_station := false
 var _reduced_before := false  # when the run started
 var _had_pad := false
 var _points_before := 0  # passives, so it can say when there is another one
@@ -78,6 +81,7 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var mycelium_menu: MyceliumMenu = $StationLayer/MyceliumMenu
 @onready var curing_menu: CuringMenu = $StationLayer/CuringMenu
+@onready var bench_menu: BenchMenu = $StationLayer/BenchMenu
 @onready var web_menu: WebMenu = $StationLayer/WebMenu
 @onready var recipe_book: RecipeBook = $StationLayer/RecipeBook
 @onready var pause_menu: PauseMenu = $StationLayer/PauseMenu
@@ -108,6 +112,11 @@ func _set_up() -> void:
 	curing_menu.setup(run)
 	curing_menu.closed.connect(_show_curing.bind(false))
 	curing_menu.cured.connect(_save_in_kitchen)
+	bench_menu.setup(run)
+	bench_menu.closed.connect(_show_bench.bind(""))
+	bench_menu.began.connect(_save_in_kitchen)
+	bench_menu.finished.connect(_save_in_kitchen)
+	station.bench_wanted.connect(_show_bench.bind(true))
 	web_menu.setup(run)
 	web_menu.closed.connect(_show_web.bind(false))
 	_points_before = run.passive_points()
@@ -198,6 +207,8 @@ func _add_room(cell: Vector2i) -> Room:
 			node.heard.connect(_on_rumor, CONNECT_DEFERRED)
 		elif node is CuringTable:
 			node.opened.connect(_show_curing.bind(true))
+		elif node is Bench:
+			node.opened.connect(_show_bench)
 		elif node is WebKnot:
 			node.opened.connect(_show_web.bind(true))
 		elif node is Mycelium:
@@ -250,6 +261,9 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 			lines.append(Spore.secret_text(plan.spore))
 	if new_biome and not plan.is_first_night:
 		lines.append("You've found the %s." % Data.biomes[room.info.biome].name)
+		if room.element() != "":
+			var kind: Dictionary = Data.elements.kinds[room.element()]
+			lines.append("%s: half of most hits is %s." % [kind.place, kind.name])
 	if room.info.kind == FloorPlan.Kind.SAFE:
 		lines.append("A safe room. Leave with everything, or %sgo deeper." % ("use the stockpot and " if room.info.stew != null else ""))
 	elif room.info.kind == FloorPlan.Kind.MINIBOSS:
@@ -316,6 +330,8 @@ func _on_room_cleared() -> void:
 		_on_boss_beaten()
 	if room.info.kind == FloorPlan.Kind.MINIBOSS:
 		run.cooking.reducing = true
+		if not plan.spore.is_empty():
+			_find_benches()
 	player.vitals.heal(run.stat("room_heal"))
 	if not room.info.refilled:
 		run.did({FloorPlan.Kind.BOSS: "boss", FloorPlan.Kind.MINIBOSS: "miniboss"}.get(room.info.kind, "room"))
@@ -445,6 +461,10 @@ func _input(event: InputEvent) -> void:
 		if not Pad.is_back(event):
 			return
 		_show_curing(false)
+	elif bench_menu.visible:
+		if not Pad.is_back(event) or (bench_menu.is_playing() and event.is_action_pressed("interact")):
+			return
+		_show_bench("")
 	elif web_menu.visible:
 		if not Pad.is_back(event):
 			return
@@ -530,8 +550,9 @@ func _try_next_weapon() -> void:
 	say("Trying the %s, in practice only." % run.weapon("appetizer").name)
 
 
-## For testing: one of every ingredient in every quality, and one with each trait.
+## For testing: one of every ingredient in every quality, one with each trait, and every station.
 func _restock() -> void:
+	run.cooking.benches.assign(Data.benches.benches.keys())
 	for id: String in Data.ingredients:
 		for quality: int in [1, 2, 3]:
 			run.cooking.add(Data.make_item(id, quality))
@@ -631,6 +652,33 @@ func _show_curing(open: bool) -> void:
 	curing_menu.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open
+
+
+## Saved at once, like torn pages.
+func _find_benches() -> void:
+	var names: Array[String] = []
+	for kind in Room.lair_kinds(plan, room.info):
+		var dish := run.find_bench(kind)
+		if dish != "":
+			names.append("the %s, which cooks your %s better" % [Data.benches.benches[dish].name, Data.dish_name(dish)])
+	if names.is_empty():
+		return
+	SaveFile.store(run, save_path, false)
+	say("The Mycelium drags something home for your kitchen: %s." % " and ".join(names))
+
+
+## "" closes it. Opened from the hearth, it goes back there.
+func _show_bench(dish: String, from_station: bool = false) -> void:
+	if dish != "":
+		get_viewport().gui_cancel_drag()
+		_bench_from_station = from_station
+		bench_menu.open(dish)
+	else:
+		bench_menu.close()
+	bench_menu.visible = dish != ""
+	station.visible = dish == "" and _bench_from_station
+	$Hud.visible = dish == "" and not _bench_from_station
+	get_tree().paused = dish != "" or _bench_from_station
 
 
 func _show_web(open: bool) -> void:

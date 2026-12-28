@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	if _time >= _seconds + SHOWN and _burn_seconds > 0.0:
 		z_index = -1
 		if is_instance_valid(_target) and covers(_target.global_position):
-			_target.take_hit(Hit.new(_burn_damage))
+			_target.take_hit(Hit.new(_burn_damage).of("fire", true))
 	if _time >= _seconds + SHOWN + _burn_seconds:
 		queue_free()
 

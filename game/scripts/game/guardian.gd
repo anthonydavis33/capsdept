@@ -371,6 +371,7 @@ func _spill(spot: Vector2, radius: float) -> void:
 	var puddle := Flame.new()
 	puddle.setup(target, roundf(_damage * 0.4), Data.pixels(radius), 0.5, _stats.puddle_seconds)
 	puddle.outside = POISON
+	puddle.kind = "poison"
 	puddle.inside = POISON_INSIDE
 	puddle.position = spot
 	_put(puddle)

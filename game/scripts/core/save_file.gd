@@ -12,8 +12,14 @@ const RunState := preload("res://scripts/core/run_state.gd")
 static func store(run: RunState, path: String, with_meal: bool) -> bool:
 	var cooking: Cooking = run.cooking
 	var stock := cooking.stock.duplicate()
-	for item: String in cooking.slotted.values():
-		stock[item] = stock.get(item, 0) + 1
+	var cooked := {}
+	for slot: String in cooking.slotted:
+		var item: String = cooking.slotted[slot]
+		var dish := Data.dish_of(slot)
+		if cooking.cooked.has(dish):  # stays as it is, or quitting would give you another try
+			cooked.get_or_add(dish, {"result": cooking.cooked[dish], "items": {}}).items[slot] = item
+		else:
+			stock[item] = stock.get(item, 0) + 1
 	# Nothing stays planted, so those go back too.
 	for item in run.fed:
 		stock[item] = stock.get(item, 0) + 1
@@ -25,6 +31,9 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"version": 1,
 		"stock": stock,
 		"meal": cooking.meal if with_meal else {},
+		"cooked": cooked,
+		"served": cooking.served if with_meal else {},
+		"benches": cooking.benches,
 		"known": cooking.known.keys(),
 		"known_reactions": cooking.known_reactions.keys(),
 		"known_mixes": cooking.known_mixes.keys(),
@@ -78,6 +87,11 @@ static func restore(run: RunState, path: String) -> bool:
 		run.spores.append(Spore.first())
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []), content.get("pages", content.get("tomes", [])))
+	run.cooking.restore_cooked(content.get("cooked"), content.get("served"))
+	run.cooking.benches.clear()
+	for dish: Variant in content.get("benches", []):
+		if Data.benches.benches.has(dish) and dish not in run.cooking.benches:
+			run.cooking.benches.append(dish)
 	run.traits_found.clear()
 	for id: Variant in content.get("traits_found", []):
 		if Data.traits.traits.has(id) and id not in run.traits_found:

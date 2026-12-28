@@ -1,0 +1,22 @@
+{
+	"results": [
+		{"name": "Plain", "from": 0.0, "percent": 0, "levels": 0, "color": "#b9aea6"},
+		{"name": "Good", "from": 0.45, "percent": 5, "levels": 0, "color": "#8fd46a"},
+		{"name": "Great", "from": 0.72, "percent": 10, "levels": 0, "color": "#5cc8ff"},
+		{"name": "Perfect", "from": 0.9, "percent": 15, "levels": 1, "color": "#ffd84d"}
+	],
+	"benches": {
+		"main_dish": {"name": "Grill", "biome": "desert", "how": "{cook} to flip the piece under the spatula, right when it reaches gold. Each has two sides."},
+		"appetizer": {"name": "Cutting Board", "biome": "shore", "how": "{cook} to chop, right when an ingredient is under the knife. Some come faster than others."},
+		"dessert": {"name": "Cake Stand", "biome": "bakery", "how": "{cook} to drop the swinging layer. Stack them as straight as you can."},
+		"side": {"name": "Wok", "biome": "garden", "how": "{steer} to move the wok, and catch everything in the middle of it."},
+		"drink": {"name": "Tap", "biome": "cellar", "how": "Hold {pour} to pour, and let go early: the foam still turns into drink. It should end up at the gold line."}
+	},
+	"games": {
+		"grill": {"pieces": 3, "first": 1.6, "gap": [0.65, 1.05], "full": 0.045, "zero": 0.25, "too_early": 0.6, "burnt": 0.45},
+		"board": {"pieces": 7, "first": 1.5, "gaps": [0.45, 0.6, 0.9], "speed": [420, 640], "full": 0.05, "zero": 0.25, "reach": 0.3},
+		"cake": {"layers": 5, "swing": 220, "speed": 1.7, "faster": 0.2, "full": 13, "zero": 135, "wait": 4.0, "fall": 0.18},
+		"wok": {"pieces": 7, "first": 1.8, "gap": 0.8, "air": 1.3, "speed": 640, "nearest": 120, "farthest": 370, "full": 45, "edge": 95},
+		"tap": {"glasses": 3, "flow": [0.36, 0.5], "goal": [0.5, 0.74], "foam": 0.5, "settle": 0.7, "full": 0.03, "zero": 0.18, "wait": 4.0}
+	}
+}

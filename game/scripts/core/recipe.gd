@@ -4,13 +4,15 @@ extends RefCounted
 const Data := preload("res://scripts/core/data.gd")
 
 const WHOLE := ["potion_charges", "room_block"]
+const LESS_IS_BETTER := ["dodge_cooldown"]
 
 
 ## {dish: {"stats", "grants", "forms", "flavors", "mixes", "lasting", "reactions"}} for each dish with something in it.
 ## Only the listed reactions are considered, so a preview can leave out undiscovered ones.
 ## Extras are items in the Main Dish without a slot, from a stockpot.
 ## Gifts are flavors that come from no ingredient: {dish: {flavor: level}}. Better adds levels to every form and flavor.
-static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = [], gifts: Dictionary = {}, better: int = 0) -> Dictionary:
+## Results say how well each dish was cooked: {dish: number in benches.json}.
+static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = [], gifts: Dictionary = {}, better: int = 0, results: Dictionary = {}) -> Dictionary:
 	var sums := {}
 	for dish: Dictionary in Data.dishes:
 		var items: Array[String] = []
@@ -20,11 +22,11 @@ static func totals(contents: Dictionary[String, String], reactions: Array, extra
 			if contents.has(slot) and Data.dish_of(slot) == dish.id:
 				items.append(contents[slot])
 		if not items.is_empty():
-			sums[dish.id] = _dish(dish.id, items, reactions, gifts.get(dish.id, {}), better)
+			sums[dish.id] = _dish(dish.id, items, reactions, gifts.get(dish.id, {}), better, Data.benches.results[results.get(dish.id, 0)])
 	return sums
 
 
-static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Dictionary, better: int) -> Dictionary:
+static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Dictionary, better: int, cooked: Dictionary) -> Dictionary:
 	var items: Array[String] = []
 	for item in once:
 		for i in int(Data.traits.traits.heirloom.times) if Data.trait_of(item) == "heirloom" else 1:
@@ -34,7 +36,7 @@ static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Di
 	var forms := {}  # id -> level, added up
 	var flavors := {}
 	var amplify := 0.0
-	var deepen := better
+	var deepen := better + int(cooked.levels)
 	var lasting := 1.0
 	var fired: Array[String] = []
 	for item in items:
@@ -68,6 +70,11 @@ static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Di
 			extra.erase("dish_damage")
 		_add_stats(stats, extra)
 		_add_grants(grants, Data.reactions[id].get("grants", []))
+	# Well cooked: whatever helps gets better, and what is bad about a dish stays as it is.
+	for stat: String in stats:
+		if stat not in WHOLE and (stats[stat] < 0.0) == (stat in LESS_IS_BETTER):
+			stats[stat] *= 1.0 + cooked.percent / 100.0
+	lasting *= 1.0 + cooked.percent / 100.0
 	if dish == "drink":
 		_add_stats(stats, {"potion_charges": 1})
 	return {"stats": stats, "grants": grants, "forms": forms, "flavors": flavors, "mixes": mixes(forms, flavors, dish, items),

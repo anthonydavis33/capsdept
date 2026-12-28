@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/game/stockpot_menu.gd" id="stockpot_menu"]
 [ext_resource type="Script" path="res://scripts/game/mycelium_menu.gd" id="mycelium_menu"]
 [ext_resource type="Script" path="res://scripts/game/web_menu.gd" id="web_menu"]
+[ext_resource type="Script" path="res://scripts/game/bench_menu.gd" id="bench_menu"]
 [ext_resource type="Script" path="res://scripts/game/curing_menu.gd" id="curing_menu"]
 
 [ext_resource type="Script" path="res://scripts/game/feel.gd" id="feel"]
@@ -143,6 +144,14 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("curing_menu")
+
+[node name="BenchMenu" type="Control" parent="StationLayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("bench_menu")
 
 [node name="WebMenu" type="Control" parent="StationLayer"]
 visible = false

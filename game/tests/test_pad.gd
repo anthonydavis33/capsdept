@@ -18,6 +18,7 @@ func _run() -> void:
 	await _test_mycelium()
 	await _test_web()
 	await _test_curing()
+	await _test_bench()
 	await _test_stockpot()
 	await _test_pause()
 	await _test_walking()
@@ -158,6 +159,34 @@ func _test_mycelium() -> void:
 	check(main.run.fed.size() == 1, "A feeds it")
 	await pad_tap(JOY_BUTTON_B)
 	check(not menu.visible, "B closes it")
+
+
+func _test_bench() -> void:
+	var c := main.run.cooking
+	c.benches.assign(["main_dish"])
+	c.add("garlic:2")
+	c.place("garlic:2", "main_dish/spice/0")
+	main._show_station(true)
+	await frames(8)
+	check(await can_reach(main.station, main.station.bench_buttons.main_dish), "the hearth's button for the Grill can be reached")
+	main._show_bench("main_dish", true)
+	await frames(8)
+	await pad_tap(JOY_BUTTON_A)
+	check(main.bench_menu.is_real, "A starts it")
+	check("Press A" in main.bench_menu._how.text, "and it says what to press (%s)" % main.bench_menu._how.text)
+	for i in 400:
+		var piece: Dictionary = main.bench_menu.game.next_piece()
+		if piece.is_empty() or absf(main.bench_menu.game.time - piece.due[piece.side]) < 0.02:
+			break
+		await frames(1)
+	await pad_tap(JOY_BUTTON_A, 2)
+	check(main.bench_menu.game.scores.size() == 1 and main.bench_menu.game.scores[0] > 0.9, "A flips it (%s)" % [main.bench_menu.game.scores])
+	await pad_tap(JOY_BUTTON_B)
+	check(main.station.visible and not main.bench_menu.visible, "B stops, back to the hearth")
+	c.throw_out("main_dish")
+	c.benches.clear()
+	main._show_station(false)
+	await frames(3)
 
 
 func _test_curing() -> void:

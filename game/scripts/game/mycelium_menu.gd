@@ -3,6 +3,7 @@ extends Control
 ## All rules live in Spore and RunState.
 
 const Data := preload("res://scripts/core/data.gd")
+const Pack := preload("res://scripts/game/pack.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Pad := preload("res://scripts/game/pad.gd")
@@ -126,7 +127,7 @@ func _show_spores() -> void:
 		return _rank(one) > _rank(other))
 	for index: int in order:
 		var spore := _run.spores[index]
-		spore_list.add_child(_button(SPORE_ART, "%s\n%s" % [Spore.title(spore), Spore.mod_names(spore)], BOSS_BUTTON if Spore.is_boss(spore) else BUTTON, _change.bind(_run.plant.bind(index))))
+		spore_list.add_child(_button(SPORE_ART, ("%s\n%s\n%s" % [Spore.title(spore), Spore.mod_names(spore), Spore.roll_names(spore)]).strip_edges(), BOSS_BUTTON if Spore.is_boss(spore) else BUTTON, _change.bind(_run.plant.bind(index))))
 
 
 	if _run.deepest() < int(Data.spores.highest):
@@ -151,6 +152,11 @@ func _show_planted() -> void:
 func _show_one(spore: Dictionary, about: String, dig_up: Callable) -> void:
 	planted_box.add_child(_label("Planted: " + Spore.title(spore), 18))
 	planted_box.add_child(_label(about, 15, SOFT))
+	_show_defenses(Spore.boss_rules(spore) if Spore.is_boss(spore) else Spore.rules(spore))
+	for id: String in spore.get("rolls", {}):
+		var line := Spore.roll_text(spore, id)
+		planted_box.add_child(_label(line.danger + ",", 15, DANGER))
+		planted_box.add_child(_label("but %s." % line.reward, 15, REWARD))
 	for id: String in Spore.known_mods(spore):
 		var mod := Spore.mod(id)
 		planted_box.add_child(_label(mod.name, 17))
@@ -160,6 +166,15 @@ func _show_one(spore: Dictionary, about: String, dig_up: Callable) -> void:
 		planted_box.add_child(_label(Spore.HIDDEN, 17))
 		planted_box.add_child(_label("You'll find out once you go in.", 15, SOFT))
 	planted_box.add_child(_button(SPORE_ART, "Dig it up again", EMPTY, _change.bind(dig_up)))
+
+
+## What the meal you have now is worth there.
+func _show_defenses(there: Dictionary) -> void:
+	planted_box.add_child(_label("Your defenses in there, with this meal:", 15, SOFT))
+	var here := _run.dungeon
+	_run.dungeon = there
+	planted_box.add_child(Pack.defenses(_run))
+	_run.dungeon = here
 
 
 func _show_food() -> void:
