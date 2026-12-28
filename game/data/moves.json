@@ -469,5 +469,104 @@
 			"frames": 6,
 			"seconds": 1.2
 		}
+	},
+	"gingerbread": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 46
+		},
+		"leap": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.9
+		}
+	},
+	"donut": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 40
+		},
+		"roll": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.5
+		},
+		"slump": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 0.4
+		}
+	},
+	"cupcake": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 44
+		},
+		"squeeze": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		}
+	},
+	"croissant": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 44
+		},
+		"slump": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.4
+		}
+	},
+	"macaron": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 44
+		},
+		"pull": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.8
+		}
+	},
+	"cake_queen": {
+		"glide": {
+			"row": 1,
+			"frames": 8,
+			"seconds": 0.9
+		},
+		"hop": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 1.0
+		},
+		"cut": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 0.9
+		},
+		"slump": {
+			"row": 25,
+			"frames": 8,
+			"seconds": 0.45
+		}
+	},
+	"macaron_twin": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 44
+		},
+		"pull": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.8
+		}
 	}
 }

@@ -7,6 +7,11 @@ const Slices := preload("res://scripts/game/slices.gd")
 const Flame := preload("res://scripts/game/flame.gd")
 const SLAM_COLOR := Color(1.0, 0.45, 0.1, 0.38)
 const HEIGHT := 70.0
+const SQUASHED := 0.375  # of her hop, when she takes off
+const LANDED := 0.75
+const KNIFE_DOWN := 0.375  # of her cut
+const LAND_SECONDS := 0.25
+const SLUMP_SECONDS := 0.45
 const FROSTING := Color(0.95, 0.35, 0.6, 0.8)
 const FROSTING_INSIDE := Color(1.0, 0.75, 0.88, 0.9)
 
@@ -14,6 +19,8 @@ var _turn := 0
 var _hops_left := 0
 var _to_middle := false  # to cut the cake there, so no safe slice is all wall
 var _spot := Vector2.ZERO
+var _slices: Slices
+var _since_slam := LAND_SECONDS
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -58,6 +65,7 @@ func _aim() -> void:
 
 func _slam() -> void:
 	velocity = Vector2.ZERO
+	_since_slam = 0.0
 	Feel.crashed()
 	for victim in _fighters_in(global_position, Data.pixels(_stats.slam_radius), PLAYER_LAYER):
 		victim.take_hit(Hit.new(_damage))
@@ -98,6 +106,7 @@ func _cut_cake() -> void:
 	Feel.sound("throw", 0.6)
 	state = State.OPEN
 	var slices := Slices.new()
+	_slices = slices
 	slices.setup(target, _damage, _stats, order(int(_stats.furious_steps if angry else _stats.steps)), _out_of_breath)
 	slices.position = position
 	died.connect(slices.queue_free)
@@ -121,6 +130,28 @@ func _make_room() -> void:
 
 
 func _update_vitals(delta: float) -> void:
+	_since_slam += delta
 	super(delta)
 	if state == State.ROLL:
 		sprite.position.y = -HEIGHT * sin(PI * clampf(_state_left / _stats.hop_seconds, 0.0, 1.0))
+
+
+## She only stays squashed for a moment, as she may already get ready for the next hop.
+func _move() -> String:
+	if state == State.DIZZY:
+		return "slump"
+	if state in [State.WINDUP, State.ROLL] or _since_slam < LAND_SECONDS:
+		return "hop"
+	return "cut" if state == State.OPEN and is_instance_valid(_slices) and _slices.cut_share(KNIFE_DOWN) >= 0.0 else "glide"
+
+
+func _move_share(move: String) -> float:
+	if move == "slump":
+		return (_stats.dizzy_seconds - _state_left) / SLUMP_SECONDS
+	if move == "cut":
+		return _slices.cut_share(KNIFE_DOWN)
+	if move != "hop":
+		return super(move)
+	if _since_slam < LAND_SECONDS:
+		return lerpf(LANDED, 1.0, _since_slam / LAND_SECONDS)
+	return _windup_share() * SQUASHED * 0.99 if state == State.WINDUP else lerpf(LANDED, SQUASHED, _state_left / _stats.hop_seconds) * 0.99

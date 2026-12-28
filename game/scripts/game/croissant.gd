@@ -6,6 +6,7 @@ const PathLine := preload("res://scripts/game/path_line.gd")
 const CORNERS := 28
 const HEIGHT := 14.0
 const SPIN := 16.0
+const SLUMP_SECONDS := 0.4
 
 var _line: PathLine
 var _from := Vector2.ZERO
@@ -108,3 +109,11 @@ func _update_vitals(delta: float) -> void:
 	else:
 		sprite.rotation = 0.0
 		sprite.position.x = 0.0
+
+
+func _move() -> String:
+	return "slump" if state == State.OPEN else super()
+
+
+func _move_share(move: String) -> float:
+	return (_stats.land_seconds - _state_left) / SLUMP_SECONDS if move == "slump" else super(move)

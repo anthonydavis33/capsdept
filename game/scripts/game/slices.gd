@@ -56,6 +56,13 @@ func shows_until() -> float:
 	return steps.size() * _shown + _pause
 
 
+## How far the Queen is with her cut, where `hits` is the moment the knife comes down, or -1 while
+## she only shows the slices.
+func cut_share(hits: float) -> float:
+	var cuts := (_time - shows_until()) / _cut + hits
+	return -1.0 if cuts < 0.0 else fmod(cuts, 1.0)
+
+
 func is_safe(step: int, spot: Vector2) -> bool:
 	var slice := int(fposmod((spot - global_position).angle(), TAU) / TAU * _count) % _count
 	return posmod(slice - steps[step], _count) < _safe

@@ -4,6 +4,9 @@ extends "res://scripts/game/enemy.gd"
 ## where it goes.
 
 const LEAP_HEIGHT := 16.0
+const CROUCHED := 0.375  # of its leap, when it takes off
+const LANDED := 0.75
+const SPLAT_SECONDS := 0.2
 
 var _spot := Vector2.ZERO
 
@@ -71,3 +74,19 @@ func _update_vitals(delta: float) -> void:
 	super(delta)
 	if state == State.ROLL:
 		sprite.position.y = -LEAP_HEIGHT * sin(PI * clampf(_state_left / _stats.leap_seconds, 0.0, 1.0))
+
+
+## It stays down where it landed until it can walk again.
+func _move() -> String:
+	return "leap" if state in [State.WINDUP, State.ROLL, State.OPEN] else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "leap":
+		return super(move)
+	match state:
+		State.WINDUP:
+			return _windup_share() * CROUCHED * 0.99
+		State.ROLL:
+			return lerpf(LANDED, CROUCHED, _state_left / _stats.leap_seconds) * 0.99
+	return lerpf(LANDED, 1.0, (_stats.stuck_seconds - _state_left) / SPLAT_SECONDS)

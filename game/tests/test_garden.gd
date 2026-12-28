@@ -7,7 +7,8 @@ const Fighter := preload("res://scripts/game/fighter.gd")
 const SAVE := "user://test_garden.json"
 const SHOW := ["crab", "clam", "popcorn", "lemon", "pufferfish", "calamari",
 	"onion", "garlic", "rat", "kettle", "egg", "dough", "baron",
-	"cactus", "cactling", "scarab", "scorpion", "vulture", "twister", "cobra"]
+	"cactus", "cactling", "scarab", "scorpion", "vulture", "twister", "cobra",
+	"gingerbread", "donut", "cupcake", "croissant", "macaron", "cake_queen"]
 
 
 func _run() -> void:
@@ -279,6 +280,7 @@ func _test_enemy_moves() -> void:
 		await frames(1)
 	check(seen.has("tuck") and seen.has("ball") and seen.has("dizzy"), "a tomato curls up, rolls and gets dizzy (%s)" % [seen.keys()])
 	await clear_enemy()
+	main.room._set_doors(false)  # as in a fight, or whatever rolls could leave
 	for kind: String in SHOW:
 		await _test_shows_all(kind)
 
@@ -305,6 +307,8 @@ func _test_shows_all(kind: String) -> void:
 			main.player.global_position = spot(16, 0)  # out of its reach, so it has to come
 		if kind == "scarab" and seen.has("walk") and enemy.state != Enemy.State.DIZZY:
 			enemy.get_dizzy()
+		if kind == "donut" and seen.has("roll"):
+			enemy.bounced = maxi(enemy.bounced, int(enemy._stats.bounces) - 1)  # dizzy at the next wall
 		if kind == "vulture" and seen.has("dive") and main.room._food().is_empty():
 			main.room._add_pickup("egg:1", Vector2.ZERO)
 		if kind == "cobra" and enemy.state == Enemy.State.OPEN:

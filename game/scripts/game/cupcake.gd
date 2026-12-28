@@ -6,9 +6,11 @@ const Bomb := preload("res://scripts/game/bomb.gd")
 const Frosting := preload("res://scripts/game/frosting.gd")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const HAND := Vector2(0, -20)
-const SWELL := 0.2
+const RAISED := 0.5  # of its throw, when the frosting flies
+const THROW_SECONDS := 0.3
 
 var _friend: Node2D
+var _since_throw := THROW_SECONDS
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -48,6 +50,7 @@ func _hurt_friend() -> Node2D:
 
 func _throw() -> void:
 	Feel.sound("throw", 1.3)
+	_since_throw = 0.0
 	if is_instance_valid(_friend) and not _friend.vitals.is_dead():
 		var frosting := Frosting.new()
 		frosting.setup(global_position, _friend, target, Data.pixels(_stats.frosting_speed), _stats.heals * _health_factor, _stats.heals_you)
@@ -69,6 +72,15 @@ static func _splash(centre: Vector2, who: Node2D, damage: float, radius: float) 
 
 
 func _update_vitals(delta: float) -> void:
+	_since_throw += delta
 	super(delta)
-	var share: float = 1.0 - _state_left / _stats.windup if state == State.WINDUP else 0.0
-	sprite.scale = Vector2.ONE * _size * (1.0 + SWELL * share)
+
+
+func _move() -> String:
+	return "squeeze" if state == State.WINDUP or _since_throw < THROW_SECONDS else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "squeeze":
+		return super(move)
+	return _windup_share() * RAISED * 0.99 if state == State.WINDUP else lerpf(RAISED, 1.0, _since_throw / THROW_SECONDS)

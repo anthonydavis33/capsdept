@@ -4,10 +4,11 @@ extends "res://scripts/game/enemy.gd"
 
 const AHEAD := Color(1.0, 0.6, 0.1, 0.8)
 const AHEAD_LENGTH := 70.0
-const SPIN := 0.05  # radians per pixel
+const TURN := 100.0  # pixels it rolls per turn
+const SLUMP_SECONDS := 0.4
 
 var bounced := 0
-var _turned := 0.0
+var _turned := 0.0  # how often it went round
 
 
 func lets_through(direction: Vector2) -> bool:
@@ -35,7 +36,7 @@ func _act(to_target: Vector2, delta: float) -> void:
 				state = State.ROLL
 		State.ROLL:
 			velocity = facing * roll_speed()
-			_turned += velocity.length() * delta * SPIN
+			_turned += velocity.length() * delta / TURN
 			for victim in _fighters_in(global_position, Data.pixels(_stats.roll_radius), PLAYER_LAYER):
 				victim.take_hit(Hit.new(_damage))
 		State.DIZZY:
@@ -72,11 +73,26 @@ func take_hit(hit: Hit) -> float:
 
 func _update_vitals(delta: float) -> void:
 	super(delta)
-	match state:
-		State.ROLL: sprite.rotation = 0.35 * sin(_turned)
-		State.DIZZY: sprite.rotation = 0.15 * sin(_state_left * 9.0)
-		_: sprite.rotation = 0.0
+	sprite.rotation = 0.1 * sin(_state_left * 9.0) if state == State.DIZZY else 0.0
 	queue_redraw()
+
+
+func _move() -> String:
+	match state:
+		State.ROLL:
+			return "roll"
+		State.DIZZY:
+			return "slump"
+	return super()
+
+
+func _move_share(move: String) -> float:
+	match move:
+		"roll":
+			return fmod(_turned, 1.0)
+		"slump":
+			return (_stats.dizzy_seconds - _state_left) / SLUMP_SECONDS
+	return super(move)
 
 
 ## Where it's going next, since that changes at every wall.

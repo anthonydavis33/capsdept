@@ -166,6 +166,21 @@ func _update_vitals(delta: float) -> void:
 	queue_redraw()
 
 
+## Both pull, but only the leader knows when.
+func _move() -> String:
+	var leader := self if leads else other
+	if _can_pull() and is_instance_valid(leader) and not is_down and leader.state in [State.WINDUP, State.OPEN]:
+		return "pull"
+	return super()
+
+
+func _move_share(move: String) -> float:
+	if move != "pull":
+		return super(move)
+	var leader := self if leads else other
+	return leader._windup_share() if leader.state == State.WINDUP else 1.0
+
+
 func _draw() -> void:
 	if is_down:
 		for i in 7:
