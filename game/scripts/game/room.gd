@@ -22,6 +22,7 @@ const SporePickup := preload("res://scripts/game/spore_pickup.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
 const Chalk := preload("res://scripts/game/chalk.gd")
 const GrownArt := preload("res://scripts/game/grown_art.gd")
+const HallArt := preload("res://scripts/game/hall_art.gd")
 const KITCHEN_FLOOR := preload("res://art/tiles/kitchen_floor.png")
 const Steps := preload("res://scripts/game/steps.gd")
 const Flame := preload("res://scripts/game/flame.gd")
@@ -95,7 +96,8 @@ var _miniboss_turn := 0
 var _rng := RandomNumberGenerator.new()
 var _grid := AStarGrid2D.new()
 var _cell: Vector2i  # on the floor plan
-var _art := RoomArt.new()
+var floor_box := Rect2(-18.5 * 32.0, -9.5 * 32.0, 37 * 32.0, 19 * 32.0)  # inside its walls
+var _art: RoomArt
 var rims: Dictionary[Vector2i, bool] = {}  # edges of high ground: nobody walks there, shots fly over
 var high: Dictionary[Vector2i, bool] = {}
 var stairs: Dictionary[Vector2i, bool] = {}
@@ -138,7 +140,13 @@ func _ready() -> void:
 		grown.rims = rims
 		grown.stairs = stairs
 		grown.grow(tiles, "%s %s" % [info.biome, _cell], info.doors, elite_doors)
+	elif info.kind == FloorPlan.Kind.BOSS:
+		var hall := HallArt.new()
+		_art = hall
+		floor_box = HallArt.FLOOR_BOX
+		hall.build(tiles)
 	else:
+		_art = RoomArt.new()
 		if info.kind == FloorPlan.Kind.KITCHEN:
 			_art.floor_picture = KITCHEN_FLOOR
 		_art.setup(tiles, "" if info.kind == FloorPlan.Kind.SAFE else info.biome, _cell, info.doors, elite_doors)

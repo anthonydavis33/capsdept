@@ -10,7 +10,6 @@ const FILL := Color(1.0, 0.3, 0.1, 0.35)
 const ART := [preload("res://art/characters/prong.png"), preload("res://art/characters/knife.png")]  # by Kind
 const REPEATS := 128.0  # pixels of it, and the rest is its tip
 const SHOWN := 0.22
-const FLOOR_HALF := Vector2(18.5, 9.5) * 32.0
 const BODY := 6.0  # how much of the player counts
 
 const FIRE := Color(1.0, 0.45, 0.1, 0.5)
@@ -102,8 +101,9 @@ func _on_floor(top: float, bottom: float, reach: float) -> Array[PackedVector2Ar
 		return []
 	var middle := to_local(_target.room_centre)
 	var floor_corners := PackedVector2Array()
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		floor_corners.append(middle + (corner * FLOOR_HALF).rotated(-rotation))
+	var box: Rect2 = _target.room.floor_box
+	for corner: Vector2 in [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]:
+		floor_corners.append(middle + corner.rotated(-rotation))
 	var lane := PackedVector2Array([Vector2(0, top), Vector2(reach, top), Vector2(reach, bottom), Vector2(0, bottom)])
 	return Geometry2D.intersect_polygons(lane, floor_corners)
 

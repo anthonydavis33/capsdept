@@ -103,7 +103,7 @@ func _test_knife() -> void:
 	critic._cooldown = 0.0
 	await frames(40)
 	await shot("critic_knife")
-	check(get_nodes_in_group("shots").all(func(piece: Node2D) -> bool: return piece.z_index > main.room.get_node("Carpet").z_index), "the carpet never hides a warning")
+	check(get_nodes_in_group("shots").all(func(piece: Node2D) -> bool: return piece.z_index > main.room._art.z_index), "the floor never hides a warning")
 	await frames(10)
 	check(player.vitals.max_health - player.vitals.health == 26.0, "the knife comes down where you were")
 	await calm(at(-9, 2))

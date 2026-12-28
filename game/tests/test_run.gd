@@ -28,7 +28,10 @@ func _test_layouts() -> void:
 		room.tiles = tiles
 		var open := room.floor_cells()
 		check(tiles.get_used_rect() == Rect2i(-19, -10, 39, 21), layout + " is 39 x 21")
-		for cell: Vector2i in [Vector2i.ZERO, Vector2i(18, 0), Vector2i(-18, 0), Vector2i(0, 9), Vector2i(0, -9)]:
+		var kept: Array[Vector2i] = [Vector2i.ZERO, Vector2i(18, 0), Vector2i(-18, 0), Vector2i(0, 9), Vector2i(0, -9)]
+		if layout == "dining":  # never has doors
+			kept = [Vector2i.ZERO]
+		for cell in kept:
 			check(cell in open, "%s leaves %s free" % [layout, cell])
 		var reached: Array[Vector2i] = [Vector2i.ZERO]
 		for cell in reached:

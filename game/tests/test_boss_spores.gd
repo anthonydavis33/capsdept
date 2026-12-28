@@ -213,7 +213,7 @@ func _step_out(lanes: Array) -> Vector2:
 		for turn in 32:
 			var step := Vector2.from_angle(TAU * turn / 32.0) * 3.2
 			var last := here + step * steps - at(0, 0)
-			if absf(last.x) > 18.0 * TILE or absf(last.y) > 9.0 * TILE:  # a body can't get closer to the walls
+			if absf(last.x) > 17.0 * TILE or last.y < -7.0 * TILE or last.y > 9.0 * TILE:  # a body can't get closer to the walls
 				continue
 			# A frame early or late must be fine too.
 			if lanes.all(func(lane: Node) -> bool:
