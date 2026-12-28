@@ -2,10 +2,11 @@
 
 [ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="enemy"]
 [ext_resource type="Script" path="res://scripts/game/cactling.gd" id="script"]
-[ext_resource type="Texture2D" path="res://art/characters/cactus.png" id="tex"]
+[ext_resource type="Texture2D" path="res://art/characters/cactling.png" id="tex"]
 
 [node name="Enemy" instance=ExtResource("enemy")]
 script = ExtResource("script")
 
 [node name="Sprite" parent="." index="3"]
 texture = ExtResource("tex")
+offset = Vector2(0, -5)

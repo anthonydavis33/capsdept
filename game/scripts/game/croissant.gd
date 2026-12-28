@@ -103,7 +103,8 @@ func is_weak() -> bool:
 func _update_vitals(delta: float) -> void:
 	super(delta)
 	if state == State.ROLL:
-		sprite.rotation += SPIN * delta * _bend
-		sprite.position.y = -HEIGHT
+		_spin_in_place(sprite.rotation + SPIN * delta * _bend)
+		sprite.position.y -= HEIGHT
 	else:
 		sprite.rotation = 0.0
+		sprite.position.x = 0.0

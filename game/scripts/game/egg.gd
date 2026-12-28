@@ -4,6 +4,8 @@ extends "res://scripts/game/lunger.gd"
 
 const SHELL_ART := preload("res://art/characters/egg.png")
 const YOLK_ART := preload("res://art/characters/yolk.png")
+const SHELL_MIDDLE := -14.0
+const YOLK_MIDDLE := -4.0
 
 var is_yolk := false
 
@@ -35,7 +37,7 @@ func _become(yolk: bool, health: float) -> void:
 	is_yolk = yolk
 	vitals.max_health = roundf(health)
 	vitals.health = vitals.max_health
-	sprite.texture = YOLK_ART if yolk else SHELL_ART
+	_wear(YOLK_ART if yolk else SHELL_ART, YOLK_MIDDLE if yolk else SHELL_MIDDLE)
 
 
 ## Its new shell.

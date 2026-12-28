@@ -96,7 +96,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - The kitchen has one floor picture: wide boards that never repeat, flagstones around the hearth and a rug. Practice has the same boards.
 - Every door is a gate in the style of the biome you are in, never of the one behind it. Closed it has doors in it, and open it lets light in, red from a dangerous room.
 - Where an attack will land, the ground glows. The edge is exact, and a front runs from the middle to the edge and gets there when the attack does. Smells are drifting fog, and flour is powder. Nothing is shown with a plain circle.
-- **Art in the old style is a stand-in.** The Garden with its enemies and Beetrice, the rooms of all biomes, the kitchen floor, the gates, the effects of forms and flavors, the mushroom ring and the three tall chefs have the approved look, and the rest follows biome by biome: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
+- **Art in the old style is a stand-in.** All enemies and minibosses, the rooms of all biomes, the kitchen floor, the gates, the effects of forms and flavors, the mushroom ring and the three tall chefs have the approved look, and the Critic is still to come. Only the Garden's enemies and the chefs are animated so far, the others follow biome by biome: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
 
 **A run**
 - The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the big door to the Critic is at the top, open from the first run.

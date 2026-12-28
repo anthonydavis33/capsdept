@@ -153,7 +153,7 @@
 		},
 		"pufferfish": {
 			"name": "Pufferfish", "ingredient": "fish", "weight": 1.5, "from_depth": 2, "most": 2,
-			"color": "#e09a2c",
+			"color": "#2f8a8c",
 			"stats": {"max_health": 150, "attack_damage": 14, "move_speed": 190},
 			"turn_speed": 6, "notice_range": 4000, "attack_range": 150, "too_close": 0, "attack_interval": 1,
 			"hits": 3, "counts_from": 3, "calm_seconds": 0.7, "windup": 0.6, "spikes": 12,
@@ -219,7 +219,7 @@
 		},
 		"scorpion": {
 			"name": "Scorpion", "ingredient": "paprika", "weight": 2, "from_depth": 1,
-			"color": "#d8381c",
+			"color": "#7a55b0",
 			"stats": {"max_health": 90, "attack_damage": 4, "move_speed": 400},
 			"turn_speed": 10, "notice_range": 4000, "attack_range": 230, "too_close": 0, "attack_interval": 1.4,
 			"windup": 0.55, "hop_speed": 950, "hop_seconds": 0.3, "hop_radius": 48,

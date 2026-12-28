@@ -12,7 +12,7 @@ var _loot := Sprite2D.new()
 
 func _ready() -> void:
 	super()
-	_loot.position = Vector2(0, -34)
+	_loot.position = Vector2(0, -50)
 	_loot.scale = Vector2.ONE * 0.8
 	add_child(_loot)
 

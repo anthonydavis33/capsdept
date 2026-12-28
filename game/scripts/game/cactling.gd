@@ -3,7 +3,7 @@ extends "res://scripts/game/enemy.gd"
 ## after a while.
 
 const GROW_SECONDS := 0.2
-const SIZE := 0.62
+const SIZE := 1.0
 const DRY_SECONDS := 2.0
 const DRY := Color(0.85, 0.75, 0.45)
 

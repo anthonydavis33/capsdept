@@ -141,4 +141,6 @@ func _update_vitals(delta: float) -> void:
 	var before := sprite.rotation
 	super(delta)
 	if state == State.ROLL:
-		sprite.rotation = before + SPIN * delta * (1.0 if facing.x >= 0.0 else -1.0)
+		_spin_in_place(before + SPIN * delta * (1.0 if facing.x >= 0.0 else -1.0))
+	else:
+		sprite.position.x = 0.0

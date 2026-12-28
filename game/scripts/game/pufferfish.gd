@@ -4,9 +4,13 @@ extends "res://scripts/game/enemy.gd"
 
 const Shot := preload("res://scripts/game/shot.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
-const PUFFED := 0.55  # bigger
+const CALM_ART := preload("res://art/characters/pufferfish.png")
+const PUFFED_ART := preload("res://art/characters/pufferfish_puffed.png")
+const CALM_MIDDLE := -14.0
+const PUFFED_MIDDLE := -26.0
+const PUFFS_FROM := 0.75  # how large the puffed up one starts
 const PER_HIT := 0.13
-const ANGRY := Color(1.6, 0.65, 0.55)
+const ANGRY := Color(1.7, 0.85, 0.75)
 const SPIKE_COLOR := Color(1.0, 0.75, 0.35)
 
 var anger := 0  # hits in a row
@@ -64,8 +68,12 @@ func _update_vitals(delta: float) -> void:
 		if _calm_in <= 0.0:
 			anger = 0
 	var size := 1.0 + PER_HIT * anger
-	if state == State.WINDUP:
-		size = 1.0 + PUFFED
+	var puffed := state == State.WINDUP
+	if puffed != (sprite.texture == PUFFED_ART):
+		_wear(PUFFED_ART if puffed else CALM_ART, PUFFED_MIDDLE if puffed else CALM_MIDDLE)
+		sprite.scale = Vector2.ONE * _size * (PUFFS_FROM if puffed else 1.0)
+	if puffed:
+		size = 1.0
 	elif state == State.OPEN:
 		size = 0.8
 	sprite.scale = sprite.scale.move_toward(Vector2.ONE * _size * size, 5.0 * delta)
