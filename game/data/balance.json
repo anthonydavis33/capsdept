@@ -13,7 +13,8 @@
 		"dodge_seconds": 0.2,
 		"dodge_min_cooldown": 0.3,
 		"dodge_touch_radius": 90,
-		"potion_seconds": 8
+		"potion_seconds": 8,
+		"pad_reach": 700, "pad_help_reach": 1000, "pad_help_degrees": 10
 	},
 	"enemies": {
 		"tomato": {
@@ -320,7 +321,7 @@
 			"notice_range": 4000,
 			"attack_interval": 1.1,
 			"windup": 0.9, "row_width": 250, "again_after": 0.55,
-			"plant_every": 3, "sprouts": 3
+			"replant_seconds": 10, "sprouts": 3
 		},
 		"sprout": {
 			"name": "Sprout", "always_same": true,

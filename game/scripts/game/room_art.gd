@@ -25,7 +25,10 @@ const DAYLIGHT := Color(1.0, 0.82, 0.5, 0.75)
 const DANGER := Color(1.0, 0.12, 0.12, 0.95)
 const DANGER_TINT := Color(1.0, 0.72, 0.72)
 const LIGHT_SIZE := 210.0
-const GATE_IN := 8.0  # how far those at the sides stand in the room
+const GATE_IN := 27.0  # how far from the middle of the door tile their feet are
+const GATE_BEHIND := 40.0
+const GLOW := Color(1.0, 0.94, 0.72)  # an open door is the brightest thing at the wall
+const GLOW_DANGER := Color(1.0, 0.36, 0.3)
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const SQUARE: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]
 const HOME := {
@@ -51,9 +54,7 @@ var props: Array[Sprite2D] = []
 var gate := "kitchen"
 var floor_picture: Texture2D
 
-var _gates: Dictionary[Vector2i, Array] = {}  # the parts of each
-var _hole: Texture2D  # what is behind an open one
-var _side_hole: Texture2D
+var _gates: Dictionary[Vector2i, Sprite2D] = {}
 
 var _doors: Array[Vector2i]
 var _dangerous: Array[Vector2i]
@@ -321,73 +322,60 @@ func _is_free(cell: Vector2i) -> bool:
 	return not _is_wall(cell) and cell not in _crates
 
 
-## Every door is a gate that stands in the wall. Those at the sides are seen at a slant, in two
-## parts so that you walk between their posts, and the one below from behind, so it hides nothing.
+## Every door is a gate, drawn once from the front. The one above stands in the wall. The others lie
+## flat against theirs, with their feet at the floor, so all four are the same shape.
 func _add_gates() -> void:
-	_hole = load(GATE % [gate, "open"])
-	_side_hole = load(GATE % [gate, "side_dark"])
+	var glow: Texture2D = load(GATE % [gate, "glow"])
 	for side in _doors:
-		var middle := Vector2(side * HALF) * SIZE
-		var parts: Array[Sprite2D] = []
-		if side.x != 0:
-			for part in 2:  # the near post, and the far one
-				var sprite := _gate_part(middle + Vector2(0, 21 if part == 0 else -14))
-				sprite.region_enabled = true
-				sprite.flip_h = side.x > 0
-				parts.append(sprite)
+		var sprite := Sprite2D.new()
+		sprite.centered = false
+		var size := glow.get_size()
+		sprite.offset = Vector2(-roundf(size.x / 2.0), -size.y)
+		if side == Vector2i.UP:
+			sprite.position = Vector2(side * HALF) * SIZE + Vector2(0, 18)
 		else:
-			parts.append(_gate_part(middle + Vector2(0, 18 if side.y < 0 else 15)))
+			sprite.rotation = Vector2(side).angle() + PI / 2.0
+			sprite.position = (Vector2(HALF) * SIZE - Vector2.ONE * GATE_IN) * Vector2(side)
+			# Things further down are drawn over things further up, and you walk over this one.
+			var behind := Vector2(0, -GATE_BEHIND)
+			sprite.position += behind
+			sprite.offset -= behind.rotated(-sprite.rotation)
+		var light := Sprite2D.new()
+		light.name = "Glow"
+		light.texture = glow
+		light.centered = false
+		light.offset = sprite.offset
+		light.show_behind_parent = true
+		light.modulate = GLOW_DANGER if side in _dangerous else GLOW
+		sprite.add_child(light)
 		if side in _dangerous:
+			sprite.self_modulate = DANGER_TINT
 			var skull := Sprite2D.new()
 			skull.texture = SKULL
-			parts[0].add_child(skull)
-			for part in parts:
-				part.self_modulate = DANGER_TINT
-		_gates[side] = parts
+			skull.rotation = -sprite.rotation
+			skull.position = sprite.offset + Vector2(size.x / 2.0, 8.0)
+			sprite.add_child(skull)
+		_gates[side] = sprite
+	_clear_gates()
+	props.append_array(_gates.values())
 	_dress_gates()
 
 
-func _gate_part(foot: Vector2) -> Sprite2D:
-	var sprite := Sprite2D.new()
-	sprite.centered = false
-	sprite.position = foot
-	props.append(sprite)
-	return sprite
-
-
-func _gate_picture(side: Vector2i) -> Texture2D:
-	if side.x != 0:
-		return load(GATE % [gate, "side_open" if _open else "side_closed"])
-	if side.y > 0:
-		return load(GATE % [gate, "south_open" if _open else "south_closed"])
-	return load(GATE % [gate, "through" if _open else "closed"])
+## Nothing that is part of a wall covers a gate.
+func _clear_gates() -> void:
+	for side in _gates:
+		if side == Vector2i.UP:
+			continue
+		var gate_box := _gates[side].transform * Rect2(_gates[side].offset, _gates[side].get_node("Glow").texture.get_size())
+		for prop in props:
+			if (prop.transform * prop.get_rect()).grow(-2.0).intersects(gate_box):
+				prop.z_index = -1
 
 
 func _dress_gates() -> void:
 	for side in _gates:
-		var picture := _gate_picture(side)
-		var size := picture.get_size()
-		var middle := Vector2(side * HALF) * SIZE
-		var parts := _gates[side]
-		for i in parts.size():
-			var sprite: Sprite2D = parts[i]
-			sprite.texture = picture
-			var corner := Vector2(-roundf(size.x / 2.0), -size.y)
-			if side.x != 0:
-				var half := floorf(size.x / 2.0)
-				sprite.region_rect = Rect2(half * i, 0, size.x - half if i == 1 else half, size.y)
-				corner.y += middle.y + 21.0 - sprite.position.y
-				if (i == 1) == (side.x < 0):
-					corner.x += half if side.x < 0 else size.x - half
-				corner.x -= side.x * GATE_IN
-			sprite.offset = corner
-		if side in _dangerous:
-			var on_top := Vector2(0, -size.y + 6.0)
-			if side.x != 0:
-				on_top = Vector2(-side.x * GATE_IN, -size.y + 22.0)
-			elif side.y > 0:
-				on_top.x = 9.0 - size.x / 2.0  # on a post
-			parts[0].get_child(0).position = on_top
+		_gates[side].texture = load(GATE % [gate, "through" if _open else "closed"])
+		_gates[side].get_node("Glow").visible = _open
 
 
 func set_doors(open: bool) -> void:
@@ -476,17 +464,10 @@ func _draw_floor() -> void:
 				draw_texture_rect_region(floor_picture, box, Rect2(box.position - corner, box.size))
 
 
-## What is behind an open gate, and the light that falls in: red from a dangerous room.
+## The light that falls in: red from a dangerous room.
 func _draw_door(side: Vector2i) -> void:
-	if not _open:
-		return
-	var middle := Vector2(side * HALF) * SIZE
-	var size := _side_hole.get_size()
-	if side == Vector2i.UP:
-		draw_texture(_hole, _gates[side][0].position + _gates[side][0].offset)
-	elif side.x != 0:
-		draw_texture_rect(_side_hole, Rect2(middle + Vector2(-roundf(size.x / 2.0) - side.x * GATE_IN, 21.0 - size.y), size * Vector2(-side.x, 1.0)), false)
-	_draw_light(middle - Vector2(side) * 22.0, DANGER if side in _dangerous else DAYLIGHT)
+	if _open:
+		_draw_light(Vector2(side * HALF) * SIZE - Vector2(side) * 22.0, DANGER if side in _dangerous else DAYLIGHT)
 
 
 func _draw_light(spot: Vector2, color: Color) -> void:

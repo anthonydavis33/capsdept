@@ -6,6 +6,7 @@ extends Node
 
 const Data := preload("res://scripts/core/data.gd")
 const Hit := preload("res://scripts/core/hit.gd")
+const Pad := preload("res://scripts/game/pad.gd")
 const Burst := preload("res://scripts/game/burst.gd")
 const Effect := preload("res://scripts/game/effect.gd")
 const CHEST := Vector2(0, -14)
@@ -139,6 +140,7 @@ static func hurt(player: Node2D, damage: float) -> void:
 		return
 	_jolt("hurt")
 	_running._edge = 1.0
+	Pad.rumble(0.4, 0.7, 0.18)
 	sound("hurt")
 	number(player, damage, HURT_COLOR, 24)
 

@@ -35,7 +35,7 @@ func setup(line: Dictionary) -> void:
 	if TITLES[line.kind] != "":
 		var title := Label.new()
 		title.text = TITLES[line.kind]
-		title.add_theme_font_size_override("font_size", 10)
+		title.add_theme_font_size_override("font_size", 12)
 		title.modulate = color
 		texts.add_child(title)
 	var text := Label.new()

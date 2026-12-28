@@ -137,9 +137,9 @@ texture = ExtResource("table")
 [node name="Chalk" type="Node2D" parent="."]
 position = Vector2(0, -128)
 script = ExtResource("chalk")
-text = "WASD  move     Mouse  aim     Space  dash
-Left mouse  primary     Right mouse  secondary
-Q  potion     E  use     Tab  map and bag"
+text = "{walk}  move     {aim}  aim     {dodge}  dash
+{attack}  primary     {secondary}  secondary
+{potion}  potion     {interact}  use     {map}  map and bag"
 font_size = 16
 
 [node name="ToDungeon" type="Node2D" parent="."]

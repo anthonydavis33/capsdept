@@ -205,7 +205,7 @@ func _show_what_is_open() -> void:
 	$Chalk.visible = run.is_open("hearth")
 	if not run.is_open("hearth"):
 		_teach(Data.opening.kitchen)
-		_write("Played before?  Press Enter to skip the first night.", Vector2(0, 240))
+		_write("Played before?  Press {skip} to skip the first night.", Vector2(0, 240))
 
 
 ## A wall of fire from top to bottom, too wide to walk through unharmed.

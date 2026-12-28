@@ -2,12 +2,13 @@ extends Control
 ## Beside the big map: the Spore this dungeon grew from, your meal, what you carry, and the keys.
 
 const Data := preload("res://scripts/core/data.gd")
+const Pad := preload("res://scripts/game/pad.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const BACK := Color(0.05, 0.05, 0.07, 0.93)
 const HEADING := Color(1.0, 0.8, 0.45)
-const KEYS := "WASD move   Mouse aim   Space dash   Q potion\nLeft mouse primary   Right mouse secondary   E use"
+const KEYS := "{walk} move   {aim} aim   {dodge} dash   {potion} potion\n{attack} primary   {secondary} secondary   {interact} use"
 const ICON := 30.0
 
 var run: RunState
@@ -35,7 +36,7 @@ func _process(_delta: float) -> void:
 
 ## Changes whenever something on it does.
 func _state() -> String:
-	return text() + run.chef + run.secondary
+	return text() + run.chef + run.secondary + str(Pad.used)
 
 
 ## Everything on it, as text.
@@ -110,7 +111,7 @@ func _fill() -> void:
 	var space := Control.new()
 	space.size_flags_vertical = SIZE_EXPAND_FILL
 	_list.add_child(space)
-	_add_label(_list, KEYS, 13)
+	_add_label(_list, Pad.words(KEYS), 13)
 
 
 func _icon(picture: Texture2D) -> TextureRect:

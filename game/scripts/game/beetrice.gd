@@ -1,6 +1,7 @@
 extends "res://scripts/game/miniboss.gd"
 ## Rooted in one spot. Her roots burst out of every other row or column of the floor, so you stand
-## in between. She also plants sprouts that heal her until you cut them down. Once she's furious,
+## in between. She also plants sprouts that heal her until you cut them down. Cutting down all of
+## them gives you a while before she can plant again. Once she's furious,
 ## the rows in between follow right after.
 
 const Roots := preload("res://scripts/game/roots.gd")
@@ -9,7 +10,7 @@ const RISE_SECONDS := 0.4  # for the rest
 const SPROUT_TILES: Array[Vector2] = [Vector2(-13, -6), Vector2(0, -7), Vector2(13, -6), Vector2(-13, 6), Vector2(0, 7), Vector2(13, 6)]
 
 var sprouts: Array = []
-var _turn := 0
+var _alone := INF  # seconds without any sprouts
 var _cast_time := INF  # since she began to raise her arms
 var _slam_after := 0.0
 
@@ -19,12 +20,10 @@ func _act(to_target: Vector2, _delta: float) -> void:
 	if state != State.CHASE or _cooldown > 0.0:
 		return
 	_cooldown = _stats.attack_interval + _stats.windup
-	sprouts = sprouts.filter(func(sprout: Variant) -> bool: return is_instance_valid(sprout) and not sprout.is_queued_for_deletion())
-	if _turn % int(_stats.plant_every) == 0 and sprouts.is_empty():
+	if _alone >= _stats.replant_seconds:
 		_plant()
 	else:
 		_send_roots(randi() % 2 == 0)
-	_turn += 1
 
 
 func _cast(seconds: float) -> void:
@@ -34,6 +33,8 @@ func _cast(seconds: float) -> void:
 
 func _update_vitals(delta: float) -> void:
 	_cast_time += delta
+	sprouts = sprouts.filter(func(sprout: Variant) -> bool: return is_instance_valid(sprout) and not sprout.is_queued_for_deletion())
+	_alone = _alone + delta if sprouts.is_empty() else 0.0
 	super(delta)
 
 
@@ -79,7 +80,7 @@ func _plant() -> void:
 		sprout.mother = self
 		died.connect(sprout.wither)
 		sprouts.append(sprout)
-	if _turn == 0:
+	if _alone == INF:
 		announced.emit("Her sprouts heal her. Cut them down!")
 
 

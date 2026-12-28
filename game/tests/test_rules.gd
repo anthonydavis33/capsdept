@@ -579,7 +579,7 @@ func _test_bag() -> void:
 func _test_weapons() -> void:
 	for biome: String in Data.biomes:
 		var place: Dictionary = Data.biomes[biome]
-		for kind: String in ["closed", "open", "through", "south_closed", "south_open", "side_closed", "side_open", "side_dark"]:
+		for kind: String in ["closed", "through", "glow"]:
 			check(ResourceLoader.exists("res://art/gates/%s_%s.png" % [biome, kind]), "%s has a gate that is %s" % [biome, kind])
 		check(place.has("looks") or place.has("maps"), biome + " is drawn from tiles or grown")
 		var props: Array = place.get("obstacles", []) + place.get("big", []) + place.get("bits", [])

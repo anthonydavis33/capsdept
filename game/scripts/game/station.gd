@@ -10,6 +10,8 @@ const Cooking := preload("res://scripts/core/cooking.gd")
 const StationSlot := preload("res://scripts/game/station_slot.gd")
 const StationCard := preload("res://scripts/game/station_card.gd")
 const StationLine := preload("res://scripts/game/station_line.gd")
+const Pad := preload("res://scripts/game/pad.gd")
+const PadCursor := preload("res://scripts/game/pad_cursor.gd")
 const ComboCard := preload("res://scripts/game/combo_card.gd")
 const BACK := Color(0.085, 0.066, 0.062, 0.99)
 const PANEL := Color(0.135, 0.105, 0.096)
@@ -36,6 +38,7 @@ var _combo_title := Label.new()
 var _status := {}  # dish -> the label behind its name
 var _current := Label.new()
 var _news := Label.new()
+var _how := Label.new()
 
 
 func setup(cooking: Cooking) -> void:
@@ -64,11 +67,10 @@ func _build() -> void:
 	var heading := _box(VBoxContainer.new(), -2)
 	heading.size_flags_horizontal = SIZE_EXPAND_FILL
 	heading.add_child(_label("Cooking station", 24))
-	var how := _label("Click an ingredient and the next slot opens. Right-click a slot to empty it.", 13)
-	how.modulate.a = 0.7
-	heading.add_child(how)
+	_how.add_theme_font_size_override("font_size", 13)
+	_how.modulate.a = 0.7
+	heading.add_child(_how)
 	top.add_child(heading)
-	close_button.text = "Back to the kitchen  (Esc or E)"
 	close_button.custom_minimum_size = Vector2(270, 40)
 	close_button.focus_mode = FOCUS_NONE
 	style_button(close_button, RED)
@@ -105,6 +107,38 @@ func _build() -> void:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.mouse_filter = MOUSE_FILTER_PASS
 		summary.add_child(label)
+	show_keys()
+	add_child(PadCursor.new())
+
+
+func show_keys() -> void:
+	_how.text = "A puts an ingredient in and opens the next slot. X empties a slot. LB and RB change slots. Y eats the meal." if Pad.used else "Click an ingredient and the next slot opens. Right-click a slot to empty it."
+	close_button.text = Pad.words("Back to the kitchen  ({back})")
+	if selected != "":
+		_refresh()
+
+
+## The first ingredient that fits in the selected slot.
+func pad_home() -> Control:
+	return choice_list.get_child(0) if choice_list.get_child_count() > 0 else slots[selected]
+
+
+func pad_button(which: JoyButton) -> void:
+	match which:
+		JOY_BUTTON_X:
+			if _cooking.slotted.has(selected):
+				_cooking.take_out(selected)
+		JOY_BUTTON_Y:
+			if not eat_button.disabled:
+				eat_button.pressed.emit()
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			var step := 1 if which == JOY_BUTTON_RIGHT_SHOULDER else -1
+			var index := Data.slots.find(selected)
+			for i in Data.slots.size():
+				index = posmod(index + step, Data.slots.size())
+				if _cooking.slotted.has(Data.slots[index]) or not _cooking.choices(Data.slots[index]).is_empty():
+					break  # there is something to do here
+			select(Data.slots[index])
 
 
 func _build_choices() -> Control:
@@ -169,7 +203,7 @@ func _dish_row(dish: Dictionary) -> Control:
 	var title := _box(HBoxContainer.new(), 10)
 	body.add_child(title)
 	title.add_child(_label(dish.name, 17))
-	var changes := _label(dish.changes, 12)
+	var changes := _label(dish.changes, 13)
 	changes.modulate.a = 0.6
 	title.add_child(changes)
 	var status := _label("", 13)
@@ -349,11 +383,11 @@ func _list_choices() -> void:
 		card.pressed.connect(_choose.bind(item), CONNECT_DEFERRED)  # the card is replaced right after
 		choice_list.add_child(card)
 	_choice_title.text = "%s: %s" % [Data.dish_name(dish), Data.type_of(selected).capitalize()]
-	_choice_note.text = "Click one to put it in." if not choices.is_empty() else "Nothing you have fits here."
+	_choice_note.text = Pad.words("{pick} one to put it in.") if not choices.is_empty() else "Nothing you have fits here."
 	_put_back.visible = _cooking.slotted.has(selected)
 	if _put_back.visible:
 		_put_back.text = "Put back %s" % Data.item_name(_cooking.slotted[selected])
-		_choice_note.text = "Click one to swap it in." if not choices.is_empty() else "Nothing else you have fits here."
+		_choice_note.text = Pad.words("{pick} one to swap it in.") if not choices.is_empty() else "Nothing else you have fits here."
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:

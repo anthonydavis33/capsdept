@@ -1,11 +1,14 @@
 extends "res://scripts/game/fighter.gd"
-## WASD moves, the mouse aims, and neither affects the other.
+## WASD moves, the mouse aims, and neither affects the other. With a controller, the right stick
+## aims, and a little help finishes the job. Only if you leave it alone and don't attack, you look
+## where you walk.
 ## Each action reads its numbers from the run, and its effects from its own dish. attacks.gd does
 ## what the weapons do. Charges are here, because they move the player.
 
 const RunState := preload("res://scripts/core/run_state.gd")
 const Attacks := preload("res://scripts/game/attacks.gd")
 const Ghost := preload("res://scripts/game/ghost.gd")
+const Pad := preload("res://scripts/game/pad.gd")
 const Overhead := preload("res://scripts/game/overhead.gd")
 const DASH_RING := 17.0
 const DASH_WAITING := Color(0.0, 0.0, 0.0, 0.35)
@@ -27,6 +30,9 @@ const SAVED_SECONDS := 1.5  # nothing can hurt you after a second wind
 const BUFFER_SECONDS := 0.2
 const HELD_COLOR := Color(1.0, 0.75, 0.35)
 const RUSH_COLOR := Color(1.25, 1.1, 1.3)
+const TILT := 0.35  # of the right stick, less is nothing
+const SIGHT := 58.0  # where the mark is that shows where you aim
+const SIGHT_COLOR := Color(1.0, 0.95, 0.7, 0.8)
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
 var run: RunState
@@ -64,6 +70,9 @@ var _stride := 0.0
 var _dash_shown := 0.0
 var _dash_way := Vector2.RIGHT
 var _hurt_shown := 0.0
+
+var _pad_aim := Vector2.UP  # without the help
+var _pad_goal := Vector2.ZERO  # what a mouse would point at
 
 var attacks := Attacks.new()
 
@@ -165,7 +174,8 @@ func start_room() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	for action: String in BUFFERED:
-		if event.is_action_pressed(action):
+		# A trigger says that it's pressed at every little change.
+		if event.is_action_pressed(action) and not (event is InputEventJoypadMotion and _held.has(action)):
 			_pressed[action] = BUFFER_SECONDS
 			_held[action] = true
 
@@ -296,6 +306,11 @@ func _draw() -> void:
 		var left := _ready_shown / READY_SECONDS
 		draw_arc(Vector2.ZERO, DASH_RING + 7.0 * (1.0 - left), 0.0, TAU, 32, Color(DASH_COLOR, DASH_COLOR.a * left), 3.0)
 	draw_set_transform(Vector2.ZERO)
+	if Pad.used:  # there is no mouse to look at
+		draw_set_transform(CHEST + aim_direction * SIGHT, aim_direction.angle())
+		draw_polyline([Vector2(-5, -6), Vector2(2, 0), Vector2(-5, 6)], Color(0, 0, 0, 0.6), 5.0)
+		draw_polyline([Vector2(-5, -6), Vector2(2, 0), Vector2(-5, 6)], SIGHT_COLOR, 2.0)
+		draw_set_transform(Vector2.ZERO)
 	for i in blocks:
 		draw_arc(BUBBLE_MIDDLE, 34.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
 
@@ -306,13 +321,37 @@ func _wants(action: String) -> bool:
 	return _pressed.has(action) or _held.has(action)
 
 
-## Where the mouse points in the room, as if the screen weren't shaking.
-func _mouse() -> Vector2:
+## Where you point in the room, as if the screen weren't shaking.
+func _goal() -> Vector2:
+	if Pad.used:
+		return _pad_goal
 	return get_global_mouse_position() - get_viewport().get_camera_2d().offset
 
 
+func _aim_with_pad() -> void:
+	var tilt := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	var walk := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if tilt.length() > TILT:
+		_pad_aim = tilt.normalized()
+	elif walk.length() > TILT and not Input.is_action_pressed("attack") and not Input.is_action_pressed("secondary"):
+		_pad_aim = walk.normalized()
+	aim_direction = _pad_aim
+	var from := global_position + CHEST
+	_pad_goal = from + _pad_aim * Data.pixels(_stats.pad_reach)
+	var closest := deg_to_rad(_stats.pad_help_degrees)
+	for enemy in attacks.by_distance(global_position, [] as Array[int], Data.pixels(_stats.pad_help_reach)):
+		var off := absf(_pad_aim.angle_to(global_position.direction_to(enemy.global_position)))
+		if off < closest:
+			closest = off
+			_pad_goal = enemy.global_position + CHEST
+			aim_direction = from.direction_to(_pad_goal)
+
+
 func _aim() -> void:
-	var to_mouse := _mouse() - global_position - CHEST
+	if Pad.used:
+		_aim_with_pad()
+		return
+	var to_mouse := _goal() - global_position - CHEST
 	if to_mouse.length() > 1.0:
 		aim_direction = to_mouse.normalized()
 
@@ -336,11 +375,11 @@ func _use(dish: String) -> void:
 		_swing_shown = SWING_SHOWN
 	elif weapon.kind == "charge":
 		_charge(weapon)
-	var lid: Node2D = attacks.use(dish, self, aim_direction, _mouse())
+	var lid: Node2D = attacks.use(dish, self, aim_direction, _goal())
 	if lid != null:
 		_lid = lid
 	for ghost: Node2D in get_tree().get_nodes_in_group(Ghost.GHOSTS):
-		ghost.copy(dish, _mouse())
+		ghost.copy(dish, _goal())
 
 
 ## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.

@@ -140,7 +140,7 @@ func _test_giving_up_early() -> void:
 	await frames(20)
 	await shot("opening_tomato")
 	check(main.room.enemies[0]._damage == 25.0, "that hits hard")
-	check(says("Left mouse"), "how to attack first")
+	check(says("{attack}"), "how to attack first")
 	var tomato := main.room.enemies[0]
 	tomato.vitals.max_health = 1000.0
 	tomato.vitals.health = 1000.0
@@ -194,7 +194,7 @@ func _test_first_rooms() -> void:
 	await shot("opening_past_fire")
 	await walk(Vector2i.LEFT)
 	check(main.room.enemies.size() == 3, "then a real fight")
-	check(says("Right mouse"), "with the other weapon")
+	check(says("{secondary}"), "with the other weapon")
 	await frames(20)
 	await shot("opening_fight")
 	await button(true, MOUSE_BUTTON_RIGHT)
@@ -213,7 +213,7 @@ func _test_first_rooms() -> void:
 		await frames(8)
 	check(main.run.bag_size() >= 5, "into the bag (%d)" % main.run.bag_size())
 	await frames(40)
-	check(says("Tab"), "then look inside")
+	check(says("{map}"), "then look inside")
 	await tap(KEY_TAB)
 	check(main.big_map.visible, "the map opens")
 	await tap(KEY_TAB)

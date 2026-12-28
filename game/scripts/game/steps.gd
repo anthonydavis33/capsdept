@@ -4,6 +4,7 @@ extends Node2D
 ## (see _is_met), and its `arrow` points at a door ("left", "right") or at the way out ("ring").
 
 const Data := preload("res://scripts/core/data.gd")
+const Pad := preload("res://scripts/game/pad.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const KEYS := {
@@ -67,7 +68,7 @@ func _is_met(what: String) -> bool:
 			for action: String in KEYS:
 				if Input.is_action_pressed(action) and action not in _pressed:
 					_pressed.append(action)
-			room.run.has_walked = room.run.has_walked or _pressed.size() == KEYS.size()
+			room.run.has_walked = room.run.has_walked or _pressed.size() == KEYS.size() or (Pad.used and not _pressed.is_empty())
 			return room.run.has_walked
 		"hit":
 			return room.enemies.any(func(enemy: Node2D) -> bool: return enemy.vitals.health < enemy.vitals.max_health)
@@ -93,7 +94,9 @@ func _draw() -> void:
 	var step: Dictionary = steps[current]
 	var middle := Vector2(step.x, step.y) * Data.TILE_PIXELS
 	if step.has("text"):
-		_write(step.text, middle)
+		_write(Pad.words(step.text), middle)
+	elif Pad.used:
+		_write(Pad.words("{walk}  walk"), middle)
 	else:
 		_draw_keys(middle)
 	var push := Vector2(6.0 * sin(_time * 5.0), 0)

@@ -20,6 +20,6 @@ func use() -> String:
 		return "\"We're not ready to order.\" It's locked from the inside."
 	if run.cooking.meal.is_empty() and not _warned:
 		_warned = true
-		return "\"You haven't cooked anything?\" Press E again to go in hungry."
+		return "\"You haven't cooked anything?\" Press {interact} again to go in hungry."
 	opened.emit()
 	return ""

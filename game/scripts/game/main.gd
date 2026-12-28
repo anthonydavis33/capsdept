@@ -17,6 +17,8 @@ const Stockpot := preload("res://scripts/game/stockpot.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const Mycelium := preload("res://scripts/game/mycelium.gd")
 const MyceliumMenu := preload("res://scripts/game/mycelium_menu.gd")
+const PauseMenu := preload("res://scripts/game/pause_menu.gd")
+const Pad := preload("res://scripts/game/pad.gd")
 const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
 const BossDoor := preload("res://scripts/game/boss_door.gd")
 const Stew := preload("res://scripts/core/stew.gd")
@@ -50,6 +52,7 @@ var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
 var _boss_spore_before := {}  # when the Mycelium was opened
 var _skip_asked := false
+var _had_pad := false
 var _deepest_before := 0  # when facing the Critic
 var _extras_before := 0  # when the stockpot was opened
 
@@ -65,6 +68,7 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var big_map: Minimap = $Hud/BigMap
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var mycelium_menu: MyceliumMenu = $StationLayer/MyceliumMenu
+@onready var pause_menu: PauseMenu = $StationLayer/PauseMenu
 @onready var feel: Feel = $Feel
 
 
@@ -77,6 +81,9 @@ func _ready() -> void:
 
 
 func _set_up() -> void:
+	pause_menu.setup(save_path.get_basename() + "_settings.cfg")
+	pause_menu.closed.connect(_show_pause.bind(false))
+	Input.joy_connection_changed.connect(_on_pad_connected)
 	status.run = run
 	pack.run = run
 	station.setup(run.cooking)
@@ -336,32 +343,40 @@ func _save_in_kitchen() -> void:
 
 ## Longer texts stay longer.
 func say(text: String) -> void:
+	text = Pad.words(text)
 	message.text = text
 	_message_left = maxf(MESSAGE_SECONDS, text.length() * 0.055)
 
 
 ## Uses _input, not _unhandled_input, so no control can swallow a key.
 func _input(event: InputEvent) -> void:
+	Pad.notice(event)
 	var trying := Data.testing and room.info.kind == FloorPlan.Kind.PRACTICE
-	if stockpot_menu.visible:
-		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+	if pause_menu.visible:
+		if not (Pad.is_back(event) or event.is_action_pressed("pause")):
+			return
+		_show_pause(false)
+	elif stockpot_menu.visible:
+		if not Pad.is_back(event):
 			return
 		_show_stockpot(null)
 	elif mycelium_menu.visible:
-		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+		if not Pad.is_back(event):
 			return
 		_show_mycelium(false)
 	elif station.visible:
-		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+		if not Pad.is_back(event):
 			return
 		_show_station(false)
-	elif event.is_action_pressed("map") or (big_map.visible and event.is_action_pressed("ui_cancel")):
+	elif event.is_action_pressed("map") or (big_map.visible and Pad.is_back(event)):
 		big_map.visible = not big_map.visible
+	elif event.is_action_pressed("pause") and not _between_rooms and not player.vitals.is_dead():
+		_show_pause(true)
 	elif event.is_action_pressed("toggle_debug") and Data.testing:
 		DebugLabel.shown = not DebugLabel.shown
 	elif event.is_action_pressed("interact") and not _between_rooms and not player.vitals.is_dead():
 		_interact()
-	elif run.nights == 0 and not run.in_dungeon and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER:
+	elif run.nights == 0 and not run.in_dungeon and event.is_action_pressed("skip"):
 		_skip_opening()
 	elif event.is_action_pressed("next_weapon") and trying:
 		_try_next_weapon()
@@ -387,7 +402,7 @@ func _input(event: InputEvent) -> void:
 func _skip_opening() -> void:
 	if not _skip_asked:
 		_skip_asked = true
-		say("Skip the first night, with everything open? Press Enter again.")
+		say("Skip the first night, with everything open? Press {skip} again.")
 		return
 	run.skip_opening()
 	SaveFile.store(run, save_path, true)
@@ -444,7 +459,10 @@ func _add_spores() -> void:
 
 func _process(delta: float) -> void:
 	_message_left -= delta
-	message.visible = _message_left > 0.0
+	if _had_pad != Pad.used:
+		_had_pad = Pad.used
+		big_map.queue_redraw()
+	message.visible = _message_left > 0.0 and message.text != ""
 	prompt.text = _prompt_text()
 	prompt.visible = prompt.text != ""
 	if prompt.visible:
@@ -469,9 +487,22 @@ func _prompt_text() -> String:
 	if _between_rooms:
 		return ""
 	if room.is_at_way_out():
-		return "E: leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
+		return Pad.words("{interact}") + ": leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
 	var usable := room.usable_nearby()
-	return "" if usable == null else usable.prompt()
+	return "" if usable == null else usable.prompt().replace("E: ", Pad.words("{interact}: "))
+
+
+func _show_pause(open: bool) -> void:
+	if open:
+		pause_menu.open(run.in_dungeon)
+	pause_menu.visible = open
+	get_tree().paused = open
+
+
+## Stops when the controller you play with is gone, for example because its battery is empty.
+func _on_pad_connected(device: int, connected: bool) -> void:
+	if not connected and Pad.used and device == Pad.device and not get_tree().paused and not _between_rooms:
+		_show_pause(true)
 
 
 func _show_station(open: bool) -> void:

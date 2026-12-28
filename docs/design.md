@@ -31,6 +31,12 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Dodge (Space): a dash of about 3 tiles through enemies that nothing can hit at first, then a cooldown.
 - Potion (Q): heals 30. Any Drink gives one, and Butter and Salt add one each.
 
+**Controller**
+- Whatever you touched last counts, and all texts name its buttons. Left stick or d-pad walks, right stick aims, RT and LT attack, A, LB and RB dash, X uses, Y drinks, View is the map and Menu stops the game.
+- Aim and movement stay separate. If you leave the right stick alone and don't attack, you look where you walk. Aiming within 10 degrees of an enemy you can see aims right at it, and what is thrown lands there.
+- In menus a frame moves from button to button. At the station, pressing A again and again cooks a whole meal.
+- Esc or Menu stops the game: full screen, sound and quit. A Steam Deck starts with a full screen.
+
 **Each dish only changes its own action**
 - Main Dish effects go on the primary weapon, and Appetizer effects on whichever secondary you hold. Its damage bonuses work the same way.
 - Dessert effects land on enemies you dash through.
@@ -94,7 +100,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Enemies are about 45 pixels tall and the chefs about 65, and all face 8 ways. They are drawn empty-handed, with weapons as separate pictures. Chefs, enemies, minibosses, weapons, ingredients and furniture were made with PixelLab; so were the tiles, props, doors, icons and portraits. `room_art.gd` draws the rooms. Only the chefs are animated: they breathe, run, dash and flinch. There is base art for one more biome, the Freezer, which nothing in the game uses yet: see enemy-ideas.md.
 - Six mushrooms eat in the kitchen and give tips. You can't play as them.
 - The kitchen has one floor picture: wide boards that never repeat, flagstones around the hearth and a rug. Practice has the same boards.
-- Every door is a gate in the style of the biome you are in, never of the one behind it. Closed it has doors in it, and open it lets light in, red from a dangerous room.
+- Every door is a gate in the style of the biome you are in, never of the one behind it. Closed it has doors in it, and open it lets light in, red from a dangerous room. All four have the same shape: the ones at the sides and below lie flat against their wall. The opening of an open one is the brightest thing at that wall, so you see it even in grey.
 - Where an attack will land, the ground glows. The edge is exact, and a front runs from the middle to the edge and gets there when the attack does. Smells are drifting fog, and flour is powder. Nothing is shown with a plain circle.
 - **Art in the old style is a stand-in.** All enemies and minibosses, the rooms of all biomes, the kitchen floor, the gates, the effects of forms and flavors, the mushroom ring and the three tall chefs have the approved look, and so do the Critic and his dining hall. All enemies, all minibosses, the Critic and the chefs are animated. The look: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
 
@@ -153,7 +159,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 **Minibosses** (numbers are first guesses)
 - Each always drops its own ingredient, found nowhere else, plus the extras of an elite. They can't be shoved, scared or made tipsy, and honey barely holds them. At half health they get furious. They get 10% more health per room of depth, half of what others get.
-- Beetrice, Queen of the Garden: rooted. Roots burst from every other row or column, so stand in between. When furious, the rows in between follow right after. Her sprouts heal her until you cut them down.
+- Beetrice, Queen of the Garden: rooted. Roots burst from every other row or column, so stand in between. When furious, the rows in between follow right after. Her sprouts heal her until you cut them down. Once all are gone, she can't plant new ones for 10 seconds, so cutting down all three always pays.
 - Captain Calamari, Scourge of the Shore: fans out ink, then drags you in for 1.9 seconds and slams everything close. Walk or dash away. After a slam he is stuck for 1.6 seconds and takes 50% more damage.
 - Baron Barrel, Lord of the Cellar: throws corks at marked spots, and shows his whole way, bounces included, before he rolls it. Then he's dizzy for 1.9 seconds and takes 50% more damage. When furious he bounces more and spills burning wine at each bounce.
 - F7 brings them in practice.

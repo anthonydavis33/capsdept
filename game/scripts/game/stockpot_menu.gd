@@ -4,6 +4,8 @@ extends Control
 const Data := preload("res://scripts/core/data.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
+const Pad := preload("res://scripts/game/pad.gd")
+const PadCursor := preload("res://scripts/game/pad_cursor.gd")
 const Station := preload("res://scripts/game/station.gd")
 const BUTTON := Color(0.2, 0.24, 0.32)
 const EMPTY := Color(0.13, 0.135, 0.16)
@@ -19,6 +21,7 @@ var close_button := Button.new()
 var _run: RunState
 var _bag_title := Label.new()
 var _summary := Label.new()
+var _pot_title := Label.new()
 
 
 func setup(run: RunState) -> void:
@@ -56,7 +59,8 @@ func setup(run: RunState) -> void:
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 440
 	columns.add_child(right)
-	right.add_child(_label("In the pot. Click one to take it back.", 18))
+	_pot_title.add_theme_font_size_override("font_size", 18)
+	right.add_child(_pot_title)
 	right.add_child(pot_list)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_summary.add_theme_font_size_override("font_size", 16)
@@ -71,6 +75,12 @@ func setup(run: RunState) -> void:
 	_big_button(close_button, Color(0.42, 0.24, 0.2))
 	close_button.pressed.connect(func() -> void: closed.emit())
 	bottom.add_child(close_button)
+	add_child(PadCursor.new())
+
+
+func show_keys() -> void:
+	if stew != null:
+		refresh()
 
 
 func _big_button(button: Button, color: Color) -> void:
@@ -101,7 +111,8 @@ func refresh() -> void:
 			list.remove_child(child)
 			child.queue_free()
 	var full := stew.parts.size() >= int(Data.balance.stew.most)
-	_bag_title.text = "Your bag is empty." if _run.bag.is_empty() else "The pot is full." if full else "Your bag. Click one to put it in."
+	_bag_title.text = "Your bag is empty." if _run.bag.is_empty() else "The pot is full." if full else Pad.words("Your bag. {pick} one to put it in.")
+	_pot_title.text = Pad.words("In the pot. {pick} one to take it back.")
 	var items := _run.bag.keys()
 	items.sort()
 	for item: String in items:
@@ -132,7 +143,7 @@ func refresh() -> void:
 	eat_button.disabled = stew.parts.is_empty()
 	eat_button.text = "Eat it now"
 	_summary.text = "" if stew.parts.is_empty() else "Eating heals %d." % roundi(stew.healing())
-	close_button.text = ("Leave" if stew.parts.is_empty() else "Let it simmer") + "  (Esc or E)"
+	close_button.text = ("Leave" if stew.parts.is_empty() else "Let it simmer") + Pad.words("  ({back})")
 
 
 func _item_button(item: String, text: String) -> Button:

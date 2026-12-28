@@ -5,6 +5,8 @@ extends Control
 const Data := preload("res://scripts/core/data.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
+const Pad := preload("res://scripts/game/pad.gd")
+const PadCursor := preload("res://scripts/game/pad_cursor.gd")
 const Station := preload("res://scripts/game/station.gd")
 const SPORE_ART := preload("res://art/ui/spore.png")
 const BUTTON := Color(0.16, 0.24, 0.36)
@@ -61,11 +63,15 @@ func setup(run: RunState) -> void:
 	right.add_child(_scroll(food_list))
 	close_button.custom_minimum_size = Vector2(360, 48)
 	close_button.focus_mode = FOCUS_NONE
-	close_button.text = "Done  (Esc or E)"
 	Station.style_button(close_button, Color(0.42, 0.24, 0.2))
 	close_button.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	close_button.pressed.connect(func() -> void: closed.emit())
 	page.add_child(close_button)
+	add_child(PadCursor.new())
+
+
+func show_keys() -> void:
+	refresh()
 
 
 func _column(columns: Container, width: float) -> VBoxContainer:
@@ -104,6 +110,7 @@ func refresh() -> void:
 		for child in list.get_children():
 			list.remove_child(child)
 			child.queue_free()
+	close_button.text = Pad.words("Done  ({back})")
 	_show_spores()
 	_show_planted()
 	_show_food()
@@ -111,7 +118,7 @@ func refresh() -> void:
 
 ## The highest level first, and among those the best quality. Boss Spores come last.
 func _show_spores() -> void:
-	_spores_title.text = "No Spores left. Minibosses drop them." if _run.spores.is_empty() else "Your Spores. Click one to plant it."
+	_spores_title.text = "No Spores left. Minibosses drop them." if _run.spores.is_empty() else Pad.words("Your Spores. {pick} one to plant it.")
 	var order := range(_run.spores.size())
 	order.sort_custom(func(a: int, b: int) -> bool:
 		var one := _run.spores[a]

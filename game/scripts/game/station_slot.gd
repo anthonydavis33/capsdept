@@ -37,13 +37,15 @@ func setup(cooking: Cooking, which: String) -> void:
 	_style.set_corner_radius_all(6)
 	_style.border_color = BORDER
 	_style.set_content_margin_all(4)
+	_style.content_margin_left = 1
+	_style.content_margin_right = 1
 	add_theme_stylebox_override("panel", _style)
 	var box := VBoxContainer.new()
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 1)
 	add_child(box)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name.add_theme_font_size_override("font_size", 10)
+	_name.add_theme_font_size_override("font_size", 11)
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(_name)
 	_icon.texture_filter = TEXTURE_FILTER_NEAREST

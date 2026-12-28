@@ -48,7 +48,7 @@ func setup(cooking: Cooking, what: String, slot: String) -> void:
 		var tag := Label.new()
 		tag.text = role.to_upper()
 		tag.modulate = StationSlot.FORM if role == "form" else StationSlot.FLAVOR
-		tag.add_theme_font_size_override("font_size", 11)
+		tag.add_theme_font_size_override("font_size", 12)
 		top.add_child(tag)
 	var does := cooking.hint(item, slot)
 	hint.modulate = StationSlot.hint_color(does)

@@ -5,6 +5,7 @@ extends Control
 ## centred on you and points at safe rooms that don't fit. The big one shows everything.
 
 const Data := preload("res://scripts/core/data.gd")
+const Pad := preload("res://scripts/game/pad.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const PLAIN := Color(0.45, 0.43, 0.5)
 const ELITE := Color(0.9, 0.15, 0.25)
@@ -112,7 +113,7 @@ func found_biomes() -> Array[String]:
 
 func _draw_legend() -> void:
 	var font := get_theme_default_font()
-	draw_string(font, Vector2(20, 30), "Map   (Tab to close)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT)
+	draw_string(font, Vector2(20, 30), Pad.words("Map   ({map} to close)"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT)
 	var x := 260.0
 	for biome in found_biomes():
 		draw_rect(Rect2(x, 16, 14, 14), Color(str(Data.biomes[biome].color)))

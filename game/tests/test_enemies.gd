@@ -1434,6 +1434,21 @@ func _test_beetrice() -> void:
 	var left: float = queen.vitals.health
 	await frames(60)
 	check(queen.vitals.health == left and main.room.enemies.size() == 1, "until you cut them down")
+	# Then she can't plant again for a while, however often she attacks.
+	for second in 8:
+		queen._cooldown = 0.0
+		player.vitals.heal(1000.0)
+		await frames(60)
+		check(queen.sprouts.is_empty(), "no new sprouts after %d seconds" % (second + 2))
+	queen._cooldown = 0.0
+	await frames(100)
+	queen._cooldown = 0.0
+	await frames(4)
+	check(queen.sprouts.size() == 3, "until she plants again")
+	for sprout: Enemy in queen.sprouts:
+		sprout.take_hit(Hit.new(30.0))
+	queen._cooldown = 1000.0
+	await frames(120)
 	# Roots hit whoever stands in a marked row, and nobody in between.
 	for inside: bool in [true, false]:
 		await ready_player(at(-8, 1))
