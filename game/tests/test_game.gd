@@ -3,7 +3,7 @@ extends "res://tests/scene_test.gd"
 
 const SAVE := "user://test_game_save.json"
 const DebugLabel := preload("res://scripts/game/debug_label.gd")
-
+const Data := preload("res://scripts/core/data.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const CHOICE := "pepper:2"
 const PRIME := "pepper:3"
@@ -533,6 +533,13 @@ func _test_dummy() -> void:
 	check(before > 5.0 and dummy.total == 5.0, "count restarts after a pause")
 	check(main.room.enemies.is_empty(), "no enemies while they're off")
 	var size := stock_size()
+	var stock := main.run.cooking.stock.duplicate()
+	var were: Array = [Feel.on, DebugLabel.shown, main.room.enemies_on, main.run.secondary]
+	Data.testing = false
+	for code: Key in [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8]:
+		await tap(code)
+	check(main.run.cooking.stock == stock and main.run.spores.is_empty() and were == [Feel.on, DebugLabel.shown, main.room.enemies_on, main.run.secondary], "a game you send to someone has no keys for testing")
+	Data.testing = true
 	await tap(KEY_F3)
 	check(stock_size() == size + 126, "F3 adds one of everything")
 

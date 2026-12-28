@@ -11,6 +11,7 @@ const QUALITY_PREFIX: Array[String] = ["", "Table ", "", "Prime "]
 
 const QUALITY_COLORS: Array[Color] = [Color.WHITE, Color("d8d2c6"), Color("6fc3ff"), Color("ffd24a")]
 
+static var testing := OS.is_debug_build()  # the F keys, which a game you send to someone does not have
 static var dishes: Array = _read("dishes")
 static var ingredients: Dictionary = _read("ingredients")
 static var reactions: Dictionary = _read("reactions")

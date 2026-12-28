@@ -155,6 +155,7 @@ func _ready() -> void:
 		add_child(prop)
 	_set_doors(info.cleared)
 	if info.kind == FloorPlan.Kind.PRACTICE:
+		$Chalk.visible = Data.testing
 		_keep_enemies_in()
 	_build_grid()
 	for node in get_children():

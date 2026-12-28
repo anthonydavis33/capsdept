@@ -71,4 +71,6 @@ godot --headless --fixed-fps 60 --path . --script res://tests/test_run.gd     # 
 godot --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/test_game.gd -- --shots=C:/some/folder    # screenshots, without sound. Add --disable-vsync before --path, or it is many times slower
 ```
 
+To send it to someone, `--headless --path . --export-release Windows` builds `game/build/windows/CapsDept.exe` from `export_presets.cfg`. It needs the Windows export templates of this Godot version. The F keys are off in it (`Data.testing`). It uses the same save as the game here, so try it with `APPDATA` set to another folder.
+
 Run all ten tests after any change. They are independent, so run them at the same time. Ask before pushing.

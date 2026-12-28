@@ -342,7 +342,7 @@ func say(text: String) -> void:
 
 ## Uses _input, not _unhandled_input, so no control can swallow a key.
 func _input(event: InputEvent) -> void:
-	var practice := room.info.kind == FloorPlan.Kind.PRACTICE
+	var trying := Data.testing and room.info.kind == FloorPlan.Kind.PRACTICE
 	if stockpot_menu.visible:
 		if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 			return
@@ -357,26 +357,26 @@ func _input(event: InputEvent) -> void:
 		_show_station(false)
 	elif event.is_action_pressed("map") or (big_map.visible and event.is_action_pressed("ui_cancel")):
 		big_map.visible = not big_map.visible
-	elif event.is_action_pressed("toggle_debug"):
+	elif event.is_action_pressed("toggle_debug") and Data.testing:
 		DebugLabel.shown = not DebugLabel.shown
 	elif event.is_action_pressed("interact") and not _between_rooms and not player.vitals.is_dead():
 		_interact()
 	elif run.nights == 0 and not run.in_dungeon and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER:
 		_skip_opening()
-	elif event.is_action_pressed("next_weapon") and practice:
+	elif event.is_action_pressed("next_weapon") and trying:
 		_try_next_weapon()
-	elif event.is_action_pressed("toggle_enemies") and practice:
+	elif event.is_action_pressed("toggle_enemies") and trying:
 		room.set_enemies(not room.enemies_on)
-	elif event.is_action_pressed("toggle_feel") and practice:
+	elif event.is_action_pressed("toggle_feel") and trying:
 		Feel.on = not Feel.on
 		say("Hit effects and sounds are %s." % ("on" if Feel.on else "off"))
-	elif event.is_action_pressed("next_enemy") and practice:
+	elif event.is_action_pressed("next_enemy") and trying:
 		say("Now fighting: %s." % room.next_practice_enemy())
-	elif event.is_action_pressed("next_miniboss") and practice:
+	elif event.is_action_pressed("next_miniboss") and trying:
 		say("Now fighting: %s." % room.next_practice_miniboss())
-	elif event.is_action_pressed("restock") and practice:
+	elif event.is_action_pressed("restock") and trying:
 		_restock()
-	elif event.is_action_pressed("add_spores") and practice:
+	elif event.is_action_pressed("add_spores") and trying:
 		_add_spores()
 	else:
 		return
