@@ -159,5 +159,18 @@ func _update_vitals(delta: float) -> void:
 	sprite.position.y = -_height + 2.0 * sin(Time.get_ticks_msec() / 160.0) * _height / HEIGHT
 
 
+func _move() -> String:
+	match state:
+		State.ROLL:
+			return "dive"
+		State.OPEN:
+			return "eat" if _eating else "idle"
+	return "fly"
+
+
+func _move_share(move: String) -> float:
+	return clampf(1.0 - global_position.distance_to(_spot) / maxf(_from.distance_to(_spot), 1.0), 0.0, 1.0) if move == "dive" else super(move)
+
+
 func debug_text() -> String:
 	return super() + "\nAte %d" % eaten.size()

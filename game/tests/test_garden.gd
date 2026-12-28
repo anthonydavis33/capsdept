@@ -6,7 +6,8 @@ const Data := preload("res://scripts/core/data.gd")
 const Fighter := preload("res://scripts/game/fighter.gd")
 const SAVE := "user://test_garden.json"
 const SHOW := ["crab", "clam", "popcorn", "lemon", "pufferfish", "calamari",
-	"onion", "garlic", "rat", "kettle", "egg", "dough", "baron"]
+	"onion", "garlic", "rat", "kettle", "egg", "dough", "baron",
+	"cactus", "cactling", "scarab", "scorpion", "vulture", "twister", "cobra"]
 
 
 func _run() -> void:
@@ -300,8 +301,14 @@ func _test_shows_all(kind: String) -> void:
 			main.player.global_position = enemy.global_position + Vector2(-60, 0)  # it backs away
 		if kind == "garlic":
 			main.player.global_position = enemy.global_position + Vector2(-60, 0)  # it shies away
-		elif i == 400 and not seen.has("walk"):
+		elif i == 400 and Data.moves[kind].has("walk") and not seen.has("walk"):
 			main.player.global_position = spot(16, 0)  # out of its reach, so it has to come
+		if kind == "scarab" and seen.has("walk") and enemy.state != Enemy.State.DIZZY:
+			enemy.get_dizzy()
+		if kind == "vulture" and seen.has("dive") and main.room._food().is_empty():
+			main.room._add_pickup("egg:1", Vector2.ZERO)
+		if kind == "cobra" and enemy.state == Enemy.State.OPEN:
+			main.player.global_position = spot(12, 0)  # so its tail closes around nothing
 		if kind == "egg" and seen.has("lunge") and not enemy.is_yolk:
 			enemy.take_hit(Hit.new(1000.0))
 		if kind == "pufferfish" and i % 10 == 9 and seen.has("walk"):

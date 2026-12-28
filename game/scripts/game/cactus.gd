@@ -7,9 +7,12 @@ const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const FLOOR_HALF := Vector2(18.0, 9.0) * 32.0
 const SOLID_RADIUS := 9.0
 const SEED := 0.6
+const DRAWN := 0.5  # of its throw, when the seeds fly
+const THROW_SECONDS := 0.35
 
 var grown: Array[Node2D] = []  # the oldest first
 var _turn := 0
+var _since_throw := THROW_SECONDS
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -25,6 +28,21 @@ func _act(to_target: Vector2, delta: float) -> void:
 				_turn += 1
 				state = State.CHASE
 				_cooldown = _stats.attack_interval
+
+
+func _update_vitals(delta: float) -> void:
+	_since_throw += delta
+	super(delta)
+
+
+func _move() -> String:
+	return "throw" if state == State.WINDUP or _since_throw < THROW_SECONDS else super()
+
+
+func _move_share(move: String) -> float:
+	if move != "throw":
+		return super(move)
+	return _windup_share() * DRAWN * 0.99 if state == State.WINDUP else lerpf(DRAWN, 1.0, _since_throw / THROW_SECONDS)
 
 
 ## Where the next row goes, in the world. Always around where you are now.
@@ -44,6 +62,7 @@ func row_spots(to_target: Vector2) -> Array[Vector2]:
 
 func _sow(to_target: Vector2) -> void:
 	Feel.sound("throw", 0.9)
+	_since_throw = 0.0
 	for spot in row_spots(to_target):
 		if _is_free(spot):
 			var seed_shot: Bomb = BOMB_SCENE.instantiate()

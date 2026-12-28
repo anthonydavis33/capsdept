@@ -2,8 +2,7 @@ extends "res://scripts/game/enemy.gd"
 ## A small cactus in the way. It only stops you: others know how to get through. It dries out
 ## after a while.
 
-const GROW_SECONDS := 0.2
-const SIZE := 1.0
+const GROW_SECONDS := 0.25
 const DRY_SECONDS := 2.0
 const DRY := Color(0.85, 0.75, 0.45)
 
@@ -32,11 +31,18 @@ func _make_room() -> void:
 	velocity = Vector2.ZERO
 
 
+func _move() -> String:
+	return "sprout" if _age < GROW_SECONDS else super()
+
+
+func _move_share(move: String) -> float:
+	return _age / GROW_SECONDS if move == "sprout" else super(move)
+
+
 func _update_vitals(delta: float) -> void:
 	super(delta)
 	_age += delta
 	facing = Vector2.DOWN
-	sprite.scale = Vector2.ONE * SIZE * minf(0.3 + 0.7 * _age / GROW_SECONDS, 1.0)
 	if _age > _stats.lives_seconds - DRY_SECONDS and _flash <= 0.0:
 		sprite.modulate *= DRY
 	if _age >= _stats.lives_seconds:

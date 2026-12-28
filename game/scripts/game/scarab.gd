@@ -4,6 +4,7 @@ extends "res://scripts/game/enemy.gd"
 ## send it back. Without a ball it's defenceless.
 
 const DateBall := preload("res://scripts/game/date_ball.gd")
+const FALL_SECONDS := 0.3
 const AHEAD := 20.0  # pixels from the Scarab to the middle of its ball
 
 var ball := 0.0  # how big it is, up to 1. 0 without one.
@@ -104,7 +105,18 @@ func _update_vitals(delta: float) -> void:
 	_look.position = facing * (AHEAD + ball_radius(_stats, maxf(ball, 0.0)) * 0.4)
 	_look.show_behind_parent = facing.y < -0.2
 	_look.queue_redraw()
-	sprite.rotation = 0.15 * sin(_state_left * 9.0) if state == State.DIZZY else 0.0
+
+
+## Falls on its back, kicks, and is back on its feet just in time.
+func _move() -> String:
+	if state != State.DIZZY:
+		return super()
+	var over: float = _stats.dizzy_seconds - _state_left
+	return "fall" if minf(over, _state_left) < FALL_SECONDS else "kick"
+
+
+func _move_share(move: String) -> float:
+	return minf(_stats.dizzy_seconds - _state_left, _state_left) / FALL_SECONDS if move == "fall" else super(move)
 
 
 func debug_text() -> String:

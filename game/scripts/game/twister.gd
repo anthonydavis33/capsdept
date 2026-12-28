@@ -9,8 +9,10 @@ const WIND_WARN := Color(1.0, 0.6, 0.1, 0.13)
 const WIND_FOG := Color(0.95, 0.85, 0.65, 0.4)
 const CORE := Color(1.0, 0.35, 0.1, 0.45)
 const ARMS := 5
+const SLUMP_SECONDS := 0.5
 
-var _spun := 0.0
+var _spun := 0.0  # its arms of wind
+var _turns := 0.0  # itself
 var _wind := SwingMarker.new()
 var _core := SwingMarker.new()
 
@@ -72,9 +74,18 @@ func _update_vitals(delta: float) -> void:
 	super(delta)
 	if state in [State.WINDUP, State.OPEN]:
 		_spun += delta * (12.0 if is_blowing() else 5.0)
-		facing = Vector2.from_angle(_spun)
+	_turns += delta * (3.0 if is_blowing() else 1.3)
 	sprite.rotation = 0.2 * sin(_state_left * 7.0) if state == State.DIZZY else 0.0
 	queue_redraw()
+
+
+## Always turning, and faster when it blows.
+func _move() -> String:
+	return "tired" if state == State.DIZZY else "walk"
+
+
+func _move_share(move: String) -> float:
+	return (_stats.tired_seconds - _state_left) / SLUMP_SECONDS if move == "tired" else fmod(_turns, 1.0)
 
 
 ## Arms of wind that show which way shots bend.

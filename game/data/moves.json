@@ -370,5 +370,104 @@
 			"frames": 8,
 			"seconds": 0.8
 		}
+	},
+	"cactus": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 46
+		},
+		"throw": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		}
+	},
+	"cactling": {
+		"sprout": {
+			"row": 1,
+			"frames": 6,
+			"seconds": 0.25
+		}
+	},
+	"scarab": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 48
+		},
+		"fall": {
+			"row": 9,
+			"frames": 3,
+			"seconds": 0.3
+		},
+		"kick": {
+			"row": 12,
+			"frames": 6,
+			"seconds": 0.5
+		}
+	},
+	"scorpion": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"pixels": 60
+		},
+		"lunge": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.7
+		}
+	},
+	"vulture": {
+		"fly": {
+			"row": 1,
+			"frames": 6,
+			"seconds": 0.6
+		},
+		"dive": {
+			"row": 7,
+			"frames": 8,
+			"seconds": 0.5
+		},
+		"eat": {
+			"row": 15,
+			"frames": 8,
+			"seconds": 0.8
+		}
+	},
+	"twister": {
+		"walk": {
+			"row": 1,
+			"frames": 8,
+			"seconds": 0.8
+		},
+		"tired": {
+			"row": 9,
+			"frames": 6,
+			"seconds": 0.5
+		}
+	},
+	"cobra": {
+		"sway": {
+			"row": 1,
+			"frames": 8,
+			"seconds": 1.2
+		},
+		"strike": {
+			"row": 9,
+			"frames": 8,
+			"seconds": 0.6
+		},
+		"hiss": {
+			"row": 17,
+			"frames": 8,
+			"seconds": 0.6
+		},
+		"dizzy": {
+			"row": 25,
+			"frames": 6,
+			"seconds": 1.2
+		}
 	}
 }

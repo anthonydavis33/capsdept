@@ -6,11 +6,15 @@ extends "res://scripts/game/miniboss.gd"
 const Coil := preload("res://scripts/game/coil.gd")
 const Flame := preload("res://scripts/game/flame.gd")
 const WAYS_OUT := 16
+const DRAWN := 0.5  # of its strike, when its head shoots forward
+const BACK_SECONDS := 0.2
 const PAST := 40.0  # pixels that must be free beyond the ring
 
 var _turn := 0
 var _strikes_left := 0
 var _has_hit := false
+var _winding := 1.0  # how long this wind-up takes
+var _since_strike := BACK_SECONDS
 
 
 func _act(to_target: Vector2, delta: float) -> void:
@@ -42,6 +46,7 @@ func _act(to_target: Vector2, delta: float) -> void:
 func _aim(to_target: Vector2, seconds: float) -> void:
 	state = State.WINDUP
 	_state_left = seconds
+	_winding = seconds
 	facing = to_target.normalized()
 	marker.radius = Data.pixels(_stats.strike_radius)
 	marker.lane = Data.pixels(_stats.strike_speed) * _stats.strike_seconds
@@ -116,3 +121,30 @@ func _coil_closed(caught: bool) -> void:
 	Feel.crashed()  # bit its own tail
 	state = State.DIZZY
 	_state_left = _stats.dizzy_seconds
+
+
+func _update_vitals(delta: float) -> void:
+	_since_strike = 0.0 if state == State.ROLL else _since_strike + delta
+	super(delta)
+
+
+func _move() -> String:
+	match state:
+		State.WINDUP, State.ROLL:
+			return "strike"
+		State.OPEN:
+			return "hiss"
+		State.DIZZY:
+			return "dizzy"
+	return "strike" if _since_strike < BACK_SECONDS else "sway"
+
+
+func _move_share(move: String) -> float:
+	if move != "strike":
+		return super(move)
+	match state:
+		State.WINDUP:
+			return (1.0 - _state_left / _winding) * DRAWN * 0.99
+		State.ROLL:
+			return lerpf(DRAWN, 1.0, 1.0 - _state_left / _stats.strike_seconds)
+	return 1.0

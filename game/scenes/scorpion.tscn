@@ -9,4 +9,4 @@ script = ExtResource("script")
 
 [node name="Sprite" parent="." index="3"]
 texture = ExtResource("tex")
-offset = Vector2(0, -20)
+offset = Vector2(0, -18)
