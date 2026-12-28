@@ -7,8 +7,8 @@ const Hit := preload("res://scripts/core/hit.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const WARN := Color(1.0, 0.6, 0.1, 0.22)
 const FILL := Color(1.0, 0.3, 0.1, 0.35)
-const STEEL := Color(0.86, 0.9, 0.95)
-const SHADE := Color(0.45, 0.5, 0.6)
+const ART := [preload("res://art/characters/prong.png"), preload("res://art/characters/knife.png")]  # by Kind
+const REPEATS := 128.0  # pixels of it, and the rest is its tip
 const SHOWN := 0.22
 const FLOOR_HALF := Vector2(18.5, 9.5) * 32.0
 const BODY := 6.0  # how much of the player counts
@@ -88,20 +88,42 @@ func _draw() -> void:
 		_draw_lane(-glow * 0.45, glow * 0.45, Color(EMBER, EMBER.a * (0.4 + 0.6 * left)))
 		return
 	var fade := 1.0 - (_time - _seconds) / SHOWN
-	var steel := Color(STEEL, fade)
-	var half := _radius * (0.75 if _kind == Kind.PRONG else 0.9)
-	_draw_lane(-half, half, steel)
-	_draw_lane(half * 0.35, half, Color(SHADE, fade))
+	_draw_steel(_radius * (0.75 if _kind == Kind.PRONG else 0.9), Color(1, 1, 1, fade))
 
 
 ## The whole length of it, but only on the floor.
 func _draw_lane(top: float, bottom: float, color: Color) -> void:
+	for part in _on_floor(top, bottom, _reach):
+		draw_colored_polygon(part, color)
+
+
+func _on_floor(top: float, bottom: float, reach: float) -> Array[PackedVector2Array]:
 	if bottom - top < 0.5 or not is_instance_valid(_target):
-		return
+		return []
 	var middle := to_local(_target.room_centre)
 	var floor_corners := PackedVector2Array()
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		floor_corners.append(middle + (corner * FLOOR_HALF).rotated(-rotation))
-	var lane := PackedVector2Array([Vector2(0, top), Vector2(_reach, top), Vector2(_reach, bottom), Vector2(0, bottom)])
-	for part in Geometry2D.intersect_polygons(lane, floor_corners):
-		draw_colored_polygon(part, color)
+	var lane := PackedVector2Array([Vector2(0, top), Vector2(reach, top), Vector2(reach, bottom), Vector2(0, bottom)])
+	return Geometry2D.intersect_polygons(lane, floor_corners)
+
+
+## The same piece of steel over and over, and its tip where the floor ends.
+func _draw_steel(half: float, color: Color) -> void:
+	var picture: Texture2D = ART[_kind]
+	var size := picture.get_size()
+	var tip := size.x - REPEATS
+	var ends := 0.0
+	for part in _on_floor(-1.0, 1.0, _reach):
+		for corner in part:
+			ends = maxf(ends, corner.x)
+	var x := ends - tip
+	draw_texture_rect_region(picture, Rect2(x, -half, tip, half * 2.0), Rect2(REPEATS, 0, tip, size.y), color)
+	for part in _on_floor(-1.0, 1.0, x):
+		var starts := INF
+		for corner in part:
+			starts = minf(starts, corner.x)
+		while x > starts:
+			var piece := minf(REPEATS, x - starts)
+			x -= piece
+			draw_texture_rect_region(picture, Rect2(x, -half, piece, half * 2.0), Rect2(REPEATS - piece, 0, piece, size.y), color)

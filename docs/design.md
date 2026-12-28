@@ -96,7 +96,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 - The kitchen has one floor picture: wide boards that never repeat, flagstones around the hearth and a rug. Practice has the same boards.
 - Every door is a gate in the style of the biome you are in, never of the one behind it. Closed it has doors in it, and open it lets light in, red from a dangerous room.
 - Where an attack will land, the ground glows. The edge is exact, and a front runs from the middle to the edge and gets there when the attack does. Smells are drifting fog, and flour is powder. Nothing is shown with a plain circle.
-- **Art in the old style is a stand-in.** All enemies and minibosses, the rooms of all biomes, the kitchen floor, the gates, the effects of forms and flavors, the mushroom ring and the three tall chefs have the approved look, and the Critic is still to come. All enemies, all minibosses and the chefs are animated. The look: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
+- **Art in the old style is a stand-in.** All enemies and minibosses, the rooms of all biomes, the kitchen floor, the gates, the effects of forms and flavors, the mushroom ring and the three tall chefs have the approved look, and so does the Critic, but his room is still in the old one. All enemies, all minibosses, the Critic and the chefs are animated. The look: scenery grows out of the walls in groups, rooms have ledges, and the way out is a ring of the Mycelium.
 
 **A run**
 - The kitchen is the one place that never changes, apart from upgrades and new chefs. The dungeon is through its left door, practice through the right one, and the big door to the Critic is at the top, open from the first run.
@@ -119,6 +119,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 **The Critic**, the first boss (numbers are first guesses)
 
 - Can be tried at any time once his door is unlocked (see First Night). Going in uses up the meal, like a run. There is no way out until he's beaten. Losing costs only the meal, and says how much health he had left. Winning gives six Prime ingredients and is saved right away. He can be fought again.
+- He is a grinning thing with four arms under a silver serving cover, and all he does shows on him: the fork goes up, the knife goes back, he drinks before he spits, rings his bell to send a dish back, closes his lid when nothing hurts him, loses it when he's lost for words, and steams when he's furious.
 - He sits behind his table and never moves. Every attack is shown first: a fork with room between its prongs, a knife through where you stand, rings of wine, and a slam if you sit on his lap, never twice in a row.
 - He sends back a dish of your meal: it does nothing until you smash its plate, except that its health stays. With all plates gone he's lost for words for 2.5 seconds and takes 50% more damage.
 - At each quarter of his health nothing hurts him until the plates are gone, so the best meals can't skip the fight. From half health he sends back two at once. Without a meal there is nothing to send back, and he is never protected.

@@ -20,6 +20,7 @@ func _run() -> void:
 	await _test_knife()
 	await _test_spit()
 	await _test_slam()
+	await _test_pictures()
 	await _test_send_back()
 	await _test_guard()
 	await _test_furious()
@@ -176,6 +177,7 @@ func _test_send_back() -> void:
 	for stat: String in before:
 		check(is_equal_approx(main.run.stat(stat), before[stat]), stat + " is back as well")
 	check(critic.state == Enemy.State.DIZZY, "and he's lost for words")
+	check("shock" in await rows_shown(1), "which blows the lid off his head")
 	var had := lost(critic)
 	critic.take_hit(Hit.new(10.0))
 	check(is_equal_approx(lost(critic) - had, 15.0), "so he takes extra damage")
@@ -229,6 +231,51 @@ func _test_furious() -> void:
 	critic.plates[0].take_hit(Hit.new(1000.0))
 	await frames(2)
 	check(critic.state == Enemy.State.DIZZY, "both are")
+
+
+## Which rows of his sheet he shows in this time.
+func rows_shown(count: int) -> Array[String]:
+	var shown: Array[String] = []
+	for i in count:
+		var row: String = Critic.ROWS[critic.sprite.frame / Critic.PICTURES]
+		if row not in shown:
+			shown.append(row)
+		await frames(1)
+	return shown
+
+
+## Each attack has its own movement, which comes down when the attack does.
+func _test_pictures() -> void:
+	var was: Array = [critic.angry, critic.guarded]
+	critic.angry = false
+	critic.guarded = false
+	await calm(at(0, 3))
+	await frames(90)
+	check(await rows_shown(5) == (["idle"] as Array[String]), "he just sits there between attacks")
+	var blows := {"fork": [critic._stab, critic._stats.fork_windup], "knife": [critic._cut, critic._stats.cut_windup], "slam": [critic._ready_slam, critic._stats.slam_windup]}
+	for row: String in blows:
+		await calm(at(0, 3))
+		blows[row][0].call()
+		var windup := roundi(blows[row][1] * 60.0)
+		await frames(windup - 4)
+		var before := critic.sprite.frame - Critic.ROWS.find(row) * Critic.PICTURES
+		await frames(8)
+		var after := critic.sprite.frame - Critic.ROWS.find(row) * Critic.PICTURES
+		check(before >= 0 and before < 4 and after >= 4 and after < 8, "his %s comes down when it lands (%d, %d)" % [row, before, after])
+		await calm(at(0, 3))
+		await frames(60)
+	critic._spit()
+	check("wine" in await rows_shown(5), "he spits with his mouth open")
+	await calm(at(0, 3))
+	await frames(40)
+	critic.guarded = true
+	check("lid" in await rows_shown(20), "his lid closes when nothing hurts him")
+	critic.guarded = false
+	await frames(20)
+	critic.angry = true
+	check("fume" in await rows_shown(5), "and he fumes when he's furious")
+	critic.angry = was[0]
+	critic.guarded = was[1]
 
 
 func _test_losing() -> void:

@@ -2,9 +2,7 @@ extends "res://scripts/game/enemy.gd"
 ## A dish the Critic sent back. It does nothing for you until you smash this.
 
 const Cooking := preload("res://scripts/core/cooking.gd")
-const CHINA := Color(0.95, 0.94, 0.9)
-const RIM := Color(0.72, 0.2, 0.25)
-const DARK := Color(0.15, 0.1, 0.12)
+const CHINA := preload("res://art/characters/plate.png")
 const DROP_SECONDS := 0.3
 const DROP_HEIGHT := 60.0
 
@@ -40,11 +38,7 @@ func _update_vitals(delta: float) -> void:
 
 
 func _draw() -> void:
-	var middle := Vector2(0, 2.0 + sprite.position.y)
-	draw_set_transform(middle, 0.0, Vector2(1.0, 0.6))
-	draw_circle(Vector2.ZERO, 27.0, DARK)
-	draw_circle(Vector2.ZERO, 25.0, CHINA)
-	draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 32, RIM, 2.5)
+	draw_texture(CHINA, Vector2(0, 2.0 + sprite.position.y) - CHINA.get_size() / 2.0)
 
 
 func debug_text() -> String:

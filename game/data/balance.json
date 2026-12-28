@@ -409,7 +409,7 @@
 		"wake_seconds": 0.6, "miniboss_wakes": 1.2, "miniboss_health_per_room": 0.1
 	},
 	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},
-	"boss": {"kind": "critic", "x": 0, "y": -6, "drops": 6, "drops_in_row": 6},
+	"boss": {"kind": "critic", "x": 0, "y": -5, "drops": 6, "drops_in_row": 6},
 	"practice_respawn_seconds": 3,
 	"effects": {
 		"fire": {"name": "Fire", "verb": "burn", "color": "#ff7319", "damage": 2, "interval": 0.5, "ticks": 6, "max_stacks": 1},
