@@ -18,6 +18,8 @@ const Whirl := preload("res://scripts/game/whirl.gd")
 const ClosingRing := preload("res://scripts/game/closing_ring.gd")
 const Treat := preload("res://scripts/game/treat.gd")
 const Effect := preload("res://scripts/game/effect.gd")
+const Wave := preload("res://scripts/game/wave.gd")
+const Noodles := preload("res://scripts/game/noodles.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const SHOTS := "flavor_shots"
 const ECHOES := "echoes"
@@ -37,6 +39,7 @@ const WINE := Color(0.72, 0.14, 0.34, 0.95)
 const CACTUS := Color(0.45, 0.75, 0.25, 0.4)
 const FLOUR := Color(1.0, 0.97, 0.9, 0.85)
 const FLOUR_BLAST := Color(1.0, 0.8, 0.45, 0.75)
+const SUGAR := Color(1.0, 0.66, 0.2, 0.95)
 const RING_COLOR := Color(0.9, 0.6, 1.0)
 const HONEY_COLOR := Color(1.0, 0.7, 0.2)
 const TRAIL_STEP := 24.0  # pixels between patches
@@ -93,6 +96,10 @@ func walked(way: Vector2) -> void:
 ## Salt does it all again a moment later, and hits a little by itself.
 func _act(dish: String, form: String, ids: Array[String], spot: Vector2, way: Vector2, victims: Array, amount: float) -> void:
 	acted.emit(form, ids)
+	if form == "ricochet" and run.cooking.has_mix(dish, "bouillabaisse"):
+		_send_wave(dish, spot, way, amount)
+	elif form == "eggs" and run.cooking.has_mix(dish, "carbonara"):
+		_gather(spot)
 	_do(dish, form, ids, spot, way, victims, amount)
 	if "echo" not in ids:
 		return
@@ -169,7 +176,7 @@ func _acid_puddle(dish: String, form: String, rules: Dictionary, seconds: float,
 func _fire_patch(dish: String, form: String, rules: Dictionary, seconds: float, spot: Vector2, amount: float) -> void:
 	_patch(spot, seconds, _size(rules, form), FIRE, func(enemy: Node2D) -> void:
 		_hurt(dish, Hit.new(rules.damage, ["fire"] as Array[String]), enemy), INF, "fire")
-	var imps: Dictionary = Data.twists.specials.deviled_egg
+	var imps: Dictionary = Data.twists.recipes.deviled_egg
 	if form == "eggs" and run.cooking.has_mix(dish, "deviled_egg") and get_tree().get_nodes_in_group(Imp.IMPS).size() < int(imps.most):
 		var imp := Imp.new()
 		imp.setup(spot, imps, func(enemy: Node2D) -> void:
@@ -278,7 +285,7 @@ func _strings(dish: String, form: String, rules: Dictionary, most: float, spot: 
 	if form == "claws" and run.cooking.has_mix(dish, "crab_melt"):
 		for enemy in strings.tied:
 			if is_instance_valid(enemy):
-				_push(enemy, (spot - enemy.global_position) * Data.twists.specials.crab_melt.pull)
+				_push(enemy, (spot - enemy.global_position) * Data.twists.recipes.crab_melt.pull)
 
 
 func _is_tied(enemy: Node2D) -> bool:
@@ -522,6 +529,42 @@ func blow_up_dust(spot: Vector2) -> void:
 			var hit := Hit.new(dust.amount)
 			hit.push = centre.direction_to(enemy.global_position) * dust.push
 			_hurt(dust.dish, hit, enemy)
+
+
+## Bouillabaisse. Goes on the way the bounce was heading.
+func _send_wave(dish: String, spot: Vector2, way: Vector2, amount: float) -> void:
+	var rules: Dictionary = Data.twists.recipes.bouillabaisse
+	if way == Vector2.ZERO or get_tree().get_nodes_in_group(Wave.WAVES).size() >= int(rules.most):
+		return
+	var wave := Wave.new()
+	wave.setup(spot, way.normalized(), Data.pixels(rules.speed), rules.reach / rules.speed, Data.pixels(rules.half_width), func(enemy: Node2D) -> void:
+		_hurt(dish, Hit.new(amount * rules.damage), enemy))
+	_attacks.add(wave)
+
+
+## Carbonara. Noodles pull everyone near to the middle.
+func _gather(spot: Vector2) -> void:
+	var rules: Dictionary = Data.twists.recipes.carbonara
+	for enemy in _near(spot, rules.radius):
+		if _can_shove(enemy, rules.again):
+			var noodles := Noodles.new()
+			noodles.setup(spot, enemy)
+			_attacks.add(noodles)
+			_push(enemy, (spot - enemy.global_position) * rules.pull)
+
+
+## Crème Brûlée. The sugar around you took a hit.
+func shatter() -> void:
+	var rules: Dictionary = Data.twists.recipes.creme_brulee
+	var spot := player.global_position
+	Feel.sound("explode", 1.7)
+	_show("puff", spot, Data.pixels(rules.radius), SUGAR)
+	_show("spines", spot, Data.pixels(rules.radius), SUGAR)
+	for enemy in _near(spot, rules.radius):
+		var hit := Hit.new(run.stat("attack_damage") * rules.damage)
+		hit.push = spot.direction_to(enemy.global_position) * Data.pixels(rules.push)
+		hit.weight = HEAVY
+		_hurt("dessert", hit, enemy)
 
 
 # What the flavors above are made of.

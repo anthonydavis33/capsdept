@@ -20,6 +20,7 @@ var known_reactions: Dictionary[String, bool] = {}
 var new_reactions: Array[String] = []  # first seen in the current meal
 var known_mixes: Dictionary[String, bool] = {}  # see Data.all_mixes
 var new_mixes: Array[String] = []
+var pages: Dictionary[String, bool] = {}  # recipes you've found the torn page of
 var _active := {}  # Recipe.totals of the meal
 var sent_back: Array[String] = []  # dishes that do nothing for now
 var _combos := {}  # dish -> what known_combos found
@@ -147,7 +148,7 @@ func clear_meal() -> void:
 
 
 ## Replaces everything with what a save holds, leaving out anything that no longer exists.
-func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_reactions_known: Array, new_mixes_known: Array = []) -> void:
+func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_reactions_known: Array, new_mixes_known: Array = [], new_pages: Array = []) -> void:
 	stock.clear()
 	slotted.clear()
 	meal.clear()
@@ -158,6 +159,10 @@ func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_
 	new_reactions.clear()
 	known_mixes.clear()
 	new_mixes.clear()
+	pages.clear()
+	for id: Variant in new_pages:
+		if Data.twists.recipes.has(id):
+			pages[id] = true
 	for item: String in new_stock:
 		if Data.is_item(item) and int(new_stock[item]) > 0:
 			stock[item] = int(new_stock[item])
@@ -255,11 +260,11 @@ func meal_lines() -> Array[String]:
 func news() -> Array[String]:
 	var lines: Array[String] = []
 	for mix in new_mixes:
-		if Data.twists.specials.has(mix):
-			lines.append("New special mix: %s!" % Data.mix_text(mix))
+		if Data.twists.recipes.has(mix):
+			lines.append("New recipe: %s!" % Data.mix_text(mix))
 	for id in new_reactions:
 		lines.append("New reaction: %s! (%s)" % [Data.reactions[id].name, Data.reactions[id].text])
-	var plain := new_mixes.filter(func(mix: String) -> bool: return not Data.twists.specials.has(mix))
+	var plain := new_mixes.filter(func(mix: String) -> bool: return not Data.twists.recipes.has(mix))
 	if plain.size() == 1:
 		lines.append("New mix: %s" % Data.mix_text(plain[0]))
 	elif plain.size() > 1:
@@ -283,8 +288,8 @@ func meal_names() -> Array[String]:
 			for item in extras:
 				names.append("+%s" % Data.ingredient_of(item).name)
 		for mix: String in _active[dish].mixes:
-			if Data.twists.specials.has(mix):
-				names.append("%s!" % Data.twists.specials[mix].name)
+			if Data.twists.recipes.has(mix):
+				names.append("%s!" % Data.twists.recipes[mix].name)
 		for reaction: String in _active[dish].reactions:
 			names.append("%s!" % Data.reactions[reaction].name)
 		lines.append("%s: %s" % [Data.dish_name(dish), ", ".join(names)])
@@ -343,7 +348,7 @@ func new_reactions_with(item: String, slot: String) -> Array[String]:
 
 
 ## Mixes that putting this item in the slot would make: what they do, and which are new to you.
-## Special ones you have never made stay a secret.
+## Recipes you have never made stay a secret.
 func mix_hints(item: String, slot: String) -> Array[String]:
 	var hints: Array[String] = []
 	var dish := Data.dish_of(slot)
@@ -357,7 +362,7 @@ func mix_hints(item: String, slot: String) -> Array[String]:
 	var had: Array = before[dish].mixes if before.has(dish) else []
 	others[slot] = item
 	for mix: String in Recipe.totals(others, [])[dish].mixes:
-		if mix in had or (Data.twists.specials.has(mix) and not known_mixes.has(mix)):
+		if mix in had or (Data.twists.recipes.has(mix) and not known_mixes.has(mix)):
 			continue
 		var partner := ""
 		for id in Data.mix_ingredients(mix):
@@ -367,14 +372,14 @@ func mix_hints(item: String, slot: String) -> Array[String]:
 	return hints
 
 
-## Every way you know to make a mix: {"mix", "dish", "ingredients": [ids]}, special ones first.
+## Every way you know to make a mix: {"mix", "dish", "ingredients": [ids]}, recipes first.
 func mix_combos() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for mix in Data.all_mixes():
 		if not known_mixes.has(mix):
 			continue
 		var ids := Data.mix_ingredients(mix)
-		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
+		for dish: String in Data.mix_dishes(mix):
 			if ids.all(func(id: String) -> bool: return known.has(id + "/" + dish)):
 				found.append({"mix": mix, "dish": dish, "ingredients": ids})
 	return found
@@ -434,6 +439,59 @@ func known_combos(dish: String) -> Array[Dictionary]:
 	return ready + placed + lacking
 
 
+## Recipes that you haven't found the page of, and that you haven't cooked either.
+func untold() -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(Data.twists.recipes.keys().filter(func(id: String) -> bool: return not known_mixes.has(id) and not pages.has(id)))
+	return ids
+
+
+func recipes_cooked() -> int:
+	return mended(Data.twists.recipes.keys())
+
+
+## How many of these you have cooked, which mends their page.
+func mended(ids: Array) -> int:
+	return ids.filter(func(id: String) -> bool: return known_mixes.has(id)).size()
+
+
+## Recipes for this dish that you've read about but never cooked.
+func told_recipes(dish: String) -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(Data.twists.recipes.keys().filter(func(id: String) -> bool:
+		return pages.has(id) and not known_mixes.has(id) and dish in Data.mix_dishes(id)))
+	return ids
+
+
+func read_page(id: String) -> void:
+	pages[id] = true
+	changed.emit()
+
+
+## What the book says about a recipe. "is_known" once you have cooked it, and "is_told" if you found its page.
+## Then "ingredients" has "" for the one you have to guess, and "text" is a riddle about it.
+func page(id: String) -> Dictionary:
+	var recipe: Dictionary = Data.twists.recipes[id]
+	var is_known := known_mixes.has(id)
+	if not is_known and not pages.has(id):
+		return {"is_known": false, "is_told": false, "name": "???", "dishes": [], "ingredients": [], "text": ""}
+	var ids := Data.mix_ingredients(id)
+	if not is_known:
+		ids[ids.find(recipe.riddle_for)] = ""
+	return {"is_known": is_known, "is_told": true, "name": recipe.name, "dishes": Data.mix_dishes(id), "ingredients": ids,
+			"text": _sentence(recipe.text) if is_known else str(recipe.riddle)}
+
+
+## A torn page, with the riddle on a line of its own.
+func page_text(id: String) -> String:
+	var about := page(id)
+	var names: Array[String] = []
+	for ingredient: String in about.ingredients:
+		if ingredient != "":
+			names.append(Data.ingredients[ingredient].name)
+	return "%s, for your %s: %s, and one more.\n\"%s\"" % [about.name, " or ".join(about.dishes.map(Data.dish_name)), " and ".join(names), about.text]
+
+
 ## "form", "flavor" or "". This isn't a secret, unlike what it does.
 func role(item: String, slot: String) -> String:
 	var effect := Data.effect_in(item, Data.dish_of(slot))
@@ -489,7 +547,7 @@ func story(dish: String) -> Array[Dictionary]:
 					text = "New! " + text
 			lines.append({"kind": "flavor", "ingredients": [Data.twists.forms[form].ingredient, id], "text": text})
 	for mix: String in sum.mixes:
-		if Data.twists.specials.has(mix) and known_mixes.has(mix):
+		if Data.twists.recipes.has(mix) and known_mixes.has(mix):
 			lines.append({"kind": "combo", "ingredients": Data.mix_ingredients(mix), "text": Data.mix_text(mix)})
 	for reaction: String in sum.reactions:
 		lines.append({"kind": "combo", "ingredients": [], "text": "%s: %s" % [Data.reactions[reaction].name, Data.reactions[reaction].text]})

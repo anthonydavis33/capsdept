@@ -28,6 +28,9 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"known": cooking.known.keys(),
 		"known_reactions": cooking.known_reactions.keys(),
 		"known_mixes": cooking.known_mixes.keys(),
+		"pages": cooking.pages.keys(),
+		"favor": run.favor,
+		"rumor": run.rumor,
 		"chef": run.chef,
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
@@ -70,5 +73,10 @@ static func restore(run: RunState, path: String) -> bool:
 	if run.critic_wins > 0 and not content.has("spores"):  # beaten before there were any
 		run.spores.append(Spore.first())
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
-	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []))
+	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []), content.get("pages", content.get("tomes", [])))
+	run.favor = {}
+	run.rumor = content.get("rumor", false) == true
+	var favor: Variant = content.get("favor", {})
+	if favor is Dictionary and favor.get("guest") in Data.balance.pages.guests and favor.get("ingredient") in RunState.favor_ingredients():
+		run.favor = favor
 	return true

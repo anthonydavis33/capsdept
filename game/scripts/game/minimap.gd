@@ -1,7 +1,7 @@
 extends Control
 ## Rooms you've been in, and the doors you haven't taken yet. Safe rooms always show, but not the
 ## way there. Rooms take the colour of their biome once you've been in one. Rooms with enemies have a
-## red dot, elite rooms and minibosses a red frame, and a miniboss a skull too. The small one stays
+## red dot, and so does one with a torn page until you were in it. Elite rooms and minibosses have a red frame, and a miniboss a skull too. The small one stays
 ## centred on you and points at safe rooms that don't fit. The big one shows everything.
 
 const Data := preload("res://scripts/core/data.gd")
@@ -15,6 +15,7 @@ const YOU := Color(0.3, 0.75, 1.0)
 const ENEMIES := Color(1.0, 0.25, 0.2)
 const BACK := Color(0.05, 0.05, 0.07, 0.93)
 const TEXT := Color(0.9, 0.9, 0.9)
+const PAPER := Color(0.96, 0.87, 0.68)
 const BONE := Color(0.95, 0.92, 0.82)
 const LEGEND := [[YOU, "You"], [KITCHEN, "Kitchen"], [SAFE, "Safe room"], [ENEMIES, "Enemies"], [ELITE, "Dangerous"]]
 
@@ -89,10 +90,19 @@ func _draw_room(cell: Vector2i, spot: Vector2) -> void:
 		draw_rect(box.grow(-_cell.y * 0.2), YOU)
 	if room.kind in [FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.BOSS]:
 		_draw_skull(spot, _cell.y * 0.2)
+	elif room.kind == FloorPlan.Kind.PAGE and room.visited:
+		_draw_page(spot, _cell.y * 0.24)
 	elif not room.cleared:
 		draw_circle(spot, _cell.y * 0.17, ENEMIES)
 	if room.stew != null and not room.stew.parts.is_empty():
 		draw_circle(spot + Vector2(_cell.x * 0.27, 0), _cell.y * 0.12, Color.WHITE)  # something is simmering
+
+
+## Where a torn page is, or was.
+func _draw_page(spot: Vector2, half: float) -> void:
+	draw_rect(Rect2(spot - Vector2(half * 0.8, half), Vector2(half * 1.6, half * 2.0)), PAPER)
+	for i in 3:
+		draw_line(spot + Vector2(-half * 0.5, half * (0.5 * i - 0.5)), spot + Vector2(half * 0.5, half * (0.5 * i - 0.5)), BACK, maxf(half * 0.16, 1.0))
 
 
 func _draw_skull(spot: Vector2, radius: float) -> void:

@@ -22,6 +22,8 @@ static var feel: Dictionary = _read("feel")
 static var twists: Dictionary = _read("twists")
 static var biomes: Dictionary = _read("biomes")
 static var spores: Dictionary = _read("spores")
+static var guardians: Dictionary = _read("guardians")  # who keeps the page of each recipe, see guardian.gd
+static var story: Dictionary = _read("story")  # the chapters of the book, and what a mended page brings back
 static var opening: Dictionary = _read("opening")  # the first night, see FloorPlan.first_night
 static var tiles: Dictionary = _read("tiles")  # which picture of a tile set fits where, see room_art.gd
 static var grown: Dictionary = _read("grown")  # rooms with high ground, in letters, see room.gd
@@ -146,10 +148,10 @@ static func twist_text(id: String, level: int) -> String:
 	return twist(id).text % twist_value(id, level)
 
 
-## A mix is a form with a flavor ("ricochet/sticky"), or a special one ("popcorn").
+## A mix is a form with a flavor ("ricochet/sticky"), or a recipe ("popcorn").
 static func all_mixes() -> Array[String]:
 	var all: Array[String] = []
-	all.assign(twists.specials.keys())
+	all.assign(twists.recipes.keys())
 	for form: String in twists.forms:
 		for id: String in ingredients:
 			var flavor := flavor_of(id, "dessert" if form == "ghost" else "main_dish")
@@ -158,10 +160,22 @@ static func all_mixes() -> Array[String]:
 	return all
 
 
+## The dishes it can be made in.
+static func mix_dishes(mix: String) -> Array[String]:
+	if mix.begins_with("ghost/"):
+		return ["dessert"]
+	if twists.recipes.has(mix) and twists.recipes[mix].has("dish"):
+		return [twists.recipes[mix].dish]
+	return ["main_dish", "appetizer"]
+
+
 ## The ingredients that make it.
 static func mix_ingredients(mix: String) -> Array[String]:
 	var ids: Array[String] = []
-	var parts: Array = Array(mix.split("/")) if "/" in mix else twists.specials[mix].forms + twists.specials[mix].flavors
+	if twists.recipes.has(mix) and twists.recipes[mix].has("ingredients"):
+		ids.assign(twists.recipes[mix].ingredients)
+		return ids
+	var parts: Array = Array(mix.split("/")) if "/" in mix else twists.recipes[mix].forms + twists.recipes[mix].flavors
 	for part: String in parts:
 		ids.append(twist(part).ingredient)
 	return ids
@@ -169,7 +183,7 @@ static func mix_ingredients(mix: String) -> Array[String]:
 
 static func mix_text(mix: String) -> String:
 	if "/" not in mix:
-		return "%s: %s" % [twists.specials[mix].name, twists.specials[mix].text]
+		return "%s: %s" % [twists.recipes[mix].name, twists.recipes[mix].text]
 	var flavor := mix.get_slice("/", 1)
 	return "%s %s" % [twists.forms[mix.get_slice("/", 0)].moment, twist_text(flavor, 1)]
 

@@ -16,6 +16,7 @@ const Leftover := preload("res://scripts/game/leftover.gd")
 const PUFFBALL := preload("res://art/effects/puffball.png")
 const Jet := preload("res://scripts/game/jet.gd")
 const Bloom := preload("res://scripts/game/bloom.gd")
+const HotPan := preload("res://scripts/game/hot_pan.gd")
 const Roller := preload("res://scripts/game/roller.gd")
 const Cream := preload("res://scripts/game/cream.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
@@ -296,6 +297,9 @@ func mark(dish: String, victim: Node2D) -> void:
 	if run.twist(dish, "feast") > 0.0 and not victim.has_meta("feast"):
 		victim.set_meta("feast", true)
 		victim.died.connect(_feast.bind(dish, victim))
+	if run.cooking.has_mix(dish, "shakshuka") and not victim.has_meta("shakshuka"):
+		victim.set_meta("shakshuka", true)
+		victim.died.connect(_leave_pan.bind(dish, victim))
 
 
 ## A kill heals you, and is a moment for the flavors. Everyone only dies once, so it ends.
@@ -306,12 +310,30 @@ func _feast(dish: String, victim: Node2D) -> void:
 		flavors.moment(dish, "feast", spot, Vector2.ZERO, [], run.weapon_damage(dish)))
 
 
+## The oldest one goes if there are too many. Never two on top of each other.
+func _leave_pan(dish: String, victim: Node2D) -> void:
+	if not run.cooking.has_mix(dish, "shakshuka"):
+		return
+	var rules: Dictionary = Data.twists.recipes.shakshuka
+	var pans := get_tree().get_nodes_in_group(HotPan.PANS).filter(func(pan: Node) -> bool: return not pan.is_queued_for_deletion())
+	for pan: HotPan in pans:
+		if pan.holds(victim.global_position):
+			pan.queue_free()
+			pans.erase(pan)
+			break
+	if pans.size() >= int(rules.most):
+		pans[0].queue_free()
+	var fresh := HotPan.new()
+	fresh.setup(victim.global_position, player, rules.seconds, Data.pixels(rules.radius), rules.speed)
+	add(fresh)
+
+
 func _burst(dish: String, victim: Node2D) -> void:
 	var size := run.twist(dish, "burst")
 	if size <= 0.0:
 		return
 	if victim.has_meta("in_chowder"):
-		size += Data.twists.specials.chowder.bigger
+		size += Data.twists.recipes.chowder.bigger
 	var rules: Dictionary = Data.twists.forms.burst
 	var damage: float = run.stat("attack_damage") * rules.damage
 	form_blast(dish, "burst", victim.global_position, rules.delay, rules.radius + rules.radius_per_size * size, damage, rules.push,
@@ -319,7 +341,7 @@ func _burst(dish: String, victim: Node2D) -> void:
 
 
 func _throw_kernels(centre: Vector2, dish: String, damage: float) -> void:
-	var rules: Dictionary = Data.twists.specials.popcorn
+	var rules: Dictionary = Data.twists.recipes.popcorn
 	var turn := randf() * TAU
 	for i in int(rules.kernels):
 		var spot := centre + Vector2.from_angle(turn + TAU * i / rules.kernels) * Data.pixels(rules.distance)

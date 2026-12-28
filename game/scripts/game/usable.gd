@@ -9,6 +9,7 @@ const RunState := preload("res://scripts/core/run_state.gd")
 @export var opens_with := ""  # not there before this is open, see RunState.is_open
 
 var run: RunState
+var lift := 0.0  # how much higher the prompt has to be than usual
 
 
 ## The room calls this for everything painted into its scene.

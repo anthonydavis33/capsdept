@@ -1,0 +1,18 @@
+{
+	"foreword": "It held every recipe in every world, and kept them all alive. Then somebody tore it up. A page mended is a world remembered.",
+	"whole": "The First Cookbook is whole. Somewhere far below, a hearth that isn't yours goes warm.",
+	"chapters": [
+		{"name": "The Tide", "recipes": ["bouillabaisse", "chowder", "sticky_shell", "crab_melt"],
+			"text": "The sea was the first soup. When its page was torn, the crabs forgot they were ever dinner."},
+		{"name": "The Hearth", "recipes": ["deviled_egg", "shakshuka", "carbonara", "stink_garden"],
+			"text": "One fire burned in every kitchen at once. They called themselves the Table, and let it go out between two courses."},
+		{"name": "The Long Road", "recipes": ["popcorn", "trail_mix", "creme_brulee", "hot_toddy"],
+			"text": "Travelers carried the book from door to door. The last one to carry it brought it to the Critic, and asked what he thought."}
+	],
+	"brings": {
+		"deviled_egg": ["lantern", -540, -62], "popcorn": ["bread_shelf", -330, 290], "shakshuka": ["garden_flowers", -545, 100],
+		"chowder": ["shore_big_nets", -250, 285], "stink_garden": ["garden_mushrooms", -545, 150], "carbonara": ["cellar_cheeses", 170, 292],
+		"trail_mix": ["desert_urn", 60, 292], "hot_toddy": ["garden_pots", 548, 105], "creme_brulee": ["bakery_cookies", 120, 296],
+		"sticky_shell": ["garden_pumpkin", -180, 292], "crab_melt": ["wine_rack", 215, 290], "bouillabaisse": ["garden_big_cabbages", 545, 160]
+	}
+}

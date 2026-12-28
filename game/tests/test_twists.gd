@@ -283,7 +283,7 @@ func cook(dish: String, forms: Array, flavors: Array) -> void:
 		sum.forms[form] = 2
 	for flavor: String in flavors:
 		sum.flavors[flavor] = 2
-	sum.mixes = Recipe.mixes(sum.forms, sum.flavors)
+	sum.mixes = Recipe.mixes(sum.forms, sum.flavors)  # not the recipes that need exact ingredients
 	main.run.cooking._active = {dish: sum}
 
 

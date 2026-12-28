@@ -10,6 +10,7 @@ const BACK := Color(0.05, 0.05, 0.07, 0.93)
 const HEADING := Color(1.0, 0.8, 0.45)
 const KEYS := "{walk} move   {aim} aim   {dodge} dash   {potion} potion\n{attack} primary   {secondary} secondary   {interact} use"
 const ICON := 30.0
+const MOST_RECIPES := 4
 
 var run: RunState
 var _plan: FloorPlan
@@ -41,7 +42,7 @@ func _state() -> String:
 
 ## Everything on it, as text.
 func text() -> String:
-	return "\n".join(run_lines() + run.cooking.meal_names() + _bag_lines())
+	return "\n".join(run_lines() + run.cooking.meal_names() + _page_lines() + _bag_lines())
 
 
 func run_lines() -> Array[String]:
@@ -58,6 +59,16 @@ func run_lines() -> Array[String]:
 		lines.append("Here: %s" % Data.spores.mods[_info.mod].name)
 	if not run.spore_bag.is_empty():
 		lines.append("Spores: %d" % run.spore_bag.size())
+	return lines
+
+
+## Torn pages you found and haven't cooked, so you know what to look for.
+func _page_lines() -> Array[String]:
+	var lines: Array[String] = []
+	for id: String in Data.twists.recipes:
+		if run.cooking.pages.has(id) and not run.cooking.known_mixes.has(id):
+			var names: Array = run.cooking.page(id).ingredients.map(func(one: String) -> String: return "?" if one == "" else str(Data.ingredients[one].name))
+			lines.append("%s: %s" % [Data.twists.recipes[id].name, " + ".join(names)])
 	return lines
 
 
@@ -97,6 +108,13 @@ func _fill() -> void:
 	if dishes.is_empty():
 		_add_label(_list, "Nothing cooked", 14)
 	_add_label(_list, "Damage: %s %d, %s %d" % [run.weapon("main_dish").name, roundi(run.weapon_damage("main_dish")), run.weapon("appetizer").name, roundi(run.weapon_damage("appetizer"))], 14)
+	var told := _page_lines()
+	if not told.is_empty():
+		_add_label(_list, "Torn pages to mend", 18, HEADING)
+		for line in told.slice(0, MOST_RECIPES):
+			_add_label(_list, line, 14)
+		if told.size() > MOST_RECIPES:
+			_add_label(_list, "and %d more in your recipe book" % (told.size() - MOST_RECIPES), 14)
 	if run.in_dungeon:
 		_add_label(_list, "Bag: %d" % run.bag_size(), 18, HEADING)
 		var bag := HFlowContainer.new()

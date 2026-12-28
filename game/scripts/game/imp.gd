@@ -9,6 +9,7 @@ const LIGHT := preload("res://art/effects/light.png")
 const GLOW := Color(1.0, 0.45, 0.15, 0.7)
 const FADE_SECONDS := 0.4
 
+var prey: Node2D  # one that a guardian hatched goes for this instead
 var _left: float
 var _speed: float
 var _reach: float
@@ -46,8 +47,8 @@ func _physics_process(delta: float) -> void:
 	modulate.a = minf(_left / FADE_SECONDS, 1.0)
 	_sprite.position.y = -12.0 - 4.0 * absf(sin(_time * 9.0))
 	queue_redraw()
-	var nearest: Node2D = null
-	for enemy: Node2D in get_tree().get_nodes_in_group("enemies"):
+	var nearest: Node2D = prey if is_instance_valid(prey) else null
+	for enemy: Node2D in (get_tree().get_nodes_in_group("enemies") if prey == null else []):
 		if enemy.collision_layer & Fighter.ENEMY_LAYER and not enemy.vitals.is_dead():
 			if nearest == null or position.distance_to(enemy.global_position) < position.distance_to(nearest.global_position):
 				nearest = enemy

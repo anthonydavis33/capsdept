@@ -21,6 +21,7 @@ const LEFT_WIDTH := 300.0
 const RIGHT_WIDTH := 326.0
 
 signal closed
+signal book_wanted
 
 var slots: Dictionary[String, StationSlot] = {}
 var choice_list := VBoxContainer.new()
@@ -29,6 +30,7 @@ var combo_list := VBoxContainer.new()
 var selected := ""  # the slot whose choices are listed
 var eat_button := Button.new()
 var close_button := Button.new()
+var book_button := Button.new()
 var _cooking: Cooking
 var _choice_title := Label.new()
 var _choice_note := Label.new()
@@ -63,7 +65,6 @@ func _build() -> void:
 	margin.add_child(page)
 	var top := _box(HBoxContainer.new(), 12)
 	page.add_child(top)
-	top.add_child(_picture("recipe_book"))
 	var heading := _box(VBoxContainer.new(), -2)
 	heading.size_flags_horizontal = SIZE_EXPAND_FILL
 	heading.add_child(_label("Cooking station", 24))
@@ -71,6 +72,15 @@ func _build() -> void:
 	_how.modulate.a = 0.7
 	heading.add_child(_how)
 	top.add_child(heading)
+	book_button.icon = load("res://art/ui/recipe_book.png")
+	book_button.texture_filter = TEXTURE_FILTER_NEAREST
+	book_button.custom_minimum_size = Vector2(210, 40)
+	book_button.focus_mode = FOCUS_NONE
+	style_button(book_button, Color(0.36, 0.25, 0.13))
+	for state: String in ["normal", "hover", "pressed"]:
+		book_button.get_theme_stylebox(state).content_margin_left = 14.0
+	book_button.pressed.connect(func() -> void: book_wanted.emit())
+	top.add_child(book_button)
 	close_button.custom_minimum_size = Vector2(270, 40)
 	close_button.focus_mode = FOCUS_NONE
 	style_button(close_button, RED)
@@ -341,6 +351,13 @@ func _list_combos() -> void:
 	_clear(combo_list)
 	var dish := Data.dish_of(selected)
 	var combos := _cooking.known_combos(dish)
+	book_button.text = "Recipe book  %d / %d" % [_cooking.recipes_cooked(), Data.twists.recipes.size()]
+	for id in _cooking.told_recipes(dish):
+		var about := _cooking.page(id)
+		var hint := StationLine.new()
+		hint.setup({"kind": "page", "ingredients": about.ingredients.filter(func(one: String) -> bool: return one != ""),
+				"text": "%s: these and one more. \"%s\"" % [about.name, about.text]})
+		combo_list.add_child(hint)
 	_combo_title.text = "Combos you know (%d)" % combos.size() if not combos.is_empty() else "No combos known here yet"
 	for combo in combos:
 		var card := ComboCard.new()
@@ -348,7 +365,7 @@ func _list_combos() -> void:
 		style_button(card, Color(0.31, 0.22, 0.12))
 		card.pressed.connect(_place_combo.bind(combo), CONNECT_DEFERRED)
 		combo_list.add_child(card)
-	var found := _label("In all dishes: %d of %d mixes and %d of %d reactions found" % [_cooking.known_mixes.size(), Data.all_mixes().size(), _cooking.known_reactions.size(), Data.reactions.size()], 12)
+	var found := _label("In all dishes: %d of %d mixes and %d of %d reactions found" % [_cooking.known_mixes.size() - _cooking.recipes_cooked(), Data.all_mixes().size() - Data.twists.recipes.size(), _cooking.known_reactions.size(), Data.reactions.size()], 12)
 	found.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	found.modulate.a = 0.6
 	combo_list.add_child(found)

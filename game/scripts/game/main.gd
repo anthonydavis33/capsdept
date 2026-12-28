@@ -18,6 +18,8 @@ const Spore := preload("res://scripts/core/spore.gd")
 const Mycelium := preload("res://scripts/game/mycelium.gd")
 const MyceliumMenu := preload("res://scripts/game/mycelium_menu.gd")
 const PauseMenu := preload("res://scripts/game/pause_menu.gd")
+const RecipeBook := preload("res://scripts/game/recipe_book.gd")
+const Guest := preload("res://scripts/game/guest.gd")
 const Pad := preload("res://scripts/game/pad.gd")
 const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
 const BossDoor := preload("res://scripts/game/boss_door.gd")
@@ -31,7 +33,7 @@ const SLIDE_SECONDS := 0.25
 const PROMPT_ABOVE := 46.0
 const PROMPT_TOP := 70.0  # higher than this, it goes below you instead
 const MESSAGE_SECONDS := 4.0
-const COLD_KITCHEN := "First Night. The hearth is out and the pantry is empty. Only the left door is open."
+const COLD_KITCHEN := "First Night. Somebody tore up the First Cookbook, and every hearth has gone out.\nThe pantry is empty. Only the left door is open."
 const NEWS := {
 	"hearth": "The hearth is lit. Cook what you brought, and go back in stronger.",
 	"chefs": "Two more chefs have come in from the dark. Walk up to one to play as them.",
@@ -68,6 +70,7 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var big_map: Minimap = $Hud/BigMap
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var mycelium_menu: MyceliumMenu = $StationLayer/MyceliumMenu
+@onready var recipe_book: RecipeBook = $StationLayer/RecipeBook
 @onready var pause_menu: PauseMenu = $StationLayer/PauseMenu
 @onready var feel: Feel = $Feel
 
@@ -88,6 +91,10 @@ func _set_up() -> void:
 	pack.run = run
 	station.setup(run.cooking)
 	station.closed.connect(_show_station.bind(false))
+	recipe_book.setup(run.cooking)
+	station.book_wanted.connect(_show_book.bind(true))
+	recipe_book.closed.connect(_show_book.bind(false))
+	run.page_read.connect(_on_page_read)
 	mycelium_menu.setup(run)
 	mycelium_menu.closed.connect(_show_mycelium.bind(false))
 	stockpot_menu.setup(run)
@@ -110,7 +117,23 @@ func _grow_dungeon() -> void:
 	if run.nights == 0:
 		_start_plan(FloorPlan.first_night(), FloorPlan.HOME)
 		return
-	_start_plan(FloorPlan.with_dungeon(_rng, run.planted, run.fed), FloorPlan.HOME)
+	_start_plan(_new_dungeon(), FloorPlan.HOME)
+
+
+func _new_dungeon() -> FloorPlan:
+	var new_plan: FloorPlan = FloorPlan.with_dungeon(_rng, run.planted, run.fed)
+	var recipe := run.hidden_page(_rng)
+	while recipe != "" and not new_plan.hide_page(_rng, recipe):
+		new_plan = FloorPlan.with_dungeon(_rng, run.planted, run.fed)
+	return new_plan
+
+
+## Someone saw a page, so the dungeon behind the left door gets one.
+func _on_rumor() -> void:
+	var spot := player.position
+	_grow_dungeon()
+	player.position = spot
+	_save_in_kitchen()
 
 
 func _start_run() -> void:
@@ -154,6 +177,8 @@ func _add_room(cell: Vector2i) -> Room:
 			node.opened.connect(_show_stockpot)
 		elif node is BossDoor:
 			node.opened.connect(_face_boss)
+		elif node is Guest:
+			node.heard.connect(_on_rumor, CONNECT_DEFERRED)
 		elif node is Mycelium:
 			node.opened.connect(_show_mycelium.bind(true))
 	return new_room
@@ -209,6 +234,8 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 			lines.append("%s, %s!" % [bosses[0].name, bosses[0].title])
 		else:
 			lines.append("%s and %s!" % [bosses[0].name, bosses[1].name])
+	elif room.info.kind == FloorPlan.Kind.PAGE:
+		lines.append("A torn page! It cooks itself, and fights with what is written on it.")
 	elif room.info.elite:
 		lines.append("Elite room: tougher enemies, better ingredients." if room.info.mod == "" else "%s elite room: %s." % [Data.spores.mods[room.info.mod].name, Data.spores.mods[room.info.mod].danger.to_lower()])
 	elif not filled.is_empty():
@@ -221,6 +248,7 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 func _on_door_used(side: Vector2i) -> void:
 	if room.info.kind == FloorPlan.Kind.KITCHEN and side == FloorPlan.ENTRANCE:
 		run.use_spore()
+		run.rumor = false
 		_start_run()
 	_walk(side)
 
@@ -276,7 +304,7 @@ func _on_boss_beaten() -> void:
 		run.spores.append(Spore.first())
 	_clear_shots()
 	SaveFile.store(run, save_path, false)
-	say("\"I have... no notes.\" You beat the Critic!" + (" Deep under the kitchen, something wakes up, and you find a Spore." if run.critic_wins == 1 else "")
+	say("\"I have... no notes.\" You beat the Critic!" + (" Under his chair lies the empty spine of a book.\nDeep below the kitchen, something remembers it and wakes up. You find a Spore." if run.critic_wins == 1 else "")
 			+ (" Levels 6 to 10 are open now!" if run.critic_wins > 1 and _deepest_before > 0 and run.deepest() > _deepest_before else "")
 			+ (" There is nothing harder than this." if plan.boss_spore.get("level", 0) == int(Data.spores.highest) else ""))
 
@@ -324,6 +352,10 @@ func _end_night() -> String:
 	for what in run.end_night():
 		if NEWS.has(what):
 			text += "\n" + NEWS[what]
+	if run.favor.is_empty():
+		run.ask_favor(_rng)
+		if not run.favor.is_empty():
+			text += "\n%s has a wish, and has seen a torn page." % run.favor.guest
 	return text
 
 
@@ -364,6 +396,10 @@ func _input(event: InputEvent) -> void:
 		if not Pad.is_back(event):
 			return
 		_show_mycelium(false)
+	elif recipe_book.visible:
+		if not Pad.is_back(event):
+			return
+		_show_book(false)
 	elif station.visible:
 		if not Pad.is_back(event):
 			return
@@ -476,7 +512,7 @@ func _place_prompt() -> void:
 	var you := player.get_global_transform_with_canvas().origin
 	var spot := you if usable == null else usable.get_global_transform_with_canvas().origin
 	prompt.reset_size()
-	var y := spot.y - PROMPT_ABOVE - prompt.size.y
+	var y := spot.y - PROMPT_ABOVE - (usable.lift if usable != null else 0.0) - prompt.size.y
 	if y < PROMPT_TOP:
 		y = you.y + 26.0
 	var most := get_viewport().get_visible_rect().size.x - prompt.size.x - 8.0
@@ -513,6 +549,22 @@ func _show_station(open: bool) -> void:
 	station.visible = open
 	$Hud.visible = not open
 	get_tree().paused = open
+
+
+## Over the station, which waits below it.
+func _show_book(open: bool) -> void:
+	if open:
+		get_viewport().gui_cancel_drag()
+		recipe_book.open()
+	recipe_book.visible = open
+	station.visible = not open
+
+
+## Saved at once, so not even quitting loses it. The bag isn't in the save, only what is safe.
+func _on_page_read(id: String) -> void:
+	SaveFile.store(run, save_path, not run.in_dungeon)
+	var first := run.cooking.pages.size() == 1
+	say("%s %s%s" % ["A torn page of the First Cookbook!" if first else "A torn page!", run.cooking.page_text(id), "\nCook it at the hearth to mend the page. What's left of the book is there." if first else ""])
 
 
 ## Closing it grows a new dungeon if something changed.

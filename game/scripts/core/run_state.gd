@@ -10,6 +10,7 @@ const Cooking := preload("res://scripts/core/cooking.gd")
 const ALL_OPEN := 99
 
 signal loadout_changed
+signal page_read(id: String)
 
 var cooking := Cooking.new()
 var in_dungeon := false
@@ -30,6 +31,8 @@ var second_wind_used := false
 var has_walked := false  # the first thing the first night teaches, once per visit
 var nights := ALL_OPEN  # runs behind you, which open the kitchen up at the start of a game
 var fed: Array[String] = []  # ingredients given along with it
+var favor := {}  # what someone in the kitchen wants for a rumor: {"guest", "ingredient"}, or {}
+var rumor := false  # someone saw a page behind the left door, so there will be one
 
 
 func _init() -> void:
@@ -67,6 +70,65 @@ func end_night() -> Array[String]:
 	var opened: Array[String] = []
 	opened.assign(Data.opening.open_after.keys().filter(func(what: String) -> bool: return is_open(what) and what not in before))
 	return opened
+
+
+## Yours at once, even if you don't make it home.
+func read_page(id: String) -> void:
+	cooking.read_page(id)
+	page_read.emit(id)
+
+
+## The recipe whose page is in the next dungeon, or "". You never know, unless someone saw it.
+func hidden_page(rng: RandomNumberGenerator) -> String:
+	var left := cooking.untold()
+	if left.is_empty() or not is_open("guests"):
+		return ""
+	var percent: float = Data.balance.pages.percent + Data.balance.pages.percent_per_level * int(planted.get("level", 0))
+	return left[rng.randi() % left.size()] if rumor or rng.randf() * 100.0 < percent else ""
+
+
+## After a run, one of the guests may want something that only enemies drop.
+func ask_favor(rng: RandomNumberGenerator) -> void:
+	if not favor.is_empty() or not is_open("guests") or rumor or cooking.untold().is_empty():
+		return
+	var wanted: Array[String] = favor_ingredients()
+	var guests: Array = Data.balance.pages.guests
+	favor = {"guest": guests[rng.randi() % guests.size()], "ingredient": wanted[rng.randi() % wanted.size()]}
+
+
+static func favor_ingredients() -> Array[String]:
+	var ids: Array[String] = []
+	for biome: Dictionary in Data.biomes.values():
+		for kind: String in biome.enemies:
+			var id: String = Data.balance.enemies[kind].ingredient
+			if Data.ingredients[id].get("found_only", false) and id not in ids:
+				ids.append(id)
+	return ids
+
+
+## Whether this guest is waiting for something.
+func wants(guest: String) -> bool:
+	return favor.get("guest", "") == guest and not cooking.untold().is_empty()
+
+
+func favor_count() -> int:
+	var amount := 0
+	for quality: int in [1, 2, 3]:
+		amount += cooking.count(Data.make_item(favor.ingredient, quality))
+	return amount
+
+
+## Hands over the plainest ones you have. They tell you about a page for it. Returns whether you had enough.
+func do_favor() -> bool:
+	if favor_count() < int(Data.balance.pages.favor_count):
+		return false
+	var left := int(Data.balance.pages.favor_count)
+	for quality: int in [1, 2, 3]:
+		while left > 0 and cooking.remove(Data.make_item(favor.ingredient, quality)):
+			left -= 1
+	favor = {}
+	rumor = true
+	return true
 
 
 func _fill_pantry() -> void:

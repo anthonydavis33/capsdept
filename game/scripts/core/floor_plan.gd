@@ -7,7 +7,7 @@ const Stew := preload("res://scripts/core/stew.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
-enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE, MINIBOSS, BOSS }
+enum Kind { KITCHEN, PRACTICE, FIGHT, SAFE, MINIBOSS, BOSS, PAGE }
 
 const HOME := Vector2i.ZERO  # the kitchen
 const PRACTICE_CELL := Vector2i.RIGHT
@@ -31,6 +31,7 @@ class RoomInfo:
 	var refilled := false  # enemies came back, and they drop less
 	var stew: Stew  # safe rooms only
 	var staged := {}  # what is set up by hand in here, see opening.json
+	var recipe := ""  # whose torn page is guarded in here
 	var drops: Array[Dictionary] = []  # what was left on the floor: {"item", "position"}
 
 	## Behind a door with a skull.
@@ -130,6 +131,34 @@ static func with_dungeon(rng: RandomNumberGenerator, from_spore: Dictionary = {}
 	return null
 
 
+## Somewhere off the way to the safe rooms, and it looks like any other room until you're in it. At a
+## dead end if possible. Returns false if there is no such room.
+func hide_page(rng: RandomNumberGenerator, recipe: String) -> bool:
+	var on_way: Array[Vector2i] = [ENTRANCE]
+	for cell in dungeon_cells():
+		if rooms[cell].kind == Kind.SAFE:
+			on_way.append_array(way_to(cell))
+	var best: Array[Vector2i] = []
+	var best_score := -1
+	for cell in dungeon_cells():
+		if rooms[cell].kind != Kind.FIGHT or rooms[cell].elite or cell in on_way:
+			continue
+		var score := int(rooms[cell].depth >= int(Data.balance.floor.elite_min_depth)) * 2 + int(rooms[cell].doors.size() == 1)
+		if score > best_score:
+			best_score = score
+			best.clear()
+		if score == best_score:
+			best.append(cell)
+	if best.is_empty():
+		return false
+	var place := rooms[best[rng.randi() % best.size()]]
+	place.kind = Kind.PAGE
+	place.recipe = recipe
+	place.layout = "open"
+	place.map = ""
+	return true
+
+
 ## So the same rooms can be given out again.
 func _forget_places() -> void:
 	rules.favored = ""
@@ -169,7 +198,7 @@ func beat_every_miniboss() -> bool:
 
 
 func dungeon_cells() -> Array[Vector2i]:
-	return rooms.keys().filter(func(cell: Vector2i) -> bool: return rooms[cell].kind in [Kind.FIGHT, Kind.SAFE, Kind.MINIBOSS])
+	return rooms.keys().filter(func(cell: Vector2i) -> bool: return rooms[cell].kind in [Kind.FIGHT, Kind.SAFE, Kind.MINIBOSS, Kind.PAGE])
 
 
 func biome_cells(biome: String) -> Array[Vector2i]:

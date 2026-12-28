@@ -7,6 +7,7 @@ const Data := preload("res://scripts/core/data.gd")
 const Pad := preload("res://scripts/game/pad.gd")
 const Player := preload("res://scripts/game/player.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
+const TornPage := preload("res://scripts/game/torn_page.gd")
 const KEYS := {
 	"move_up": ["W", Vector2(0, -34)], "move_left": ["A", Vector2(-34, 0)],
 	"move_down": ["S", Vector2.ZERO], "move_right": ["D", Vector2(34, 0)],
@@ -82,7 +83,7 @@ func _is_met(what: String) -> bool:
 			_had_company = _had_company or room.enemies.size() > 1
 			return _had_company and room.enemies.size() == 1
 		"picked_up":
-			return not room.get_children().any(func(node: Node) -> bool: return node is Pickup)
+			return not room.get_children().any(func(node: Node) -> bool: return node is Pickup or node is TornPage)
 		"map":
 			return Input.is_action_pressed("map")
 		"way_out":

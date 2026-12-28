@@ -8,6 +8,8 @@ const COLOR := Color(0.55, 0.75, 1.6, 0.6)
 const FADE_SECONDS := 0.4
 const GHOSTS := "ghosts"
 
+var power: float = Data.twists.forms.ghost.damage
+var is_echo := false  # only repeats one attack, and has no moment
 var _attacks: Node
 var _left: float
 var _waiting: Array[Dictionary] = []  # attacks to copy: {"dish", "goal", "wait"}
@@ -26,19 +28,21 @@ func setup(attacks: Node, player: Fighter, seconds: float) -> void:
 
 
 func _ready() -> void:
-	add_to_group(GHOSTS)
+	if not is_echo:
+		add_to_group(GHOSTS)
 	add_to_group("shots")  # cleared along with them
 
 
-func copy(dish: String, goal: Vector2) -> void:
-	_waiting.append({"dish": dish, "goal": goal, "wait": float(Data.twists.forms.ghost.delay)})
+func copy(dish: String, goal: Vector2, wait: float = Data.twists.forms.ghost.delay) -> void:
+	_waiting.append({"dish": dish, "goal": goal, "wait": wait})
 
 
 func _physics_process(delta: float) -> void:
 	_left -= delta
 	if _left <= 0.0:
 		queue_free()
-		_attacks.flavors.ghost_faded(self)
+		if not is_echo:
+			_attacks.flavors.ghost_faded(self)
 		return
 	_sprite.modulate.a = COLOR.a * minf(_left / FADE_SECONDS, 1.0)
 	for attack in _waiting:
@@ -47,4 +51,4 @@ func _physics_process(delta: float) -> void:
 		var attack: Dictionary = _waiting.pop_front()
 		var aim := global_position.direction_to(attack.goal)
 		_sprite.frame = Fighter.direction_frame(aim)
-		_attacks.use(attack.dish, self, aim, attack.goal, Data.twists.forms.ghost.damage)
+		_attacks.use(attack.dish, self, aim, attack.goal, power)

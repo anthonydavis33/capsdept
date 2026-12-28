@@ -19,6 +19,10 @@ const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const Mycelium := preload("res://scripts/game/mycelium.gd")
 const SporePickup := preload("res://scripts/game/spore_pickup.gd")
+const TornPage := preload("res://scripts/game/torn_page.gd")
+const Scraps := preload("res://scripts/game/scraps.gd")
+const Guardian := preload("res://scripts/game/guardian.gd")
+const Homely := preload("res://scripts/game/homely.gd")
 const Bomb := preload("res://scripts/game/bomb.gd")
 const Chalk := preload("res://scripts/game/chalk.gd")
 const GrownArt := preload("res://scripts/game/grown_art.gd")
@@ -49,6 +53,7 @@ const ENEMY_SCENES := {
 	"macaron": preload("res://scenes/macaron.tscn"),
 	"cake_queen": preload("res://scenes/cake_queen.tscn"),
 	"macaron_twin": preload("res://scenes/macaron.tscn"),
+	"guardian": preload("res://scenes/guardian.tscn"),
 	"critic": preload("res://scenes/critic.tscn"), "plate": preload("res://scenes/plate.tscn"),
 	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
 	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
@@ -57,6 +62,8 @@ const Miniboss := preload("res://scripts/game/miniboss.gd")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 const SPORE_SCENE := preload("res://scenes/spore_pickup.tscn")
+const PAGE_SCENE := preload("res://scenes/torn_page.tscn")
+const GREY := Color(0.62, 0.6, 0.72)  # where a page keeps the world from remembering itself
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
 const PUFFBALL := preload("res://art/effects/puffball.png")
 const BLAST_WARNING := Color(1.0, 0.35, 0.1, 0.35)
@@ -98,6 +105,7 @@ var _grid := AStarGrid2D.new()
 var _cell: Vector2i  # on the floor plan
 var floor_box := Rect2(-18.5 * 32.0, -9.5 * 32.0, 37 * 32.0, 19 * 32.0)  # inside its walls
 var _art: RoomArt
+var _scraps: Scraps  # all over this room, while its page is torn
 var rims: Dictionary[Vector2i, bool] = {}  # edges of high ground: nobody walks there, shots fly over
 var high: Dictionary[Vector2i, bool] = {}
 var stairs: Dictionary[Vector2i, bool] = {}
@@ -168,15 +176,53 @@ func _ready() -> void:
 	for drop in info.drops:
 		if drop.has("spore"):
 			_add_spore(drop.spore, drop.position)
+		elif drop.has("page"):
+			_add_page(drop.page, drop.position)
 		elif drop.has("weapon"):
 			add_weapon(drop.weapon, drop.position)
 		else:
 			_add_pickup(drop.item, drop.position)
 	info.drops.clear()
+	_scatter_scraps()
 	if info.staged.has("steps"):
 		_teach(info.staged.steps)
 	if info.kind == FloorPlan.Kind.KITCHEN:
+		var homely := Homely.new()
+		homely.setup(run.cooking)
+		add_child(homely)
 		_show_what_is_open()
+
+
+## Behind which door a page is, you can see from the scraps in front of it.
+func _scatter_scraps() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_cell)
+	for side in info.doors:
+		var next: FloorPlan.RoomInfo = _plan.rooms.get(_cell + side)
+		if next != null and next.kind == FloorPlan.Kind.PAGE and not next.cleared:
+			var few := Scraps.new()
+			few.by_door(to_local(centre_of(side * (HALF - Vector2i.ONE))), side, rng)
+			add_child(few)
+	if info.kind != FloorPlan.Kind.PAGE or info.cleared:
+		return
+	var spots: Array[Vector2] = []
+	for cell in floor_cells():
+		spots.append(to_local(centre_of(cell)))
+	_scraps = Scraps.new()
+	_scraps.all_over(spots, rng)
+	add_child(_scraps)
+	_paint_all(GREY)
+
+
+func _paint_all(paint: Color) -> void:
+	for thing: Node2D in [_art] + _art.props:
+		thing.modulate = paint
+
+
+## The page is whole enough to read, and the room remembers its colors.
+func _wake_up(spot: Vector2) -> void:
+	_scraps.gather(spot)
+	create_tween().tween_method(_paint_all, GREY, Color.WHITE, 1.2)
 
 
 func _teach(lessons: Array) -> void:
@@ -235,6 +281,8 @@ func enter(who: Player) -> void:
 		_spawn_minibosses()
 	elif info.kind == FloorPlan.Kind.BOSS:
 		_spawn_critic()
+	elif info.kind == FloorPlan.Kind.PAGE and not info.cleared:
+		_wake_later(spawn_enemy("guardian:" + info.recipe, Vector2.ZERO, _health_factor()))
 	elif not info.cleared and info.staged.has("enemies"):
 		for one: Dictionary in info.staged.enemies:
 			spawn_enemy(one.kind, Vector2(one.x, one.y) * Data.TILE_PIXELS, _health_factor()).asleep = Data.balance.floor.wake_seconds
@@ -348,6 +396,8 @@ func leave() -> void:
 			info.drops.append({"item": node.item, "position": node.position})
 		elif node is SporePickup and not node.is_queued_for_deletion():
 			info.drops.append({"spore": node.spore, "position": node.position})
+		elif node is TornPage and not node.is_queued_for_deletion():
+			info.drops.append({"page": node.recipe, "position": node.position})
 		elif node is WeaponDrop:
 			info.drops.append({"weapon": node.weapon, "position": node.position})
 
@@ -381,15 +431,16 @@ func next_practice_enemy() -> String:
 	return stats.name
 
 
-## Minibosses and the boss take turns too. Returns the name.
+## Minibosses, the boss and the guardians take turns too. Returns the name.
 func next_practice_miniboss() -> String:
 	set_enemies(false)
 	enemies_on = true
 	var kinds := EnemyGroup.minibosses() + ([Data.balance.boss.kind] as Array[String])
+	kinds.append_array(Data.twists.recipes.keys().map(func(id: String) -> String: return "guardian:" + id))
 	var kind := kinds[_miniboss_turn % kinds.size()]
 	_miniboss_turn += 1
 	spawn_enemy(kind, Vector2(6, 3) * Data.TILE_PIXELS, 1.0).asleep = Data.balance.floor.miniboss_wakes
-	return Data.balance.enemies[kind].name
+	return "the guardian of " + Data.twists.recipes[kind.get_slice(":", 1)].name if kind.begins_with("guardian") else Data.balance.enemies[kind].name
 
 
 ## Turning enemies off in practice removes the current ones.
@@ -438,7 +489,7 @@ func _spawn_group() -> void:
 
 func _health_factor() -> float:
 	var limits: Dictionary = Data.balance.floor
-	return rules.health * (1.0 + info.depth * (limits.miniboss_health_per_room if info.kind == FloorPlan.Kind.MINIBOSS else limits.health_per_room))
+	return rules.health * (1.0 + info.depth * (limits.miniboss_health_per_room if info.kind in [FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.PAGE] else limits.health_per_room))
 
 
 ## Enemies hit harder the further from the kitchen they are, up to a point. The Critic's numbers
@@ -451,9 +502,9 @@ func _damage_factor() -> float:
 
 
 func spawn_enemy(kind: String, spot: Vector2, health_factor: float) -> Enemy:
-	var enemy: Enemy = ENEMY_SCENES[kind].instantiate()
+	var enemy: Enemy = ENEMY_SCENES[kind.get_slice(":", 0)].instantiate()
 	enemy.setup(kind, health_factor, info.elite)
-	if info.kind in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.BOSS]:
+	if info.kind in [FloorPlan.Kind.FIGHT, FloorPlan.Kind.MINIBOSS, FloorPlan.Kind.BOSS, FloorPlan.Kind.PAGE]:
 		enemy.toughen(rules.damage * _damage_factor(), rules.quick)
 	enemy.position = spot
 	enemy.target = player
@@ -514,6 +565,7 @@ func _on_enemy_left(enemy: Enemy) -> void:
 	elif enemies.is_empty() and not info.cleared:
 		_clear()
 		_drop_spore(cell_at(enemy.global_position))
+		_drop_page(cell_at(enemy.global_position))
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
@@ -533,11 +585,12 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	if enemies.is_empty() and not info.cleared:
 		_clear()
 		_drop_spore(cell_at(enemy.global_position))
+		_drop_page(cell_at(enemy.global_position))
 
 
 func _drop_loot(cell: Vector2i, own: String) -> void:
 	var less: bool = info.refilled and "restless" not in rules.mods
-	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if less else Loot.roll(_rng, info.depth, own, info.is_dangerous(), info.biome, rules)
+	var items := Loot.roll_refilled(_rng, info.depth, own, info.elite) if less else Loot.roll(_rng, info.depth, own, info.is_dangerous() or info.kind == FloorPlan.Kind.PAGE, info.biome, rules)
 	var rare := "" if less else Loot.roll_rare(_rng, info.depth, rules, "miniboss" if info.kind == FloorPlan.Kind.MINIBOSS else "elite" if info.elite else "enemy")
 	if rare != "":
 		items.append(rare)
@@ -564,6 +617,23 @@ func _drop_spore(cell: Vector2i) -> void:
 	elif not info.elite or _rng.randf() * 100.0 >= rules.elite_spores:
 		return
 	_add_spore(Spore.make(_rng, level), to_local(centre_of(_free_tile_near(cell))))
+
+
+## What a guardian kept. Beetrice has the very first one.
+func _drop_page(cell: Vector2i) -> void:
+	var spot := to_local(centre_of(_free_tile_near(cell)))
+	if info.kind == FloorPlan.Kind.PAGE:
+		_add_page(info.recipe, spot)
+		_wake_up(spot)
+	elif _plan.is_first_night and info.kind == FloorPlan.Kind.MINIBOSS and Data.opening.page in run.cooking.untold():
+		_add_page(Data.opening.page, spot)
+
+
+func _add_page(recipe: String, spot: Vector2) -> void:
+	var page: TornPage = PAGE_SCENE.instantiate()
+	page.setup(run, recipe)
+	page.position = spot
+	add_child(page)
 
 
 func _add_spore(spore: Dictionary, spot: Vector2) -> void:
@@ -650,7 +720,7 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS]:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
-		if node is WeaponDrop or node is SporePickup or (node is Pickup and node.count > 0):
+		if node is WeaponDrop or node is SporePickup or node is TornPage or (node is Pickup and node.count > 0):
 			taken.append(cell_at(node.global_position))
 	var queue: Array[Vector2i] = [start]
 	for cell in queue:

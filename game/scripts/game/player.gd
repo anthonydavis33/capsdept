@@ -21,6 +21,7 @@ const BLINK_SECONDS := 0.06
 const SWING_ARC := 1.2  # radians to each side
 const SECONDARY_SHOWN := 0.25
 const HAND := Vector2(0, -17)  # only where the weapon is drawn, not where shots start
+const FLING_SECONDS := 0.18
 const BUBBLE_MIDDLE := Vector2(0, -20)
 const BACKWARDS := -0.35  # aiming this much away from where you go
 const CHEST := Attacks.CHEST
@@ -30,6 +31,8 @@ const SAVED_SECONDS := 1.5  # nothing can hurt you after a second wind
 const BUFFER_SECONDS := 0.2
 const HELD_COLOR := Color(1.0, 0.75, 0.35)
 const RUSH_COLOR := Color(1.25, 1.1, 1.3)
+const TOAST := Color(1.0, 0.6, 0.2)  # the attacks a Hot Toddy has left
+const SHELL := Color(1.0, 0.72, 0.3)
 const TILT := 0.35  # of the right stick, less is nothing
 const SIGHT := 58.0  # where the mark is that shows where you aim
 const SIGHT_COLOR := Color(1.0, 0.95, 0.7, 0.8)
@@ -50,10 +53,18 @@ var _secondary_wait := 0.0
 var _swing_shown := 0.0
 var _secondary_shown := 0.0  # it's in hand for a moment after using it
 var _pulled := Vector2.ZERO
+var _flung := Vector2.ZERO
+var _flung_left := 0.0
 var _held_left := 0.0  # something holds on to you
 var _hold_safe := 0.0  # before anything can again
 var rush_left := 0.0  # seconds of being faster, from sugar
 var _rush_speed := 1.0
+var _hurry_left := 0.0  # seconds of attacking faster, in a hot pan
+var _hurry_speed := 1.0
+var _strides := false  # fast since a dash, until you attack, from Trail Mix
+var _twice := 0  # attacks that happen twice, from Hot Toddy
+var shell_left := 0.0  # seconds that sugar is around you, from Crème Brûlée
+var _shell_wait := 0.0  # until there can be sugar again after it broke
 var _charge_left := 0.0
 var _charge_velocity := Vector2.ZERO
 var _charge_touched: Array[Node2D] = []
@@ -104,6 +115,16 @@ func pull(way: Vector2) -> void:
 	_pulled = way
 
 
+## Throws the player this far, unless a dash is keeping them safe. Hits alone never move them.
+## Returns whether it worked.
+func fling(way: Vector2) -> bool:
+	if _safe_left > 0.0 or vitals.is_dead():
+		return false
+	_flung = way / FLING_SECONDS
+	_flung_left = FLING_SECONDS
+	return true
+
+
 ## Can't walk for a while, unless a dash or a charge gets you free. Returns whether it worked.
 func hold(seconds: float) -> bool:
 	if _safe_left > 0.0 or _hurt_safe > 0.0 or _hold_safe > 0.0 or _dash_left > 0.0 or vitals.is_dead():
@@ -116,6 +137,21 @@ func hold(seconds: float) -> bool:
 func rush(seconds: float, speed: float) -> void:
 	rush_left = maxf(rush_left, seconds)
 	_rush_speed = speed
+
+
+func hurry(seconds: float, speed: float) -> void:
+	_hurry_left = seconds
+	_hurry_speed = speed
+
+
+func is_hurried() -> bool:
+	return _hurry_left > 0.0
+
+
+## How much faster than normal you walk.
+func _haste() -> float:
+	var faster := _rush_speed if rush_left > 0.0 else 1.0
+	return maxf(faster, Data.twists.recipes.trail_mix.speed) if _strides else faster
 
 
 func let_go() -> void:
@@ -144,6 +180,10 @@ func _apply_meal() -> void:
 func _on_eaten() -> void:
 	_apply_meal()
 	vitals.shield = 0.0
+	shell_left = 0.0
+	_shell_wait = 0.0
+	_strides = false
+	_twice = 0
 	start_room()
 
 
@@ -185,8 +225,13 @@ func _physics_process(delta: float) -> void:
 	if vitals.is_dead():
 		return
 	run.tick(delta)
-	_reload = maxf(_reload - delta, 0.0)
-	_secondary_wait = maxf(_secondary_wait - delta, 0.0)
+	_hurry_left = maxf(_hurry_left - delta, 0.0)
+	var pace := delta * (_hurry_speed if is_hurried() else 1.0)
+	_reload = maxf(_reload - pace, 0.0)
+	_secondary_wait = maxf(_secondary_wait - pace, 0.0)
+	shell_left = maxf(shell_left - delta, 0.0)
+	_shell_wait = maxf(_shell_wait - delta, 0.0)
+	_strides = _strides and run.cooking.has_mix("side", "trail_mix")
 	_secondary_shown = maxf(_secondary_shown - delta, 0.0)
 	_swing_shown = maxf(_swing_shown - delta, 0.0)
 	_ready_shown = maxf(_ready_shown - delta, 0.0)
@@ -205,10 +250,13 @@ func _physics_process(delta: float) -> void:
 	facing = aim_direction
 	if _pressed.has("dodge") and dodge_wait <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
-	velocity = direction * Data.pixels(run.stat("move_speed")) * (_rush_speed if rush_left > 0.0 else 1.0) + _pulled
+	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() + _pulled
 	_pulled = Vector2.ZERO
 	if is_held():
 		velocity = Vector2.ZERO
+	if _flung_left > 0.0:
+		_flung_left -= delta
+		velocity = _flung
 	if _charge_left > 0.0:
 		velocity = _charge_velocity
 	if _dash_left > 0.0:
@@ -241,12 +289,12 @@ func _physics_process(delta: float) -> void:
 	if _wants("attack") and _reload <= 0.0:
 		_reload = run.weapon(PRIMARY).interval
 		_pressed.erase("attack")
-		_use(PRIMARY)
+		_attack(PRIMARY)
 	if _wants("secondary") and _secondary_wait <= 0.0 and not is_instance_valid(_lid):
 		_secondary_wait = run.weapon(SECONDARY).interval
 		_secondary_shown = SECONDARY_SHOWN
 		_pressed.erase("secondary")
-		_use(SECONDARY)
+		_attack(SECONDARY)
 	if _pressed.erase("potion"):
 		_drink()
 	for action: String in _pressed.keys():
@@ -259,7 +307,7 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = SAFE_COLOR
 	elif is_held():
 		sprite.modulate = HELD_COLOR
-	elif rush_left > 0.0 and _flash <= 0.0:
+	elif _haste() > 1.0 and _flash <= 0.0:
 		sprite.modulate = RUSH_COLOR
 	elif _hurt_safe > 0.0 and fmod(_hurt_safe, BLINK_SECONDS * 2.0) < BLINK_SECONDS:
 		sprite.modulate.a = 0.35
@@ -311,8 +359,31 @@ func _draw() -> void:
 		draw_polyline([Vector2(-5, -6), Vector2(2, 0), Vector2(-5, 6)], Color(0, 0, 0, 0.6), 5.0)
 		draw_polyline([Vector2(-5, -6), Vector2(2, 0), Vector2(-5, 6)], SIGHT_COLOR, 2.0)
 		draw_set_transform(Vector2.ZERO)
+	for i in _twice:
+		var spot := Vector2((i - (_twice - 1) / 2.0) * 9.0, 25.0 + sin(Time.get_ticks_msec() / 150.0 + i))
+		draw_colored_polygon([spot + Vector2(0, -5), spot + Vector2(4, 0), spot + Vector2(0, 5), spot + Vector2(-4, 0)], Color(0.2, 0.06, 0.02, 0.8))
+		draw_colored_polygon([spot + Vector2(0, -3), spot + Vector2(2.5, 0), spot + Vector2(0, 3), spot + Vector2(-2.5, 0)], TOAST)
+	if shell_left > 0.0:
+		_draw_shell()
 	for i in blocks:
 		draw_arc(BUBBLE_MIDDLE, 34.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
+
+
+## Facets of burnt sugar. They flicker just before they're gone.
+func _draw_shell() -> void:
+	var seen := 1.0 if shell_left > 0.7 or fmod(shell_left, 0.2) > 0.1 else 0.35
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for i in 9:
+		var way := Vector2.from_angle(TAU * i / 8.0 + PI / 8.0)
+		outer.append(BUBBLE_MIDDLE + way * Vector2(31, 41))
+		inner.append(BUBBLE_MIDDLE + way * Vector2(22, 30))
+	draw_colored_polygon(outer.slice(0, 8), Color(SHELL, 0.3 * seen))
+	for i in 8:
+		draw_line(outer[i], inner[i], Color(SHELL, 0.55 * seen), 1.5)
+	draw_polyline(inner, Color(SHELL, 0.4 * seen), 1.5)
+	draw_polyline(outer, Color(SHELL.darkened(0.45), seen), 5.0)
+	draw_polyline(outer, Color(SHELL.lightened(0.35), seen), 2.0)
 
 
 func _wants(action: String) -> bool:
@@ -369,6 +440,22 @@ func _show_weapon() -> void:
 		held.rotation += lerpf(SWING_ARC, -SWING_ARC, _swing_shown / SWING_SHOWN)
 
 
+## One you asked for, unlike the shots of a dash.
+func _attack(dish: String) -> void:
+	_strides = false
+	_use(dish)
+	if _twice <= 0:
+		return
+	_twice -= 1
+	var rules: Dictionary = Data.twists.recipes.hot_toddy
+	var echo := Ghost.new()
+	echo.is_echo = true
+	echo.power = rules.power
+	echo.setup(attacks, self, rules.seconds)
+	echo.copy(dish, _goal(), rules.delay)
+	get_parent().add_child(echo)
+
+
 func _use(dish: String) -> void:
 	var weapon := run.weapon(dish)
 	if weapon.kind == "swing":
@@ -418,6 +505,9 @@ func _dodge(direction: Vector2) -> void:
 	if ghost_seconds > 0.0:
 		_leave_ghost(ghost_seconds)
 	attacks.flavors.dashed(direction)
+	_strides = run.cooking.has_mix("side", "trail_mix")
+	if run.cooking.has_mix("dessert", "creme_brulee") and _shell_wait <= 0.0:
+		shell_left = Data.twists.recipes.creme_brulee.seconds
 
 
 ## The oldest one goes if there are too many.
@@ -452,10 +542,13 @@ func _touch_enemies() -> void:
 
 ## Does nothing, and keeps the potion, if it would be wasted.
 func _drink() -> void:
-	var useful := vitals.health < vitals.max_health or run.stat("potion_shield") > vitals.shield or not run.cooking.effects("drink").is_empty()
+	var twice := run.cooking.has_mix("drink", "hot_toddy")
+	var useful := twice or vitals.health < vitals.max_health or run.stat("potion_shield") > vitals.shield or not run.cooking.effects("drink").is_empty()
 	if useful and run.use_potion():
 		vitals.heal(run.stat("potion_heal"))
 		vitals.shield = maxf(vitals.shield, run.stat("potion_shield"))
+		if twice:
+			_twice = int(Data.twists.recipes.hot_toddy.attacks)
 
 
 func take_hit(hit: Hit) -> float:
@@ -463,6 +556,11 @@ func take_hit(hit: Hit) -> float:
 		return 0.0
 	if hit.damage > 0.0:
 		_hurt_safe = _stats.hurt_safe_seconds
+		if shell_left > 0.0:
+			shell_left = 0.0
+			_shell_wait = Data.twists.recipes.creme_brulee.again
+			attacks.flavors.shatter()
+			return 0.0
 		if blocks > 0:
 			blocks -= 1
 			Feel.sound("block")

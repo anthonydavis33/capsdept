@@ -6,6 +6,7 @@ const Fighter := preload("res://scripts/game/fighter.gd")
 const SCALE := 0.75
 const WOBBLE_SECONDS := 0.35
 
+var prey: Node2D  # goes off when this steps on it, instead of an enemy
 var _seconds: float  # until it hatches, or a puffball is gone
 var _step_radius: float  # 0 for an egg
 var _arms_after: float
@@ -42,8 +43,8 @@ func _physics_process(delta: float) -> void:
 	if _time >= _seconds:
 		queue_free()
 	elif _time >= _arms_after:
-		for enemy: Node2D in get_tree().get_nodes_in_group("enemies"):
-			if enemy.collision_layer & Fighter.ENEMY_LAYER and global_position.distance_to(enemy.global_position) <= _step_radius:
+		for enemy: Node2D in (get_tree().get_nodes_in_group("enemies") if prey == null else [prey]):
+			if (enemy == prey or enemy.collision_layer & Fighter.ENEMY_LAYER) and global_position.distance_to(enemy.global_position) <= _step_radius:
 				_finish()
 				return
 

@@ -339,6 +339,12 @@ func _check_fight(info: FloorPlan.RoomInfo) -> void:
 	if info.kind == FloorPlan.Kind.MINIBOSS:
 		await _check_miniboss(info)
 		return
+	if info.kind == FloorPlan.Kind.PAGE:
+		check(main.room.enemies.size() == 1 and main.room.enemies[0]._stats.has("look") and main.boss_bar.visible, "a guardian, alone")
+		await defeat_all()
+		check(info.cleared and not pickups().is_empty(), "it drops something")
+		await _collect()
+		return
 	var room := main.room
 	check(room.enemies.all(func(enemy: Node) -> bool: return Data.biomes[info.biome].enemies.any(func(kind: String) -> bool: return Data.balance.enemies[kind] == enemy._stats)), "only enemies from the " + info.biome)
 	check(room.enemies.size() >= (4 if info.elite else 3) and room.enemies.size() <= (9 if info.elite else 8), "has a group (%d)" % room.enemies.size())

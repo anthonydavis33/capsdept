@@ -10,7 +10,7 @@
 4. Extract and keep everything, or die and lose half.
 5. Try new combinations, and eventually fight the boss.
 
-There are no fixed recipes. Discovering combinations is the fun.
+You can cook anything that fits. Discovering combinations is the fun, and recipes are a bonus on top.
 
 ## Rules
 
@@ -68,10 +68,23 @@ There are no fixed recipes. Discovering combinations is the fun.
 - Flavors: Lemon leaves poison, along the way if it's heading somewhere. Vinegar leaves acid, and Chili blue fire. Honey sticks enemies and flies to the nearest other one. Pepper stings enemies and blows them away, each at most every 1.5 seconds. Onion sends out a ring of shots. Butter makes enemies fall and slide into walls, each at most every 2 seconds. Cheese ties enemies together so they share half the damage. Garlic leaves a cloud they run from. Carrot digs on to another enemy. Tomato rolls on through everyone in line. Salt makes the moment happen again, and hits a bit by itself. Captain's Calamari pulls enemies into a whirlpool. Baron's Wine makes them stagger into each other instead of attacking. Fish sticks spines in them, and every third one bursts. Bread sends out balls of dough that hop at the nearest enemy, and hit as one if they meet on the way. Prickly Pear grows cacti that prick and push. Paprika stings, which hurts 2 seconds later. Curry sends off a twister that carries enemies along. Cobra Pepper coils up, gathers everyone in it and burns them. Ginger also hits on your other side. Sugar makes you faster for a moment. Strawberry drops frosting that heals you a little, one at a time and only during a fight. Flour leaves a cloud that your next hit there blows up.
 - A form alone works plainly. In an attack, a flavor without a form only has its simple effect, such as burning.
 - In Dessert the moment is each dash, and in Side it is every few steps, so flavors always work there. Pepper in Dessert fires your primary instead. Egg in Dessert leaves a ghost that copies your attacks at half power, and flavors happen again when it fades.
-- Special mixes do something extra: Sticky Shell (Clam, Honey), Popcorn (Corn, Butter), Crab Melt (Crab, Cheese), Deviled Egg (Egg, Chili), Stink Garden (Mushroom, Garlic) and Chowder (Clam, Corn, Lemon).
 - What a flavor does never sets off another moment, and what a form leaves behind never leaves more behind, so nothing goes on forever. There are limits on how many patches, small shots and repeats exist at once.
 - They work with every weapon. Quality makes them go further, and the same one twice in a dish adds up, to a limit.
 - Lemon alone now poisons and Vinegar alone weakens, so they match their flavors.
+
+**Recipes** (numbers are first guesses, `recipes` in `twists.json`)
+- Twelve combinations do something found nowhere else. They always work, also if you stumble on one, and other ingredients may be in the dish too.
+- Six work in Main Dish and Appetizer: Sticky Shell (Clam, Honey: stuck enemies pull in the next one), Popcorn (Corn, Butter: explosions throw kernels), Crab Melt (Crab, Cheese: claws drag tied enemies together), Deviled Egg (Egg, Chili: fire imps), Stink Garden (Mushroom, Garlic: puffballs throw enemies into each other) and Chowder (Clam, Corn, Lemon: whoever dies in the poison explodes).
+- Six need three ingredients in one dish. Main Dish: Bouillabaisse (Clam, Fish, Garlic: each bounce sends out a wave that carries enemies along) and Carbonara (Egg, Flour, Cheese: each hatching pulls everyone near together). Appetizer: Shakshuka (Egg, Tomato, Paprika: kills leave a hot pan, and standing in it you attack 60% faster). Dessert: Crème Brûlée (Egg, Sugar, Chili: a dash puts sugar around you for 3 seconds, which takes one hit and shatters, then not again for 8 seconds). Side: Trail Mix (Almond, Salt, Paprika: after a dash you stay 35% faster until you attack). Drink: Hot Toddy (Lemon, Ginger, Honey: your next five attacks happen twice, the second time at 60%).
+- The story behind them is in [story.md](story.md): recipes are torn pages of the First Cookbook. More recipes are planned in [recipe-plan.md](recipe-plan.md).
+- A **torn page** tells you about one you don't know: its name, its dish, and all but one ingredient, with a riddle about the last one. It never says what the recipe does. You read it when you touch it, and it's saved at once, so dying or quitting doesn't lose it. Cooking the dish mends the page.
+- **Page rooms:** a dungeon has a torn page in 40% of runs, and 4% more often per Spore level, from the third run on and until you have them all. It's in a room off the way to the safe rooms. The map shows it as any other room, but scraps of paper lie in front of its door. Inside everything is dark and grey until its guardian is beaten.
+- **Guardians:** the page has taken the shape of an enemy and fights with its own recipe, so you see what it does before you can read it. 600 health, growing with depth like a miniboss, and faster below half. Every attack is shown first. After every third one it's tired for two seconds and takes half more damage. What it threw or left goes with it. It drops an ingredient of its recipe, never the missing one. If you lose, the page can turn up again in a later run.
+- The first page is Beetrice's on the first night, always Deviled Egg, because an egg is on the shelf after it. No other miniboss has one.
+- After a run, one of the guests may want 2 of an ingredient that only enemies drop. It's shown above their head. For it they tell you a rumor: there is surely a page in the next dungeon, but not where. They wait until you bring it, and take the plainest ones you have.
+- The book opens from the cooking station: three chapters of four pages, each empty, torn, or mended. A whole chapter tells a piece of the story. The station also shows the riddles for the dish you're working on, and the map screen lists pages to mend.
+- Every mended page brings something back to the kitchen for good, like flowers or bread. Light falls on the things of a whole chapter.
+- Only guardians can throw the player around. A dash protects from that as well.
 
 **Reactions**
 - Need all their tags in one dish, nothing that blocks them, and at least two slotted items that take part. Two Garlics count, one doesn't.
@@ -83,7 +96,7 @@ There are no fixed recipes. Discovering combinations is the fun.
 **Discovery**
 - The station shows "???" until you've eaten that ingredient in that dish. Any quality counts.
 - The combo cards list every way you know to set off a reaction or mix you've found, using only ingredients you've eaten in that dish, best quality first. Those you can cook come first, and the others say what is missing.
-- Whether an ingredient brings a form or a flavor is always shown, even if you have never eaten it. If a form and a flavor would meet in a dish for the first time, the station says "new with Clam" and what it does. Special mixes and reactions stay secret.
+- Whether an ingredient brings a form or a flavor is always shown, even if you have never eaten it. If a form and a flavor would meet in a dish for the first time, the station says "new with Clam" and what it does. Recipes and reactions stay secret.
 - A reaction is only announced and shown once you've triggered it.
 
 **Ingredients from enemies** (their numbers are first guesses)
@@ -247,7 +260,6 @@ There are no fixed recipes. Discovering combinations is the fun.
 
 ## Not built yet
 
-- The recipe book.
 - The Mycelium under the kitchen, which wakes when the Critic is first beaten, and its Spores. Only the win is remembered so far.
 - Lemon and Vinegar in Drink should remove bad effects, but nothing puts any on the player yet. For now they only give the potion.
 

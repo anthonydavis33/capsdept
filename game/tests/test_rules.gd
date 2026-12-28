@@ -59,6 +59,7 @@ func _test_rest() -> void:
 	_test_weapons()
 	_test_vitals()
 	_test_twists()
+	_test_recipes()
 	_test_spores()
 	_test_spore_loot()
 	_test_rare()
@@ -683,9 +684,9 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 14 * 25 + 6, "356 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 14 * 25 + 12, "362 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
-		for dish: String in (["dessert"] if mix.begins_with("ghost/") else ["main_dish", "appetizer"]):
+		for dish: String in Data.mix_dishes(mix):
 			var c := Pantry.fill(RunState.new()).cooking
 			var combo := {"mix": mix, "dish": dish, "ingredients": Data.mix_ingredients(mix)}
 			for id: String in combo.ingredients:
@@ -715,6 +716,93 @@ func _test_twists() -> void:
 	check(c.new_mixes == (["ricochet/sticky", "sticky_shell"] as Array[String]), "found both (%s)" % [c.new_mixes])
 	check("each bounce sticks enemies for 1.4 s" in c.meal_lines()[0] and "Sticky Shell!" in c.meal_lines()[0], "text (%s)" % [c.meal_lines()])
 	check(Data.twist_value("ricochet", 20) == 6.0, "there's a limit")
+
+
+func _test_recipes() -> void:
+	var names := {}
+	for id: String in Data.twists.recipes:
+		var recipe: Dictionary = Data.twists.recipes[id]
+		names[recipe.name] = true
+		var ids := Data.mix_ingredients(id)
+		check(recipe.riddle_for in ids and recipe.riddle != "" and ids.size() in [2, 3], "%s has a riddle" % id)
+		check(not " " + str(Data.ingredients[recipe.riddle_for].name).to_lower() in " " + recipe.riddle.to_lower(), "that doesn't give it away")
+	check(names.size() == 12, "twelve recipes")
+	for id: String in RunState.favor_ingredients():
+		check(Data.biome_of(id) != "" and id not in Data.rare(), "%s can be found" % id)
+	# Every ingredient counts, and only in its own dish.
+	var c := Pantry.fill(RunState.new()).cooking
+	for id: String in ["egg", "flour", "cheese", "tomato", "paprika"]:
+		c.add(id + ":1", 5)
+	c.place("egg:1", "main_dish/protein/0")
+	c.place("cheese:1", "main_dish/extra/0")
+	c.eat()
+	check(not c.known_mixes.has("carbonara"), "not without flour")
+	for slot: String in ["protein/0:egg", "topping/0:tomato", "spice/0:paprika"]:
+		c.place(slot.get_slice(":", 1) + ":1", "main_dish/" + slot.get_slice(":", 0))
+	c.eat()
+	check(not c.known_mixes.has("shakshuka"), "not in another dish")
+	# A page: secret, then a riddle, then all of it.
+	check(c.page("carbonara").name == "???" and c.untold().has("carbonara"), "a secret")
+	c.read_page("carbonara")
+	var page := c.page("carbonara")
+	check(page.ingredients == (["", "flour", "cheese"] as Array[String]) and page.text == Data.twists.recipes.carbonara.riddle and not c.untold().has("carbonara"), "a riddle (%s)" % page)
+	check(c.told_recipes("main_dish") == (["carbonara"] as Array[String]) and c.told_recipes("dessert").is_empty(), "for its dish")
+	c.place("egg:1", "main_dish/protein/0")
+	c.place("cheese:1", "main_dish/extra/0")
+	c.place("flour:1", "main_dish/carb/0")
+	check(not "Carbonara" in str(c.story("main_dish")), "the station keeps the secret until you eat it")
+	c.eat()
+	page = c.page("carbonara")
+	check(page.is_known and page.ingredients[0] == "egg" and "pulls everyone" in page.text and c.told_recipes("main_dish").is_empty() and c.recipes_cooked() == 1, "cooked")
+	c.send_back("main_dish")
+	check(not c.has_mix("main_dish", "carbonara"), "nothing while it's sent back")
+	# Whether a dungeon has a page.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var run := Pantry.fill(RunState.new())
+	var often := func(level: int) -> int:
+		run.planted = {} if level == 0 else {"level": level, "mods": ["twin"]}
+		return range(1000).filter(func(_i: int) -> bool: return run.hidden_page(rng) != "").size()
+	var normal: int = often.call(0)
+	check(absi(normal - 400) < 60 and often.call(10) > 720, "you never know, but harder Spores have more (%d)" % normal)
+	run.planted = {}
+	run.rumor = true
+	check(often.call(0) == 1000, "a rumor is always true")
+	run.nights = 1
+	check(run.hidden_page(rng) == "", "not in the first runs")
+	run.nights = 5
+	run.ask_favor(rng)
+	check(run.favor.is_empty(), "one rumor at a time")
+	for id: String in Data.twists.recipes:
+		run.read_page(id)
+	run.rumor = false
+	run.ask_favor(rng)
+	check(run.hidden_page(rng) == "" and run.favor.is_empty(), "until you have them all")
+	# Where it is.
+	for i in 40:
+		var plan: FloorPlan = FloorPlan.with_dungeon(rng)
+		if not plan.hide_page(rng, "popcorn"):
+			check(plan.rooms.values().all(func(room: FloorPlan.RoomInfo) -> bool: return room.kind != FloorPlan.Kind.PAGE), "or none")
+			continue
+		var cells := plan.dungeon_cells().filter(func(cell: Vector2i) -> bool: return plan.rooms[cell].kind == FloorPlan.Kind.PAGE)
+		check(cells.size() == 1 and plan.dungeon_cells().size() == 18, "one room of the 18")
+		var place := plan.rooms[cells[0]]
+		check(place.recipe == "popcorn" and not place.cleared and not place.elite and cells[0] != FloorPlan.ENTRANCE, "that isn't something else already")
+		for cell in plan.dungeon_cells():
+			if plan.rooms[cell].kind == FloorPlan.Kind.SAFE:
+				check(cells[0] not in plan.way_to(cell), "you can go home without meeting it")
+	# The story and the guardians know all of them.
+	var told: Array = []
+	for chapter: Dictionary in Data.story.chapters:
+		told.append_array(chapter.recipes)
+	for list: Array in [told, Data.guardians.keys(), Data.story.brings.keys()]:
+		list.sort()
+		var all: Array = Data.twists.recipes.keys()
+		all.sort()
+		check(list == all, "every recipe, once (%s)" % [list])
+	for id: String in Data.guardians:
+		check(ResourceLoader.exists("res://art/characters/%s.png" % Data.guardians[id].look) and Data.ingredients.has(Data.guardians[id].drops), "%s has a look" % id)
+	check(Data.opening.page in told, "so does the first one")
 
 
 func _test_spores() -> void:

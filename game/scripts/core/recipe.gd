@@ -63,19 +63,24 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 		_add_grants(grants, Data.reactions[id].get("grants", []))
 	if dish == "drink":
 		_add_stats(stats, {"potion_charges": 1})
-	return {"stats": stats, "grants": grants, "forms": forms, "flavors": flavors, "mixes": mixes(forms, flavors),
+	return {"stats": stats, "grants": grants, "forms": forms, "flavors": flavors, "mixes": mixes(forms, flavors, dish, items),
 			"lasting": lasting, "reactions": fired}
 
 
-## Every form with every flavor in the same dish, and the special ones.
-static func mixes(forms: Dictionary, flavors: Dictionary) -> Array[String]:
+## Every form with every flavor in the same dish, and the recipes. Some of those need a form and
+## flavors, and the others need their exact ingredients in their own dish.
+static func mixes(forms: Dictionary, flavors: Dictionary, dish: String = "", items: Array[String] = []) -> Array[String]:
 	var found: Array[String] = []
 	for form: String in forms:
 		for flavor: String in flavors:
 			found.append(form + "/" + flavor)
-	for id: String in Data.twists.specials:
-		var special: Dictionary = Data.twists.specials[id]
-		if forms.has_all(special.forms) and flavors.has_all(special.flavors):
+	for id: String in Data.twists.recipes:
+		var recipe: Dictionary = Data.twists.recipes[id]
+		if recipe.has("forms"):
+			if forms.has_all(recipe.forms) and flavors.has_all(recipe.flavors):
+				found.append(id)
+		elif dish == recipe.dish and recipe.ingredients.all(func(needed: String) -> bool:
+				return items.any(func(item: String) -> bool: return item.get_slice(":", 0) == needed)):
 			found.append(id)
 	return found
 
@@ -108,8 +113,8 @@ static func describe(dish: String, sum: Dictionary, known_mixes: Dictionary) -> 
 		if not does.is_empty():
 			parts.append("%s %s" % [Data.twists.forms[form].moment, " and ".join(does)])
 	for mix: String in sum.mixes:
-		if known_mixes.has(mix) and Data.twists.specials.has(mix):
-			parts.append("%s!" % Data.twists.specials[mix].name)
+		if known_mixes.has(mix) and Data.twists.recipes.has(mix):
+			parts.append("%s!" % Data.twists.recipes[mix].name)
 	for id: String in sum.reactions:
 		parts.append("%s!" % Data.reactions[id].name)
 	return "no effect yet" if parts.is_empty() else ", ".join(parts)
