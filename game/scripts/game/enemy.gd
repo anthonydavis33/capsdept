@@ -51,6 +51,7 @@ var _tipsy_rules: Dictionary
 var _bump: Callable  # (enemy)
 var _bump_wait := 0.0
 var _quick := 1.0  # walks and gets ready for the next attack this much faster
+var _stunned_left := 0.0
 var _frozen_left := 0.0
 var _warm_left := 0.0  # can't freeze again yet
 var _slide_left := 0.0
@@ -149,6 +150,16 @@ func wither() -> void:
 
 func stick(seconds: float) -> void:
 	_stuck_left = maxf(_stuck_left, seconds)
+
+
+## Does nothing at all for a moment. An attack it was showing goes on after that.
+func stun(seconds: float) -> void:
+	asleep = maxf(asleep, seconds)
+	_stunned_left = maxf(_stunned_left, seconds)
+
+
+func is_stunned() -> bool:
+	return _stunned_left > 0.0
 
 
 func is_stuck() -> bool:
@@ -289,6 +300,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_chill(delta)
 	asleep = maxf(asleep - delta, 0.0)
+	_stunned_left = maxf(_stunned_left - delta, 0.0)
 	velocity = Vector2.ZERO
 	if asleep <= 0.0 and not is_frozen() and is_instance_valid(target):
 		var to_target := target.global_position - global_position

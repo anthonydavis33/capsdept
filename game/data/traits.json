@@ -1,0 +1,13 @@
+{
+	"mods": {"twin": "heirloom", "volatile": "smoked", "caffeinated": "dark_roast", "famine": "fermented", "restless": "leftover", "overgrown": "wild"},
+	"percent": [0, 1, 1.5, 2, 3, 4, 10, 14, 18, 24, 30],
+	"sure_from": 6,
+	"traits": {
+		"heirloom": {"name": "Heirloom", "short": "counts twice", "color": "#f08cc0", "text": "counts as two of itself", "times": 2},
+		"smoked": {"name": "Smoked", "short": "also counts as Heat", "color": "#c8ccd8", "text": "also counts as Heat, for reactions", "tag": "heat"},
+		"dark_roast": {"name": "Dark Roast", "short": "also counts as Bitter", "color": "#c08a5a", "text": "also counts as Bitter, for reactions", "tag": "bitter"},
+		"fermented": {"name": "Fermented", "short": "gets better as you go", "color": "#a8e05a", "text": "starts out like Table, and gets better with every three rooms you clear, even beyond Prime", "rooms": 3, "most": 5},
+		"leftover": {"name": "Leftover", "short": "comes back once", "color": "#7fd4ff", "text": "comes back as a plain Prime one after you eat it"},
+		"wild": {"name": "Wild", "short": "a new flavor per room", "color": "#5fe0a0", "text": "also brings another flavor, a new one in every room", "level": 3}
+	}
+}

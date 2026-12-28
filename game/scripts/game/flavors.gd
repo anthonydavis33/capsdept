@@ -78,7 +78,7 @@ func ghost_faded(ghost: Node2D) -> void:
 	if run.twist("dessert", "dash_shot") > 0.0:
 		var enemy: Node2D = _attacks.nearest(ghost.global_position, [] as Array[int], Data.pixels(1200))
 		if enemy != null:
-			_attacks.use("main_dish", ghost, ghost.global_position.direction_to(enemy.global_position), enemy.global_position, Data.twists.forms.ghost.damage)
+			_attacks.use("main_dish", ghost, ghost.global_position.direction_to(enemy.global_position), enemy.global_position, Data.twists.forms.ghost.damage, run.has_passive("slow_cooker"))
 
 
 ## Each flavor in Side has its own number of steps.

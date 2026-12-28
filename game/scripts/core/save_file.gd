@@ -31,6 +31,10 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"pages": cooking.pages.keys(),
 		"favor": run.favor,
 		"rumor": run.rumor,
+		"deeds": run.deeds,
+		"paths": run.paths,
+		"traits_found": run.traits_found,
+		"reducing": cooking.reducing,
 		"chef": run.chef,
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
@@ -74,9 +78,26 @@ static func restore(run: RunState, path: String) -> bool:
 		run.spores.append(Spore.first())
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []), content.get("pages", content.get("tomes", [])))
+	run.traits_found.clear()
+	for id: Variant in content.get("traits_found", []):
+		if Data.traits.traits.has(id) and id not in run.traits_found:
+			run.traits_found.append(id)
+	run.cooking.reducing = content.get("reducing", run.critic_wins > 0 or _has_met_miniboss(run.cooking)) == true
+	# Saves from before there were passives count what they show of it.
+	run.deeds = maxi(int(content.get("deeds", run.critic_wins * int(Data.passives.growth.boss))), 0)
+	run.restore_paths(content.get("paths", {}))
 	run.favor = {}
 	run.rumor = content.get("rumor", false) == true
 	var favor: Variant = content.get("favor", {})
 	if favor is Dictionary and favor.get("guest") in Data.balance.pages.guests and favor.get("ingredient") in RunState.favor_ingredients():
 		run.favor = favor
 	return true
+
+
+## For saves from before that was remembered: each has an ingredient found nowhere else.
+static func _has_met_miniboss(cooking: Cooking) -> bool:
+	for biome: Dictionary in Data.biomes.values():
+		var id: String = Data.balance.enemies[biome.miniboss].ingredient
+		if cooking.stock.keys().any(func(item: String) -> bool: return item.get_slice(":", 0) == id) or cooking.known.keys().any(func(key: String) -> bool: return key.get_slice("/", 0) == id):
+			return true
+	return false

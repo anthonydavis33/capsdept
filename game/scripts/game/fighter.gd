@@ -117,6 +117,10 @@ static func move_frame(chef: String, move: String, share: float, direction: Vect
 	return (int(moves[move].row) + clampi(int(share * count), 0, count - 1)) * DIRECTIONS + direction_frame(direction)
 
 
+func is_stunned() -> bool:
+	return false
+
+
 ## The row of its sheet that says how tall it is, for what is shown above its head.
 func head_row() -> int:
 	return 0

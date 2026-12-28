@@ -1,6 +1,7 @@
 extends RefCounted
 ## Loads the JSON data and answers questions about it.
-## An item is a String "ingredient:quality" ("pepper:2"), so each quality stacks separately.
+## An item is a String "ingredient:quality" ("pepper:2"), so each quality stacks separately. A Prime
+## one can have a trait as well ("pepper:3:heirloom").
 ## A slot is a String "dish/type/index" ("main_dish/spice/0").
 
 ## Distances and speeds in the data are in hundredths of a tile.
@@ -24,6 +25,8 @@ static var biomes: Dictionary = _read("biomes")
 static var spores: Dictionary = _read("spores")
 static var guardians: Dictionary = _read("guardians")  # who keeps the page of each recipe, see guardian.gd
 static var story: Dictionary = _read("story")  # the chapters of the book, and what a mended page brings back
+static var passives: Dictionary = _read("passives")  # see web.gd
+static var traits: Dictionary = _read("traits")  # what a Prime ingredient from a Spore can have on top
 static var opening: Dictionary = _read("opening")  # the first night, see FloorPlan.first_night
 static var tiles: Dictionary = _read("tiles")  # which picture of a tile set fits where, see room_art.gd
 static var grown: Dictionary = _read("grown")  # rooms with high ground, in letters, see room.gd
@@ -67,8 +70,30 @@ static func is_secondary(id: String) -> bool:
 	return weapons.has(id) and weapons[id].slot == "secondary"
 
 
-static func make_item(id: String, quality: int) -> String:
-	return "%s:%d" % [id, quality]
+static func make_item(id: String, quality: int, trait_id: String = "") -> String:
+	return "%s:%d" % [id, quality] + (":" + trait_id if trait_id != "" else "")
+
+
+## Of an item, or "".
+static func trait_of(item: String) -> String:
+	return item.get_slice(":", 2) if item.count(":") == 2 else ""
+
+
+## What its trait does, or "".
+static func trait_text(item: String) -> String:
+	return "" if trait_of(item) == "" else str(traits.traits[trait_of(item)].text)
+
+
+## Of its trait, or else of its quality.
+static func item_color(item: String) -> Color:
+	return QUALITY_COLORS[quality_of(item)] if trait_of(item) == "" else Color(str(traits.traits[trait_of(item)].color))
+
+
+## What reactions look at. A trait can add one.
+static func tags_of(item: String) -> Array:
+	var tags: Array = ingredient_of(item).food_tags
+	var extra: String = traits.traits[trait_of(item)].get("tag", "") if trait_of(item) != "" else ""
+	return tags + [extra] if extra != "" and extra not in tags else tags
 
 
 static func ingredient_of(item: String) -> Dictionary:
@@ -108,11 +133,14 @@ static func biome_of(item: String) -> String:
 
 
 static func is_item(item: String) -> bool:
-	return not ingredient_of(item).is_empty() and quality_of(item) in [1, 2, 3]
+	if ingredient_of(item).is_empty() or quality_of(item) not in [1, 2, 3]:
+		return false
+	return item.count(":") == 1 or (item.count(":") == 2 and quality_of(item) == 3 and traits.traits.has(trait_of(item)))
 
 
 static func item_name(item: String) -> String:
-	return QUALITY_PREFIX[quality_of(item)] + str(ingredient_of(item).name)
+	var extra := trait_of(item)
+	return (QUALITY_PREFIX[quality_of(item)] if extra == "" else str(traits.traits[extra].name) + " ") + str(ingredient_of(item).name)
 
 
 static func dish_name(dish: String) -> String:
@@ -140,8 +168,8 @@ static func twist(id: String) -> Dictionary:
 
 
 ## How far a form or flavor goes at a level, such as how many ricochets. 0 without it.
-static func twist_value(id: String, level: int) -> float:
-	return minf(twist(id).from + twist(id).per_level * level, twist(id).limit) if level > 0 else 0.0
+static func twist_value(id: String, level: int, limit_times: float = 1.0) -> float:
+	return minf(twist(id).from + twist(id).per_level * level, twist(id).limit * limit_times) if level > 0 else 0.0
 
 
 static func twist_text(id: String, level: int) -> String:
@@ -210,4 +238,7 @@ static func effect_in(item: String, dish: String) -> Dictionary:
 
 
 static func _at_quality(value: Variant, item: String) -> float:
-	return float(value[quality_of(item) - 1] if value is Array else value)
+	if value is not Array:
+		return float(value)
+	var beyond := maxi(quality_of(item) - 3, 0)  # a Fermented one gets better than Prime
+	return float(value[mini(quality_of(item), 3) - 1]) + beyond * float(value[2] - value[1])

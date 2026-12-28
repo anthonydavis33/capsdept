@@ -102,7 +102,7 @@ This gives the end an engine: write, get beaten by your own cooking, write somet
 
 1. Play what is built. Are guardians fun, and is a page a nice surprise or a nuisance?
 2. One new chapter of six, the one you like best. Each recipe with its guardian.
-3. Traits, after the paper test in progression-ideas.md. Then the Pressed Pages.
+3. The Pressed Pages. The traits they need are built.
 4. The other two chapters.
 5. The blank page, the Host and the Long Table.
 

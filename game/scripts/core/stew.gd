@@ -37,7 +37,8 @@ static func ready_item(part: Dictionary) -> String:
 	if part.rooms <= 0:
 		return ""
 	var progress: int = part.rooms + Data.quality_of(part.item) - 1
-	return Data.make_item(part.item.get_slice(":", 0), clampi(ceili(progress / float(Data.balance.stew.rooms_per_quality)), 1, 3))
+	var quality := clampi(ceili(progress / float(Data.balance.stew.rooms_per_quality)), 1, 3)
+	return Data.make_item(part.item.get_slice(":", 0), quality, Data.trait_of(part.item) if quality == 3 else "")
 
 
 ## Empties the pot. Returns how much it heals, and adds what has simmered to the meal.
@@ -47,6 +48,8 @@ func eat(run: RunState) -> float:
 	for part in parts:
 		if ready_item(part) != "":
 			ready.append(ready_item(part))
+		if Data.trait_of(part.item) == "leftover":
+			run.collect(Data.make_item(part.item.get_slice(":", 0), 3), 1)
 	parts.clear()
 	if not ready.is_empty():
 		run.cooking.add_extras(ready)

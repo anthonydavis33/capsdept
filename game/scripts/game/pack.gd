@@ -42,7 +42,7 @@ func _state() -> String:
 
 ## Everything on it, as text.
 func text() -> String:
-	return "\n".join(run_lines() + run.cooking.meal_names() + _page_lines() + _bag_lines())
+	return "\n".join(run_lines() + run.cooking.meal_names() + _passive_lines() + _page_lines() + _bag_lines())
 
 
 func run_lines() -> Array[String]:
@@ -59,6 +59,13 @@ func run_lines() -> Array[String]:
 		lines.append("Here: %s" % Data.spores.mods[_info.mod].name)
 	if not run.spore_bag.is_empty():
 		lines.append("Spores: %d" % run.spore_bag.size())
+	return lines
+
+
+func _passive_lines() -> Array[String]:
+	var lines: Array[String] = []
+	if not run.path().is_empty():
+		lines.append("Passives: %s" % ", ".join(run.path().map(func(id: String) -> String: return Data.passives.passives[id].name)))
 	return lines
 
 
@@ -85,6 +92,8 @@ func _sorted_bag() -> Array:
 	items.sort_custom(func(a: String, b: String) -> bool:
 		if Data.quality_of(a) != Data.quality_of(b):
 			return Data.quality_of(a) > Data.quality_of(b)
+		if (Data.trait_of(a) == "") != (Data.trait_of(b) == ""):
+			return Data.trait_of(a) != ""
 		return run.bag[a] > run.bag[b] or (run.bag[a] == run.bag[b] and a < b))
 	return items
 
@@ -108,6 +117,8 @@ func _fill() -> void:
 	if dishes.is_empty():
 		_add_label(_list, "Nothing cooked", 14)
 	_add_label(_list, "Damage: %s %d, %s %d" % [run.weapon("main_dish").name, roundi(run.weapon_damage("main_dish")), run.weapon("appetizer").name, roundi(run.weapon_damage("appetizer"))], 14)
+	for line in _passive_lines():
+		_add_label(_list, line, 14)
 	var told := _page_lines()
 	if not told.is_empty():
 		_add_label(_list, "Torn pages to mend", 18, HEADING)
@@ -125,7 +136,7 @@ func _fill() -> void:
 			entry.add_theme_constant_override("separation", 2)
 			entry.add_child(_icon(Data.icon(item)))
 			bag.add_child(entry)
-			_add_label(entry, str(run.bag[item]), 14, Data.QUALITY_COLORS[Data.quality_of(item)])
+			_add_label(entry, str(run.bag[item]), 14, Data.item_color(item))
 	var space := Control.new()
 	space.size_flags_vertical = SIZE_EXPAND_FILL
 	_list.add_child(space)

@@ -86,6 +86,10 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+func is_at_player() -> bool:
+	return _targets & Fighter.PLAYER_LAYER != 0
+
+
 ## Something bends its way.
 func steer(angle: float) -> void:
 	_direction = _direction.rotated(angle)

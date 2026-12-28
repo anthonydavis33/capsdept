@@ -20,6 +20,7 @@ const HotPan := preload("res://scripts/game/hot_pan.gd")
 const Roller := preload("res://scripts/game/roller.gd")
 const Cream := preload("res://scripts/game/cream.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
+const Passives := preload("res://scripts/game/passives.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const LID_SCENE := preload("res://scenes/lid.tscn")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
@@ -37,7 +38,9 @@ enum From { MAIN, SIDE, AFTER }
 var player: Fighter
 var run: RunState
 var flavors := Flavors.new()
+var passives := Passives.new()
 var beats: Dictionary[String, int] = {}  # dish -> hits since the last drumbeat
+var _plain := false  # the attack that starts now goes without its forms
 var ends: Dictionary[String, Dictionary] = {}  # dish -> {spot, frame} of a hit the next one joins up with
 
 
@@ -47,12 +50,16 @@ func setup(who: Fighter, state: RunState) -> void:
 	run = state
 	flavors.setup(self, who, state)
 	add_child(flavors)
+	passives.setup(self, who, state)
+	add_child(passives)
 
 
-## An attack by the player or a ghost, which only has part of the power. Returns the thrown lid, if any.
-func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 1.0) -> Node2D:
+## An attack by the player or a ghost, which only has part of the power. A plain one goes without
+## its forms. Returns the thrown lid, if any.
+func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 1.0, plain: bool = false) -> Node2D:
+	_plain = plain
 	var weapon := run.weapon(dish)
-	var extra := int(run.twist(dish, "spread"))
+	var extra := 0 if plain else int(run.twist(dish, "spread"))
 	var from := who.global_position
 	var lid: Node2D = null
 	Feel.sound(weapon.sound, 1.0 if who == player else 1.35)
@@ -73,6 +80,8 @@ func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 
 			for i in extra + 1:
 				var beside := Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / extra) * Data.pixels(weapon.radius)
 				_throw_bomb(dish, weapon, from, goal, beside, power * _side_power(i), _from(i))
+	if plain:
+		return lid
 	if run.twist(dish, "claws") > 0.0:
 		_claws(dish, weapon, from, aim, goal, power)
 	if run.twist(dish, "jet") > 0.0:
@@ -97,9 +106,10 @@ func _from(i: int) -> From:
 	return From.MAIN if i == 0 else From.SIDE
 
 
-func make_hit(dish: String, direction: Vector2, power: float = 1.0) -> Hit:
+func make_hit(dish: String, direction: Vector2, power: float = 1.0, plain: bool = false) -> Hit:
 	var weapon := run.weapon(dish)
 	var hit := Hit.new(run.weapon_damage(dish) * power, run.attack_effects(dish), run.cooking.lasting(dish))
+	hit.plain = plain
 	hit.weight = weapon.weight * power
 	hit.push = direction * Data.pixels(weapon.push)
 	if randf() * 100.0 < run.stat("crit_chance"):
@@ -112,9 +122,16 @@ func make_hit(dish: String, direction: Vector2, power: float = 1.0) -> Hit:
 ## and been is who it hit before.
 func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = From.MAIN, been: Array[int] = []) -> void:
 	var spot := victim.global_position
-	mark(dish, victim)
+	if from != From.AFTER:
+		hit = passives.sharpen(hit, victim)
+	if not hit.plain:
+		mark(dish, victim)
 	player.deal(hit, victim)
+	if from != From.AFTER:
+		passives.landed(victim, spot)
 	flavors.blow_up_dust(spot)
+	if hit.plain:
+		return
 	if from == From.SIDE:
 		flavors.moment(dish, "spread", spot, hit.push.normalized(), [victim], hit.damage)
 	if jumps > 0:
@@ -131,7 +148,7 @@ func ricochets(dish: String) -> int:
 
 
 func _shoot(dish: String, weapon: Dictionary, from: Vector2, direction: Vector2, power: float, how: From) -> void:
-	var shot := _shot(dish, from, direction, make_hit(dish, direction, power), weapon.speed, weapon.range, ricochets(dish), how)
+	var shot := _shot(dish, from, direction, make_hit(dish, direction, power, _plain), weapon.speed, weapon.range, 0 if _plain else ricochets(dish), how)
 	if weapon.has("art"):
 		shot.texture = Data.weapon_art(weapon.art)
 	add(shot)
@@ -204,20 +221,20 @@ func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: 
 		for enemy in player._fighters_seen_from(who.global_position, centre, Data.pixels(weapon.radius), Fighter.ENEMY_LAYER):
 			if enemy not in hit_already:
 				hit_already.append(enemy)
-				var hit := make_hit(dish, direction, power * _side_power(i))
+				var hit := make_hit(dish, direction, power * _side_power(i), _plain)
 				hit.from = who.global_position
 				strike(dish, hit, enemy, ricochets(dish), _from(i))
 
 
 ## One hit of a charge. With spread, every one counts as a side hit, since there is no other.
-func charge_into(dish: String, enemy: Node2D, from: Vector2, aim: Vector2, power: float = 1.0) -> void:
-	var hit := make_hit(dish, aim, power)
+func charge_into(dish: String, enemy: Node2D, from: Vector2, aim: Vector2, power: float = 1.0, plain: bool = false) -> void:
+	var hit := make_hit(dish, aim, power, plain)
 	hit.from = from
-	strike(dish, hit, enemy, ricochets(dish), From.SIDE if run.twist(dish, "spread") > 0.0 else From.MAIN)
+	strike(dish, hit, enemy, ricochets(dish), From.SIDE if not plain and run.twist(dish, "spread") > 0.0 else From.MAIN)
 
 
-func charge_radius(dish: String) -> float:
-	return Data.pixels(run.weapon(dish).radius) * (1.0 + Data.twists.forms.spread.wider_charge * run.twist(dish, "spread"))
+func charge_radius(dish: String, plain: bool = false) -> float:
+	return Data.pixels(run.weapon(dish).radius) * (1.0 + (0.0 if plain else Data.twists.forms.spread.wider_charge * run.twist(dish, "spread")))
 
 
 ## Hits everyone on the way at once, and the ghost ends up at the other end.
@@ -228,21 +245,23 @@ func _ghost_charge(dish: String, weapon: Dictionary, ghost: Node2D, aim: Vector2
 	if not wall.is_empty():
 		end = from + aim * maxf(from.distance_to(wall.position) - 14.0, 0.0)
 	var hit_already: Array[Node2D] = []
-	var radius := charge_radius(dish)
+	var plain := _plain
+	var radius := charge_radius(dish, plain)
 	for i in ceili(from.distance_to(end) / radius) + 1:
 		for enemy in player._fighters_seen_from(from, from.move_toward(end, i * radius), radius, Fighter.ENEMY_LAYER):
 			if enemy not in hit_already:
 				hit_already.append(enemy)
-				charge_into(dish, enemy, from, aim, power)
+				charge_into(dish, enemy, from, aim, power, plain)
 	ghost.create_tween().tween_property(ghost, "global_position", end, weapon.seconds)
 
 
 func _throw_lid(dish: String, weapon: Dictionary, who: Node2D, direction: Vector2, power: float, how: From) -> Lid:
 	var lid: Lid = LID_SCENE.instantiate()
+	var plain := _plain
 	lid.setup(who, direction, weapon.speed, weapon.range, func(victim: Node2D, spot: Vector2) -> void:
 		# Away from the thrower both ways, so it never drags anyone closer.
 		var away := who if is_instance_valid(who) else player
-		var hit := make_hit(dish, away.global_position.direction_to(victim.global_position), power)
+		var hit := make_hit(dish, away.global_position.direction_to(victim.global_position), power, plain)
 		hit.from = spot
 		strike(dish, hit, victim, ricochets(dish), how))
 	lid.position = who.global_position
@@ -254,7 +273,8 @@ func _throw_bomb(dish: String, weapon: Dictionary, from: Vector2, goal: Vector2,
 	var edge := FLOOR_HALF * Data.TILE_PIXELS
 	var middle: Vector2 = player.room_centre
 	var spot := from + (goal - from).limit_length(Data.pixels(weapon.range)) + beside
-	var hit_from_above := func(direction: Vector2) -> Hit: return make_hit(dish, direction, power)
+	var plain := _plain
+	var hit_from_above := func(direction: Vector2) -> Hit: return make_hit(dish, direction, power, plain)
 	explode(dish, spot.clamp(middle - edge, middle + edge), from + CHEST, weapon.seconds, Data.pixels(weapon.radius), hit_from_above, ricochets(dish), how)
 
 

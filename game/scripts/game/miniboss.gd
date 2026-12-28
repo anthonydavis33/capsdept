@@ -37,6 +37,10 @@ func stick(seconds: float) -> void:
 	super(seconds * STUCK_SHARE)
 
 
+func stun(_seconds: float) -> void:
+	pass
+
+
 func scare(_spot: Vector2, _seconds: float) -> void:
 	pass
 

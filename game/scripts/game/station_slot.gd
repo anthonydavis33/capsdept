@@ -69,6 +69,9 @@ func setup(cooking: Cooking, which: String) -> void:
 func refresh() -> void:
 	var item: String = _cooking.slotted.get(slot, "")
 	tooltip_text = "" if item.is_empty() else "%s: %s" % [Data.item_name(item), _cooking.slot_hint(slot)]
+	if Data.trait_of(item) != "":
+		tooltip_text += "\n%s." % Data.trait_text(item)
+	_name.self_modulate = Color.WHITE if Data.trait_of(item) == "" else Data.item_color(item)
 	_icon.texture = null if item.is_empty() else Data.icon(item)
 	_name.text = Data.type_of(slot).capitalize() if item.is_empty() else Data.ingredient_of(item).name
 	_name.modulate.a = 0.6 if item.is_empty() else 1.0

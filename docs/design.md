@@ -247,16 +247,91 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - [enemy-ideas.md](enemy-ideas.md) has ideas for more.
 - Standing in an enemy never shoves you: you can walk out of it, and overlapping enemies drift apart.
 
+**The web of passives** (`passives.json`, `web.gd`, `passives.gd`)
+- One web for all chefs, 33 passives in a triangle. Each chef starts in their own corner, has their own path, and can grow anywhere. Every passive changes how you fight and works with every weapon. There are no small steps of health or damage.
+- It opens after the second run, along with the other chefs. Threads on the kitchen floor connect them, and E where they meet opens the web. You can learn, give back and start over there for free.
+- Points are shared by all chefs, 12 at most. The first costs 15 and the last 100, 615 together. A cleared room is worth 1 (not one that filled up again), a miniboss 5, a torn page 5 and the Critic 10. Finding out what an ingredient does in a dish is worth 1, a mix 1, a reaction 3 and a recipe 5. Dying keeps it all.
+- Marks around your feet count to the fifth attack, and orange ones to the third with Slow Cooker. The weapon glows when the next hit does more, and broken rings around you mean Stand Firm is ready. The map screen lists what you've learned.
+- What a passive does by itself never counts as an attack or a hit, so they can't set each other off forever. "Close by" is 2.4 tiles. Minibosses can't be stunned or sent sliding.
+
+| Button: rhythm | |
+|---|---|
+| Encore | Every fifth attack happens twice. |
+| Tempo | Every hit makes you attack a little faster, up to 30%. Getting hurt ends it, and so does a pause of three seconds. |
+| Pause | Hold your attacks for a second, and everything the next one hits takes double damage. |
+| Offbeat | After a secondary attack, your next three primary attacks come twice as fast. |
+| Chorus | Every fifth attack also sends out six small shots around you. |
+| Downbeat | Hit the same enemy four times in a row, and it's stunned for a moment. Minibosses are too big for that. |
+| Finale | A kill makes your secondary ready again at once. |
+
+| Enoki: moving | |
+|---|---|
+| Flourish | The first attack after a dash happens twice, the second time weaker. |
+| Stride | Walk eight tiles without stopping, and your next hit explodes. |
+| Slipstream | Dash through an attack, and your dash is ready again at once. |
+| Tailwind | A kill makes your dash ready again, and you're faster for two seconds. |
+| Landing | Where your dash ends, everyone near is pushed away and hurt a little. |
+| Opening | Dash through an enemy, and your next hit on it is twice as strong. |
+| Second Step | You can dash twice in a row. Then the wait is twice as long. |
+
+| Portobello: staying close | |
+|---|---|
+| Swat | A hit from close by knocks enemy shots around you out of the air. |
+| First Bite | Your first hit on each enemy stuns it, if you're close. Minibosses are too big for that. |
+| Crust | A kill close by gives you a shield of 5, up to 20. |
+| Shoulder | A hit from close by sends an enemy sliding, and running into a wall hurts it a lot. Minibosses don't slide. |
+| Payback | After you get hurt, your next hit within three seconds is three times as strong. |
+| Stand Firm | Stand still for a second, and the next hit doesn't hurt you, but throws everyone near you back. Works again after eight seconds. |
+| Hot Plate | Enemies right next to you burn. |
+
+| Button to Enoki | |
+|---|---|
+| Waltz | A dash counts as two attacks, and every fifth attack makes your dash ready. |
+| Quickstep | Attack during a dash, and that weapon is ready again at once. |
+| Swing Time | Dash through an attack, and your next three attacks happen twice, the second time weaker. |
+
+| Enoki to Portobello | |
+|---|---|
+| Draft | While you dash, enemy shots near you fall out of the air. |
+| Bowling | Dashing through enemies hurts them and knocks them aside. |
+| Nibble | The first close hit after a dash heals you 3. |
+
+| Portobello to Button | |
+|---|---|
+| Backhand | Every second primary attack also hits behind you, a little weaker. |
+| Tenderize | Stay close to one enemy: every hit in a row does more, up to 60%. Another enemy starts over. |
+| Gong | Every fifth attack also shakes the ground around you, which hurts everyone there and pushes them back. |
+
+| The middle, six steps from everyone | |
+|---|---|
+| Slow Cooker | The forms in your attacks only work on every third one, but then they go far beyond their limit. |
+| Raw Food | All your forms and flavors count as one level better, but you have no potions. |
+| One Pot | Your Main Dish works for both weapons, but your Appetizer does nothing. |
+
+**Traits** (`traits.json`)
+- In a dungeon grown from a Spore, a Prime ingredient can have a trait. Which one depends on the Spore's modifiers: Twin brings Heirloom (counts as two of itself), Volatile Smoked (also counts as Heat, for reactions), Caffeinated Dark Roast (also counts as Bitter), Famine Fermented (starts like Table and gets a level better with every three rooms you clear, up to two beyond Prime), Restless Leftover (comes back as a plain Prime one after you eat it) and Overgrown Wild (brings another flavor in every room, except in a Drink). Any other modifier can bring all of them.
+- The chance on a Prime drop is 1% at level 1, 4% at level 5, 10% at level 6 and 30% at level 10. Minibosses from level 6 always leave one. The Critic from a boss Spore of level 6 or higher offers three, and you take one.
+- They glow in their own color on the floor, in the bag and at the station, where they come before the plain ones of the same ingredient and say what they do. Combos, wishes and the Mycelium never use one up. You have to pick it yourself.
+- A stockpot keeps a trait once the ingredient has simmered up to Prime.
+
+**Better food from what you have** (`refine` in `balance.json`)
+- Reducing: at the station, "3 > 1" on an ingredient's card cooks three of one quality down into one of the next: three Table make a Choice, three Choice a Prime. It never takes food with a trait, and there is no way back.
+- You learn it by beating your first miniboss, even if you die after that. A message in the kitchen tells you.
+- The Curing Table, next to the Mycelium: three plain Primes of the same ingredient and a Spore become one with a trait. The Spore's modifiers decide which, like in a dungeon, and with several it's one of theirs at random. A secret modifier counts too, but the table only says "???".
+- It needs a Spore of level 6 or higher, so a pile of easy ones doesn't buy everything. Boss Spores don't work, and a planted one has to be dug up first. The table is there once levels 6 to 10 are open. What it makes is saved at once.
+- If Prime gets too common, make reducing four to one before anything else.
+- The table is drawn in code, as a stand-in.
+
 **First Night**, how a new game starts (`opening.json`, `FloorPlan.first_night`)
 - The kitchen is dark and cold, the pantry empty, and only the left door is open. Behind it are always the same five rooms in a row, each about one thing: a Tomato to shoot and sidestep, two walls of fire to dash through, a fight with three enemies that leaves the first ingredients, a safe room to leave from, and Beetrice, who will probably win.
 - All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step into the mushroom ring, then choose; cut down sprouts, stand between the roots.
 - An arrow points at the next door as soon as you can use it, and back home after Beetrice.
 - It's over once you've seen the safe room and got home, dead or alive. Before that, it starts again.
-- Then the kitchen opens up, one run at a time, won or lost: after the first the hearth is lit, with four ingredients on the shelf, and practice opens. After the second the other chefs, the weapon stands and the guests are there. After the third the Critic's door is unlocked.
+- Then the kitchen opens up, one run at a time, won or lost: after the first the hearth is lit, with four ingredients on the shelf, and practice opens. After the second the other chefs, the weapon stands, the guests and the web of passives are there. After the third the Critic's door is unlocked.
 - Enter, twice, skips it in the cold kitchen. Then everything is open, with one Table of each pantry ingredient. Saves from before there was a First Night have everything open too.
 
 **Saving**
-- Stock, discoveries, the current meal, the chef and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
+- Stock, discoveries, the current meal, the chef, passives, whether you can reduce, and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
 
 ## Not built yet
 

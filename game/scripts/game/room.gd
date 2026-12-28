@@ -571,6 +571,8 @@ func _on_enemy_left(enemy: Enemy) -> void:
 func _on_enemy_died(enemy: Enemy) -> void:
 	enemies.erase(enemy)
 	enemy.queue_free()
+	if is_instance_valid(player):
+		player.attacks.passives.killed(enemy)
 	if info.kind == FloorPlan.Kind.PRACTICE:
 		_respawn = Data.balance.practice_respawn_seconds
 		return
@@ -594,6 +596,8 @@ func _drop_loot(cell: Vector2i, own: String) -> void:
 	var rare := "" if less else Loot.roll_rare(_rng, info.depth, rules, "miniboss" if info.kind == FloorPlan.Kind.MINIBOSS else "elite" if info.elite else "enemy")
 	if rare != "":
 		items.append(rare)
+	if not less and info.kind == FloorPlan.Kind.MINIBOSS and rules.level >= int(Data.traits.sure_from) and not items.any(func(item: String) -> bool: return Data.trait_of(item) != ""):
+		items.append(Loot.with_trait(_rng, Data.make_item(own, 3), rules, true))
 	for item in items:
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
 	if less:
@@ -688,21 +692,39 @@ func _reward() -> void:
 	run.boss_level = maxi(run.boss_level, rules.level)
 	for i in int(rules.spores):
 		_add_spore(Spore.make(_rng, mini(rules.level + 1, maxi(rules.level, run.deepest()))), _spot_near(Vector2i(3 * i - 3, -2)))
+	if rules.level >= int(Data.traits.sure_from):
+		_offer_traits(ids)
 	for i in int(rules.gifts):
 		var weapons: Array = Data.weapons.keys().filter(func(id: String) -> bool: return Data.is_secondary(id) and id != run.secondary)
 		var new: Array = weapons.filter(func(id: String) -> bool: return id not in run.unlocked)
 		add_weapon((weapons if new.is_empty() else new).pick_random(), _spot_near(Vector2i(3, -2)))
 
 
+## Three ingredients with a different trait each. The others go once you take one.
+func _offer_traits(ids: Array) -> void:
+	var names: Array = Data.traits.traits.keys()
+	var offered: Array[Pickup] = []
+	for i in 3:
+		var id: String = ids.pop_at(_rng.randi() % ids.size())
+		var spot := _spot_near(Vector2i(i * 7 - 7, -5))
+		var item := Data.make_item(id, 3, names.pop_at(_rng.randi() % names.size()))
+		offered.append(_add_pickup(item, spot))
+		_write("%s\n%s" % [Data.item_name(item), Data.traits.traits[Data.trait_of(item)].short], spot + Vector2(0, 40))
+	_write("Take one", _spot_near(Vector2i(0, -5)) + Vector2(0, -48))
+	for one in offered:
+		one.rivals = offered
+
+
 func _spot_near(cell: Vector2i) -> Vector2:
 	return to_local(centre_of(_free_tile_near(cell)))
 
 
-func _add_pickup(item: String, spot: Vector2) -> void:
+func _add_pickup(item: String, spot: Vector2) -> Pickup:
 	var pickup: Pickup = PICKUP_SCENE.instantiate()
 	pickup.setup(run, item, 1)
 	pickup.position = spot
 	add_child(pickup)
+	return pickup
 
 
 func add_weapon(id: String, spot: Vector2) -> void:

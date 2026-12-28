@@ -25,6 +25,12 @@ var _active := {}  # Recipe.totals of the meal
 var sent_back: Array[String] = []  # dishes that do nothing for now
 var _combos := {}  # dish -> what known_combos found
 var _combos_for := []  # how much was known then
+var rooms := 0  # cleared since this meal was eaten, for what is Fermented
+var wild := {}  # slot, or the number of an extra -> the flavor that a Wild ingredient brings in this room
+var reducing := false  # three into a better one, once you have beaten a miniboss
+var one_pot := false  # the passives in the middle of the web, see bend
+var raw := 0
+var slow := false
 
 
 func add(item: String, amount: int = 1) -> bool:
@@ -46,6 +52,23 @@ func remove(item: String) -> bool:
 
 func count(item: String) -> int:
 	return stock.get(item, 0)
+
+
+## Whether enough of it can be cooked down into one of the next quality. Never one with a trait.
+func can_reduce(item: String) -> bool:
+	return reducing and Data.trait_of(item) == "" and Data.quality_of(item) < 3 and count(item) >= int(Data.balance.refine.reduce)
+
+
+## Returns the better one, or "".
+func reduce(item: String) -> String:
+	if not can_reduce(item):
+		return ""
+	for i in int(Data.balance.refine.reduce):
+		_take(item)
+	var better := Data.make_item(item.get_slice(":", 0), Data.quality_of(item) + 1)
+	stock[better] = count(better) + 1
+	changed.emit()
+	return better
 
 
 ## Stock to slot. Whatever was in the slot goes back to stock.
@@ -92,8 +115,13 @@ func eat() -> bool:
 		return false
 	meal = slotted
 	slotted = {}
+	for item: String in meal.values():
+		if Data.trait_of(item) == "leftover":
+			_give_back(Data.make_item(item.get_slice(":", 0), 3))
 	sent_back.clear()
 	extras.clear()
+	rooms = 0
+	wild.clear()
 	_discover()
 	eaten.emit()
 	changed.emit()
@@ -110,7 +138,7 @@ func add_extras(items: Array[String]) -> void:
 
 ## Works out what the meal does, and remembers everything in it that is new.
 func _discover() -> void:
-	_active = Recipe.totals(meal, Data.reactions.keys(), extras)
+	_work_out()
 	for slot in meal:
 		known[_known_key(meal[slot], slot)] = true
 	for item in extras:
@@ -122,6 +150,99 @@ func _discover() -> void:
 			if not known_reactions.has(reaction):
 				known_reactions[reaction] = true
 				new_reactions.append(reaction)
+
+
+func _work_out() -> void:
+	var here: Array[String] = []
+	for item in extras:
+		here.append(ripe(item, rooms))
+	_active = Recipe.totals(_ripe(meal, rooms), Data.reactions.keys(), here, _gifts(), raw)
+
+
+## What an item counts as after that many rooms. Only Fermented ones change, and they can become
+## better than anything you can find.
+static func ripe(item: String, after: int) -> String:
+	if Data.trait_of(item) != "fermented":
+		return item
+	var rules: Dictionary = Data.traits.traits.fermented
+	return Data.make_item(item.get_slice(":", 0), mini(1 + after / int(rules.rooms), int(rules.most)))
+
+
+static func _ripe(contents: Dictionary[String, String], after: int) -> Dictionary[String, String]:
+	var now: Dictionary[String, String] = {}
+	for slot in contents:
+		now[slot] = ripe(contents[slot], after)
+	return now
+
+
+func _gifts() -> Dictionary:
+	var gifts := {}
+	for place: String in wild:
+		var dish := Data.dish_of(place)
+		var there: Dictionary = gifts.get_or_add(dish, {})
+		there[wild[place]] = there.get(wild[place], 0) + int(Data.traits.traits.wild.level)
+	return gifts
+
+
+## Wild ingredients bring another flavor in every room. Returns the ingredients those are like.
+## A Drink has no moment for a flavor.
+func grow_wild(rng: RandomNumberGenerator) -> Array[String]:
+	var places: Array[String] = []
+	for slot in meal:
+		if Data.trait_of(meal[slot]) == "wild" and Data.dish_of(slot) != "drink":
+			places.append(slot)
+	for i in extras.size():
+		if Data.trait_of(extras[i]) == "wild":
+			places.append("main_dish/extras/%d" % i)
+	var like: Array[String] = []
+	if places.is_empty():
+		return like
+	var before := wild.values()
+	wild.clear()
+	for place in places:
+		var ids: Array[String] = []
+		for id: String in Data.ingredients:
+			var flavor := Data.flavor_of(id, Data.dish_of(place))
+			if flavor != "" and flavor != "dash_shot" and id not in Data.rare() and flavor not in before:
+				ids.append(id)
+		like.append(ids[rng.randi() % ids.size()])
+		wild[place] = Data.flavor_of(like.back(), Data.dish_of(place))
+	new_reactions.clear()
+	_work_out()
+	new_mixes = _learn_mixes()
+	improved.emit()
+	return like
+
+
+## A room was cleared. Returns the Fermented ingredients that got better by it.
+func age() -> Array[String]:
+	var better: Array[String] = []
+	for item: String in meal.values() + extras:
+		if ripe(item, rooms) != ripe(item, rooms + 1):
+			better.append(item)
+	rooms += 1
+	if not better.is_empty():
+		_work_out()
+		improved.emit()
+	return better
+
+
+## The passives that change what cooking does: the Main Dish for both weapons, levels for every form
+## and flavor, and forms that only work now and then but go further.
+func bend(is_one_pot: bool, levels: int, is_slow: bool) -> void:
+	if one_pot == is_one_pot and raw == levels and slow == is_slow:
+		return
+	one_pot = is_one_pot
+	raw = levels
+	slow = is_slow
+	_work_out()
+	improved.emit()
+	changed.emit()
+
+
+## The dish that a weapon really gets its effects from.
+func _source(dish: String) -> String:
+	return "main_dish" if one_pot and dish == "appetizer" else dish
 
 
 ## Every mix in the meal that wasn't known yet.
@@ -140,6 +261,8 @@ func clear_meal() -> void:
 	meal = {}
 	extras.clear()
 	sent_back.clear()
+	rooms = 0
+	wild.clear()
 	_active = {}
 	new_reactions.clear()
 	new_mixes.clear()
@@ -177,7 +300,9 @@ func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_
 	for mix: String in new_mixes_known:
 		if mix in Data.all_mixes():
 			known_mixes[mix] = true
-	_active = Recipe.totals(meal, Data.reactions.keys())
+	rooms = 0
+	wild.clear()
+	_work_out()
 	_learn_mixes()
 	eaten.emit()
 	changed.emit()
@@ -201,7 +326,7 @@ func serve_again(dish: String) -> void:
 func served_dishes() -> Array[String]:
 	var ids: Array[String] = []
 	for dish: String in _active:
-		if _works(dish):
+		if _works(dish) and _source(dish) == dish:
 			ids.append(dish)
 	return ids
 
@@ -213,7 +338,7 @@ func _works(dish: String) -> bool:
 func bonus(stat: String) -> float:
 	var sum := 0.0
 	for dish: String in _active:
-		if stat != "max_health" and dish in sent_back:
+		if (stat != "max_health" and dish in sent_back) or _source(dish) != dish:
 			continue
 		sum += _active[dish].stats.get(stat, 0.0)
 	return sum
@@ -222,6 +347,7 @@ func bonus(stat: String) -> float:
 ## Effects the meal gives one dish's action.
 func effects(dish: String) -> Array[String]:
 	var granted: Array[String] = []
+	dish = _source(dish)
 	if _works(dish):
 		granted.assign(_active[dish].grants)
 	return granted
@@ -229,22 +355,32 @@ func effects(dish: String) -> Array[String]:
 
 ## How far a form or flavor in one dish goes, or 0 without it.
 func twist(dish: String, id: String) -> float:
-	return Data.twist_value(id, _active[dish].forms.get(id, _active[dish].flavors.get(id, 0))) if _works(dish) else 0.0
+	dish = _source(dish)
+	if not _works(dish):
+		return 0.0
+	var level := int(_active[dish].forms.get(id, 0))
+	if level > 0 and slow and dish in ["main_dish", "appetizer"]:
+		var rules: Dictionary = Data.passives.passives.slow_cooker
+		return Data.twist_value(id, level + int(rules.levels), rules.limit)
+	return Data.twist_value(id, level if level > 0 else int(_active[dish].flavors.get(id, 0)))
 
 
 func flavors(dish: String) -> Array[String]:
 	var ids: Array[String] = []
+	dish = _source(dish)
 	if _works(dish):
 		ids.assign(_active[dish].flavors.keys())
 	return ids
 
 
 func has_mix(dish: String, mix: String) -> bool:
+	dish = _source(dish)
 	return _works(dish) and mix in _active[dish].mixes
 
 
 ## How long that dish's effects last, where 1 is normal.
 func lasting(dish: String) -> float:
+	dish = _source(dish)
 	return _active[dish].lasting if _works(dish) else 1.0
 
 
@@ -279,14 +415,17 @@ func meal_names() -> Array[String]:
 		if dish in sent_back:
 			lines.append("%s: SENT BACK" % Data.dish_name(dish))
 			continue
+		if _source(dish) != dish:
+			lines.append("%s: nothing, with One Pot" % Data.dish_name(dish))
+			continue
 		var names: Array[String] = []
 		for slot in meal:
-			var ingredient: String = Data.ingredient_of(meal[slot]).name
+			var ingredient := _name_now(meal[slot], slot)
 			if Data.dish_of(slot) == dish and ingredient not in names:
 				names.append(ingredient)
 		if dish == "main_dish":
-			for item in extras:
-				names.append("+%s" % Data.ingredient_of(item).name)
+			for i in extras.size():
+				names.append("+%s" % _name_now(extras[i], "main_dish/extras/%d" % i))
 		for mix: String in _active[dish].mixes:
 			if Data.twists.recipes.has(mix):
 				names.append("%s!" % Data.twists.recipes[mix].name)
@@ -294,6 +433,13 @@ func meal_names() -> Array[String]:
 			names.append("%s!" % Data.reactions[reaction].name)
 		lines.append("%s: %s" % [Data.dish_name(dish), ", ".join(names)])
 	return lines
+
+
+## Without its quality, but with its trait, and what a Wild one brings in this room.
+func _name_now(item: String, place: String) -> String:
+	if Data.trait_of(item) == "":
+		return Data.ingredient_of(item).name
+	return Data.item_name(item) + (" (%s)" % Data.ingredients[Data.twist(wild[place]).ingredient].name if wild.has(place) else "")
 
 
 ## One line per dish of what is slotted, showing only what the player has discovered.
@@ -305,7 +451,7 @@ func preview_lines() -> Array[String]:
 			seen[slot] = slotted[slot]
 		elif Data.dish_of(slot) not in hidden:
 			hidden.append(Data.dish_of(slot))
-	var sums := Recipe.totals(seen, known_reactions.keys())
+	var sums := Recipe.totals(_ripe(seen, 0), known_reactions.keys(), [] as Array[String], {}, raw)
 	var lines: Array[String] = []
 	for dish: Dictionary in Data.dishes:
 		var parts: Array[String] = []
@@ -318,14 +464,23 @@ func preview_lines() -> Array[String]:
 	return lines
 
 
-## Everything in stock that fits a slot: by ingredient in data order, best quality first.
+## Everything in stock that fits a slot: by ingredient in data order, those with a trait first and then
+## the best quality.
 func choices(slot: String) -> Array[String]:
 	var items: Array[String] = []
 	for id: String in Data.ingredients:
-		for quality: int in [3, 2, 1]:
-			var item := Data.make_item(id, quality)
+		for item in _kinds(id):
 			if count(item) > 0 and Data.fits(item, slot):
 				items.append(item)
+	return items
+
+
+static func _kinds(id: String) -> Array[String]:
+	var items: Array[String] = []
+	for extra: String in Data.traits.traits:
+		items.append(Data.make_item(id, 3, extra))
+	for quality: int in [3, 2, 1]:
+		items.append(Data.make_item(id, quality))
 	return items
 
 
@@ -446,6 +601,13 @@ func untold() -> Array[String]:
 	return ids
 
 
+## What all your discoveries are worth for the web of passives.
+func worth() -> int:
+	var each: Dictionary = Data.passives.growth
+	var recipes := recipes_cooked()
+	return known.size() * int(each.known) + (known_mixes.size() - recipes) * int(each.mix) + known_reactions.size() * int(each.reaction) + recipes * int(each.recipe)
+
+
 func recipes_cooked() -> int:
 	return mended(Data.twists.recipes.keys())
 
@@ -525,7 +687,13 @@ func story(dish: String) -> Array[Dictionary]:
 			flavors[effect.flavor] = is_known
 		elif not is_known:
 			lines.append({"kind": "numbers", "ingredients": [slotted[slot].get_slice(":", 0)], "text": "???  Eat it here to find out"})
-	var sums := Recipe.totals(seen, known_reactions.keys())
+	if _source(dish) != dish:
+		return [{"kind": "numbers", "ingredients": [], "text": "Nothing, with One Pot. This weapon gets your Main Dish."}] as Array[Dictionary]
+	if raw > 0 and dish == "drink":
+		lines.append({"kind": "numbers", "ingredients": [], "text": "No potions, with Raw Food"})
+	if slow and not forms.is_empty() and dish in ["main_dish", "appetizer"]:
+		lines.append({"kind": "numbers", "ingredients": [], "text": "Slow Cooker: forms only work on every third attack, but go much further"})
+	var sums := Recipe.totals(_ripe(seen, 0), known_reactions.keys(), [] as Array[String], {}, raw)
 	var sum: Dictionary = sums.get(dish, {"stats": {}, "grants": [], "forms": {}, "flavors": {}, "mixes": [], "reactions": []})
 	for form in forms:
 		var maker: String = Data.twists.forms[form].ingredient
@@ -579,7 +747,7 @@ func is_placed(combo: Dictionary) -> bool:
 
 
 ## Puts a combination in its dish, best quality first. What is already there stays, unless it's in
-## the way or would stop the reaction.
+## the way or would stop the reaction. Never uses one with a trait up, you have to pick those yourself.
 func place_combo(combo: Dictionary) -> bool:
 	if not missing_for(combo).is_empty():
 		return false
@@ -590,7 +758,7 @@ func place_combo(combo: Dictionary) -> bool:
 			continue
 		var id := slotted[slot].get_slice(":", 0)
 		var in_the_way: bool = fit[slot] != id if fit.has(slot) else (id in combo.ingredients
-				or Data.ingredients[id].food_tags.any(func(tag: String) -> bool: return tag in blockers))
+				or Data.tags_of(slotted[slot]).any(func(tag: String) -> bool: return tag in blockers))
 		if in_the_way:
 			_give_back(slotted[slot])
 			slotted.erase(slot)
@@ -679,7 +847,7 @@ func hint(item: String, slot: String) -> String:
 				already.append_array(Data.effect_in(slotted[other], dish).grants)
 		if effect.grants.all(func(grant: String) -> bool: return grant in already):
 			return "Adds nothing"
-	return Recipe.describe_item(item, dish)
+	return Recipe.describe_item(ripe(item, 0), dish)
 
 
 func _known_key(item: String, slot: String) -> String:

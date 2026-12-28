@@ -541,7 +541,7 @@ func _test_dummy() -> void:
 	check(main.run.cooking.stock == stock and main.run.spores.is_empty() and were == [Feel.on, DebugLabel.shown, main.room.enemies_on, main.run.secondary], "a game you send to someone has no keys for testing")
 	Data.testing = true
 	await tap(KEY_F3)
-	check(stock_size() == size + 126, "F3 adds one of everything")
+	check(stock_size() == size + 126 + Data.traits.traits.size(), "F3 adds one of everything")
 
 
 func _test_new_reaction() -> void:

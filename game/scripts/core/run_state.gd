@@ -6,11 +6,15 @@ extends RefCounted
 const Data := preload("res://scripts/core/data.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
+const Web := preload("res://scripts/core/web.gd")
+const Loot := preload("res://scripts/core/loot.gd")
 
 const ALL_OPEN := 99
 
 signal loadout_changed
 signal page_read(id: String)
+signal trait_found(id: String)  # for the first time
+signal grown  # the path of this chef changed
 
 var cooking := Cooking.new()
 var in_dungeon := false
@@ -32,6 +36,9 @@ var has_walked := false  # the first thing the first night teaches, once per vis
 var nights := ALL_OPEN  # runs behind you, which open the kitchen up at the start of a game
 var fed: Array[String] = []  # ingredients given along with it
 var favor := {}  # what someone in the kitchen wants for a rumor: {"guest", "ingredient"}, or {}
+var deeds := 0  # what cleared rooms and beaten bosses are worth for the web of passives
+var paths: Dictionary[String, Array] = {}  # chef -> passives, see web.gd
+var traits_found: Array[String] = []
 var rumor := false  # someone saw a page behind the left door, so there will be one
 
 
@@ -131,6 +138,86 @@ func do_favor() -> bool:
 	return true
 
 
+## What you've done and found out, all together. Every so much of it is another passive.
+func growth() -> int:
+	return deeds + cooking.worth()
+
+
+func passive_points() -> int:
+	return Web.points(growth())
+
+
+func path() -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(paths.get(chef, []))
+	return ids
+
+
+func points_left() -> int:
+	return passive_points() - path().size()
+
+
+func has_passive(id: String) -> bool:
+	return id in paths.get(chef, [])
+
+
+## Why this one can't be learned now, or "".
+func learn_problem(id: String) -> String:
+	if not Web.is_next(path(), chef, id):
+		return "Too far away. Grow towards it first."
+	return "" if points_left() > 0 else "You have no points left."
+
+
+## Why it can't be given back, or "".
+func forget_problem(id: String) -> String:
+	var rest := path()
+	rest.erase(id)
+	return "" if Web.is_whole(rest, chef) else "Others grow from this one. Take those back first."
+
+
+## Learns it, or gives its point back. Returns whether that worked.
+func switch_passive(id: String) -> bool:
+	var ids := path()
+	if id in ids:
+		if forget_problem(id) != "":
+			return false
+		ids.erase(id)
+	elif learn_problem(id) != "":
+		return false
+	else:
+		ids.append(id)
+	paths[chef] = ids
+	_grow()
+	return true
+
+
+func forget_all() -> void:
+	paths.erase(chef)
+	_grow()
+
+
+## Some of them change what cooking does.
+func _grow() -> void:
+	cooking.bend(has_passive("one_pot"), int(Data.passives.passives.raw_food.levels) if has_passive("raw_food") else 0, has_passive("slow_cooker"))
+	if not in_dungeon:
+		refill_potions()
+	grown.emit()
+
+
+## What a cleared room is worth. Those that filled up again are worth nothing.
+func did(what: String) -> void:
+	deeds += int(Data.passives.growth[what])
+
+
+func restore_paths(from: Variant) -> void:
+	paths.clear()
+	for id: String in Data.chefs:
+		var ids := Web.restored(from.get(id) if from is Dictionary else null, id, passive_points())
+		if not ids.is_empty():
+			paths[id] = ids
+	_grow()
+
+
 func _fill_pantry() -> void:
 	var start_with: Dictionary = Data.balance.starting_stock
 	for id in Data.pantry():
@@ -146,6 +233,10 @@ func start() -> void:
 
 ## Picked-up ingredients are only safe once you extract.
 func collect(item: String, count: int) -> void:
+	var extra := Data.trait_of(item)
+	if extra != "" and extra not in traits_found:
+		traits_found.append(extra)
+		trait_found.emit(extra)
 	if in_dungeon:
 		bag[item] = bag.get(item, 0) + count
 	else:
@@ -160,6 +251,43 @@ func is_mycelium_awake() -> bool:
 ## No Spore above this is found yet. Levels 6 and up need a win against the Critic with a level 5 one.
 func deepest() -> int:
 	return int(Data.spores.highest if boss_level >= int(Data.spores.open_until) else Data.spores.open_until)
+
+
+## The Curing Table comes along with the Spores it needs.
+func can_cure() -> bool:
+	return deepest() >= int(Data.balance.refine.spore_level)
+
+
+## Prime ones without a trait that there are enough of, in the order of the data.
+func curable() -> Array[String]:
+	var items: Array[String] = []
+	for id: String in Data.ingredients:
+		var item := Data.make_item(id, 3)
+		if cooking.count(item) >= int(Data.balance.refine.primes):
+			items.append(item)
+	return items
+
+
+## The Spores that can be used for it, the lowest level first.
+func curing_spores() -> Array[Dictionary]:
+	var good := spores.filter(func(spore: Dictionary) -> bool: return not Spore.is_boss(spore) and int(spore.level) >= int(Data.balance.refine.spore_level))
+	good.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level * 10 + a.mods.size() < b.level * 10 + b.mods.size())
+	return good
+
+
+## Several Primes and a Spore become one with a trait. Returns it, or "" if that can't be done.
+func cure(rng: RandomNumberGenerator, item: String, spore: Dictionary) -> String:
+	if not can_cure() or item not in curable() or not curing_spores().any(func(one: Dictionary) -> bool: return is_same(one, spore)):
+		return ""
+	for i in spores.size():
+		if is_same(spores[i], spore):
+			spores.remove_at(i)
+			break
+	for i in int(Data.balance.refine.primes):
+		cooking.remove(item)
+	var cured := Loot.with_trait(rng, item, spore, true)
+	collect(cured, 1)
+	return cured
 
 
 func collect_spore(spore: Dictionary) -> void:
@@ -250,6 +378,7 @@ func bag_size() -> int:
 
 func choose_chef(id: String) -> void:
 	chef = id
+	_grow()
 	loadout_changed.emit()
 
 
@@ -337,7 +466,7 @@ func twist(dish: String, id: String) -> float:
 
 
 func refill_potions() -> void:
-	potions = int(stat("potion_charges"))
+	potions = 0 if has_passive("raw_food") else int(stat("potion_charges"))
 	potion_left = 0.0
 	second_wind_used = false
 

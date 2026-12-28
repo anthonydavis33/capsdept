@@ -34,7 +34,7 @@ func _draw() -> void:
 	var sprite: Sprite2D = _who.sprite
 	var y := (sprite.offset.y - sprite.texture.get_height() / sprite.vframes / 2.0 + _empty_above(sprite, _who.head_row())) * sprite.scale.y
 	if not only_effects:
-		if _who.is_weak():
+		if _who.is_weak() or _who.is_stunned():
 			_draw_stars(y + 4.0)
 		if with_bar:
 			y = _draw_health(y - 6.0)

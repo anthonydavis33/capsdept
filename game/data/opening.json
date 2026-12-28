@@ -1,6 +1,6 @@
 {
 	"biome": "garden",
-	"open_after": {"hearth": 1, "practice": 1, "chefs": 2, "stands": 2, "guests": 2, "boss_door": 3},
+	"open_after": {"hearth": 1, "practice": 1, "chefs": 2, "stands": 2, "guests": 2, "web": 2, "boss_door": 3},
 	"shelf": ["egg:1", "pepper:1", "butter:1", "mushroom:1"],
 	"page": "deviled_egg",
 	"kitchen": [

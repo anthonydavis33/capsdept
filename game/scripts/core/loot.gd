@@ -23,7 +23,7 @@ static func roll(rng: RandomNumberGenerator, depth: int, own: String, elite: boo
 		amount += int(extra / 100.0) + int(rng.randf() * 100.0 < fmod(extra, 100.0))
 	for i in amount:
 		var quality := rng.rand_weighted(quality_weights(depth, rules.get("luck", 0.0))) + 1
-		items.append(Data.make_item(own if i == 0 else pantry[rng.randi() % pantry.size()], quality))
+		items.append(with_trait(rng, Data.make_item(own if i == 0 else pantry[rng.randi() % pantry.size()], quality), rules))
 	return items
 
 
@@ -32,7 +32,29 @@ static func roll_rare(rng: RandomNumberGenerator, depth: int, rules: Dictionary,
 	var ids := Data.rare(rules.level)
 	if ids.is_empty() or rng.randf() * 100.0 >= Data.spores.rare_percent[who]:
 		return ""
-	return Data.make_item(ids[rng.randi() % ids.size()], rng.rand_weighted(quality_weights(depth, rules.luck)) + 1)
+	return with_trait(rng, Data.make_item(ids[rng.randi() % ids.size()], rng.rand_weighted(quality_weights(depth, rules.luck)) + 1), rules)
+
+
+## A Prime ingredient from a dungeon that grew from a Spore can have a trait, more often the harder
+## it is. Which one depends on its modifiers.
+static func with_trait(rng: RandomNumberGenerator, item: String, rules: Dictionary, is_sure: bool = false) -> String:
+	if Data.quality_of(item) != 3 or not (is_sure or rng.randf() * 100.0 < Data.traits.percent[int(rules.get("level", 0))]):
+		return item
+	var ids := traits_from(rules.get("mods", []))
+	return Data.make_item(item.get_slice(":", 0), 3, ids[rng.randi() % ids.size()])
+
+
+## Those of its modifiers. One without a trait of its own can bring any of them.
+static func traits_from(mods: Array) -> Array[String]:
+	var ids: Array[String] = []
+	for mod: String in mods:
+		if Data.traits.mods.has(mod):
+			ids.append(Data.traits.mods[mod])
+	if ids.is_empty() or ids.size() < mods.size():
+		for id: String in Data.traits.traits:
+			if id not in ids:
+				ids.append(id)
+	return ids
 
 
 ## Enemies that came back only drop something now and then, so clearing rooms again is no way to get rich.

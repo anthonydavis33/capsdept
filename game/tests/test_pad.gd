@@ -16,6 +16,8 @@ func _run() -> void:
 	await _test_switching()
 	await _test_station()
 	await _test_mycelium()
+	await _test_web()
+	await _test_curing()
 	await _test_stockpot()
 	await _test_pause()
 	await _test_walking()
@@ -108,7 +110,7 @@ func _test_station() -> void:
 	cursor.go_home()
 	await frames(6)
 	check(station.choice_list.size.y > station.choice_list.get_parent().size.y, "a long list (%s)" % station.choice_list.size.y)
-	for i in 40:
+	for i in 60:
 		await pad_tap(JOY_BUTTON_DPAD_DOWN, 1)
 		if cursor.current == station.eat_button or cursor.current == station.choice_list.get_child(-1):
 			break
@@ -156,6 +158,68 @@ func _test_mycelium() -> void:
 	check(main.run.fed.size() == 1, "A feeds it")
 	await pad_tap(JOY_BUTTON_B)
 	check(not menu.visible, "B closes it")
+
+
+func _test_curing() -> void:
+	main.run.boss_level = 5
+	main.run.cooking.add("egg:3", 9)
+	main.run.spores.assign([{"level": 6, "mods": ["twin"]}])
+	main._show_curing(true)
+	await frames(8)
+	for i in 3:
+		await pad_tap(JOY_BUTTON_A)
+	check(main.curing_menu.made.ends_with(":heirloom"), "A three times cures the first one (%s)" % main.curing_menu.made)
+	await pad_tap(JOY_BUTTON_B)
+	check(not main.curing_menu.visible, "B leaves the Curing Table")
+	main.run.boss_level = 0
+	main.run.cooking.reducing = true
+	main.run.cooking.stock.clear()
+	main.run.cooking.add("egg:1", 9)
+	main._show_station(true)
+	main.station.select("main_dish/protein/0")
+	await frames(8)
+	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	check(cursor_of(main.station).current == main.station.choice_list.get_child(-1).reduce_button, "right goes to 3 > 1")
+	for i in 3:
+		await pad_tap(JOY_BUTTON_A)
+	check(main.run.cooking.count("egg:2") == 3, "and A cooks down as often as you like (%s)" % main.run.cooking.stock)
+	await pad_tap(JOY_BUTTON_B)
+	main.run.cooking.reducing = false
+
+
+func _test_web() -> void:
+	main.run.choose_chef("button")
+	main.run.deeds = 60
+	main._show_web(true)
+	await frames(8)
+	var menu := main.web_menu
+	check(cursor_of(menu).current == menu.knots.encore, "starts where the chef does")
+	await pad_tap(JOY_BUTTON_A)
+	check(main.run.has_passive("encore"), "A learns it")
+	await pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	check(cursor_of(menu).current == menu.knots.tempo and menu.shown == "tempo", "right goes on, and tells about it (%s)" % menu.shown)
+	await shot("pad_web")
+	for id: String in ["one_pot", "flourish", "swat"]:
+		check(await can_reach(menu, menu.knots[id]), "the pad gets to " + id)
+	await pad_tap(JOY_BUTTON_B)
+	check(not menu.visible and not paused, "B closes it")
+	main.run.forget_all()
+
+
+## Whether some way of pressing directions gets there.
+func can_reach(menu: Control, goal: Control) -> bool:
+	var cursor := cursor_of(menu)
+	var ways: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var seen: Array[Control] = [cursor.current]
+	for control: Control in seen:  # grows along the way
+		for way in ways:
+			cursor.current = control
+			cursor.move(way)
+			if cursor.current not in seen:
+				seen.append(cursor.current)
+	cursor.current = seen[0]
+	await frames(1)
+	return goal in seen
 
 
 func _test_stockpot() -> void:

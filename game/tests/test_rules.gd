@@ -10,6 +10,7 @@ const Loot := preload("res://scripts/core/loot.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const EnemyGroup := preload("res://scripts/core/enemy_group.gd")
+const Web := preload("res://scripts/core/web.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const SaveFile := preload("res://scripts/core/save_file.gd")
 const Pantry := preload("res://tests/pantry.gd")
@@ -63,6 +64,10 @@ func _test_rest() -> void:
 	_test_spores()
 	_test_spore_loot()
 	_test_rare()
+	_test_web()
+	_test_traits()
+	_test_trait_loot()
+	_test_refining()
 
 
 func check(passed: bool, what: String) -> void:
@@ -1058,3 +1063,201 @@ func _test_vitals() -> void:
 	v.damage(5.0)
 	v.tick(5.0)
 	check(v.health == 0.0 and deaths[0] == 1, "dies once")
+
+
+func _test_web() -> void:
+	var web := Data.passives
+	check(web.passives.size() == 33 and Web.links.size() == 33, "33 passives")
+	check(web.corners.keys().all(func(chef: String) -> bool: return Data.chefs.has(chef) and web.corners[chef].size() == 7) and web.corners.size() == Data.chefs.size(), "a corner for every chef")
+	for id: String in web.passives:
+		check(ResourceLoader.exists("res://art/%s.png" % web.passives[id].icon), id + " has a picture")
+		check(web.passives[id].text != "" and Web.links[id].size() > 0, id + " says what it does and is linked")
+	for chef: String in Data.chefs:
+		var steps := {Web.start_of(chef): 1}
+		for id: String in steps:  # grows along the way
+			for next: String in Web.links[id]:
+				if not steps.has(next):
+					steps[next] = steps[id] + 1
+		check(steps.size() == 33, chef + " can get everywhere")
+		for id: String in web.middle.values():
+			check(steps[id] == 6, "%s is six steps from %s (%d)" % [id, chef, steps[id]])
+	check(Web.points(0) == 0 and Web.points(14) == 0 and Web.points(15) == 1 and Web.points(35) == 2 and Web.points(100000) == 12, "points")
+	check(Web.progress(20) == [5, 20] and Web.progress(100000).is_empty(), "and how far the next one is")
+	var run := Pantry.fill(RunState.new())
+	run.deeds = 60
+	check(run.passive_points() == 3, "three points for 60")
+	check(not run.switch_passive("tempo") and run.learn_problem("tempo") != "", "you start in your own corner")
+	check(run.switch_passive("encore") and run.switch_passive("tempo") and run.switch_passive("offbeat"), "and go on from there")
+	check(not run.switch_passive("rest") and run.points_left() == 0, "as long as you have points")
+	check(not run.switch_passive("encore") and run.switch_passive("offbeat") and run.path() == ["encore", "tempo"], "only the last ones can go back")
+	run.choose_chef("enoki")
+	check(run.path().is_empty() and run.points_left() == 3 and run.switch_passive("flourish"), "each chef has their own path")
+	var path := "user://test_rules_web.json"
+	SaveFile.store(run, path, true)
+	var other := RunState.new()
+	SaveFile.restore(other, path)
+	check(other.deeds == 60 and other.path() == ["flourish"] and other.paths.button == ["encore", "tempo"], "paths are saved (%s)" % other.paths)
+	DirAccess.remove_absolute(path)
+	check(Web.restored(["encore", "chorus", "gone", 5], "button", 9) == ["encore"], "what no longer fits is given back")
+	check(Web.restored(["offbeat", "tempo", "encore"], "button", 2) == ["encore", "tempo"], "and no more than your points")
+	var before := run.growth()
+	eat(run.cooking, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
+	check(run.growth() > before + 2, "finding things out counts (%d)" % (run.growth() - before))
+	before = run.growth()
+	eat(run.cooking, {"main_dish/protein/0": "egg:2", MAIN: "chili:2"})
+	check(run.growth() == before, "but only once")
+
+
+func _test_traits() -> void:
+	var run := Pantry.fill(RunState.new())
+	var c := run.cooking
+	check(Data.is_item("egg:3:smoked") and not Data.is_item("egg:2:smoked") and not Data.is_item("egg:3:gone") and not Data.is_item("egg:3:"), "only Prime ones have a trait")
+	check(Data.item_name("egg:3:smoked") == "Smoked Egg" and Data.trait_of("egg:3") == "" and Data.trait_of("egg:3:wild") == "wild", "names")
+	for id: String in Data.traits.traits:
+		check(Data.traits.mods.values().has(id) and Data.traits.traits[id].text != "", id + " comes from a modifier")
+	for mod: String in Data.traits.mods:
+		check(Data.spores.mods.has(mod), mod + " exists")
+	# Heirloom: like two of the same.
+	eat(c, {"main_dish/spice/0": "chili:3"})
+	var one := run.stat("attack_damage")
+	var level: int = c._active.main_dish.flavors.values()[0]
+	eat(c, {"main_dish/spice/0": "chili:3:heirloom"})
+	var both := run.stat("attack_damage")
+	eat(c, {"main_dish/spice/0": "chili:3", "main_dish/spice/1": "chili:3"})
+	check(both == run.stat("attack_damage") and both > one or c._active.main_dish.flavors.values()[0] > level, "Heirloom counts twice (%s, %s)" % [one, both])
+	# Smoked and Dark Roast: reactions see one more tag.
+	check("heat" in Data.tags_of("egg:3:smoked") and "heat" not in Data.tags_of("egg:3") and "bitter" in Data.tags_of("egg:3:dark_roast"), "Smoked and Dark Roast")
+	var more := 0
+	for id: String in Data.pantry():
+		for slot: String in Data.slots:
+			if Data.dish_of(slot) == "main_dish" and Data.fits(id + ":3", slot):
+				for other: String in ["main_dish/spice/1", "main_dish/protein/0"]:
+					for with in ["egg:3", "chili:3", "salt:3"]:
+						if other != slot and Data.fits(with, other):
+							var contents: Dictionary[String, String] = {slot: id + ":3", other: with}
+							var plain: Array = Recipe.totals(contents, Data.reactions.keys()).main_dish.reactions
+							contents[slot] = id + ":3:smoked"
+							more += int(Recipe.totals(contents, Data.reactions.keys()).main_dish.reactions.size() > plain.size())
+	check(more > 0, "a Smoked one makes reactions that the plain one doesn't (%d)" % more)
+	# Fermented: from Table to beyond Prime.
+	eat(c, {"main_dish/spice/0": "chili:1"})
+	var table := run.stat("attack_damage")
+	eat(c, {"main_dish/spice/0": "chili:3"})
+	var prime := run.stat("attack_damage")
+	eat(c, {"main_dish/spice/0": "chili:3:fermented"})
+	check(run.stat("attack_damage") == table, "Fermented starts like Table")
+	var seen: Array[float] = []
+	for i in 15:
+		c.age()
+		seen.append(run.stat("attack_damage"))
+	check(seen[1] == table and seen[2] > table and seen[5] == prime and seen[8] > prime and seen[11] > seen[8] and seen[14] == seen[11], "and ends beyond Prime (%s)" % [seen])
+	eat(c, {"main_dish/spice/0": "chili:3:fermented"})
+	check(run.stat("attack_damage") == table, "every meal starts over")
+	# Leftover.
+	var count := c.count("chili:3")
+	eat(c, {"main_dish/spice/0": "chili:3:leftover"})
+	check(c.count("chili:3") == count + 1 and c.count("chili:3:leftover") == 0, "Leftover comes back once, as a plain one")
+	# Wild.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	eat(c, {"main_dish/protein/0": "egg:3:wild"})
+	check(c.flavors("main_dish").is_empty() and c.wild.is_empty(), "Wild does nothing before the first room")
+	var tasted := {}
+	var last := ""
+	for i in 12:
+		var like := c.grow_wild(rng)
+		var now: Array = c.flavors("main_dish")
+		check(like.size() == 1 and now.size() == 1 and now[0] != last, "and another flavor in every room (%s)" % [now])
+		last = now[0]
+		tasted[last] = true
+	check(tasted.size() > 4, "all kinds of them")
+	eat(c, {"main_dish/protein/0": "egg:3"})
+	check(c.grow_wild(rng).is_empty() and c.flavors("main_dish").is_empty(), "nothing without it")
+	# Never used up by itself.
+	c.clear_meal()
+	c.stock.clear()
+	for item: String in ["egg:3:smoked", "chili:3:wild", "egg:1", "chili:1"]:
+		c.add(item)
+	c.known_reactions["maillard"] = true
+	check(c.choices("main_dish/protein/0")[0] == "egg:3:smoked", "in the station, those with a trait come first")
+	for combo: Dictionary in c.known_combos("main_dish"):
+		c.place_combo(combo)
+	check(c.count("egg:3:smoked") == 1 and c.count("chili:3:wild") == 1, "a combo never takes one with a trait")
+	# In a stockpot it has to simmer first.
+	check(Stew.ready_item({"item": "egg:3:smoked", "rooms": 0}) == "" and "smoked" in Stew.ready_item({"item": "egg:3:smoked", "rooms": 30}), "and a stockpot keeps it (%s)" % Stew.ready_item({"item": "egg:3:smoked", "rooms": 30}))
+	var path := "user://test_rules_traits.json"
+	run.traits_found.append("smoked")
+	SaveFile.store(run, path, true)
+	var loaded := RunState.new()
+	SaveFile.restore(loaded, path)
+	check(loaded.cooking.count("egg:3:smoked") == 1 and "smoked" in loaded.traits_found, "traits are saved")
+	DirAccess.remove_absolute(path)
+
+
+func _test_trait_loot() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	check(Data.traits.percent.size() == int(Data.spores.highest) + 1, "a chance for every level")
+	check(Loot.traits_from(["twin"]) == ["heirloom"] and Loot.traits_from(["twin", "volatile"]) == ["heirloom", "smoked"] and Loot.traits_from(["twin", "crowded"]).size() == 6, "a modifier has its trait, or any")
+	for level: int in [0, 1, 5, 6, 10]:
+		var rules := Spore.rules({"level": level, "mods": ["famine"]})
+		var found := 0
+		for i in 4000:
+			var item := Loot.with_trait(rng, "egg:3", rules)
+			found += int(item != "egg:3")
+			check(item in ["egg:3", "egg:3:fermented"], "only the one of its modifier")
+		check(absf(found / 40.0 - Data.traits.percent[level]) < 2.0 and (level > 0 or found == 0), "level %d has traits in %.1f%%" % [level, found / 40.0])
+		check(Loot.with_trait(rng, "egg:2", rules, true) == "egg:2" and Loot.with_trait(rng, "egg:3", rules, true) == "egg:3:fermented", "never below Prime")
+
+
+func _test_refining() -> void:
+	var run := Pantry.fill(RunState.new())
+	var c := run.cooking
+	c.stock.clear()
+	c.add("egg:1", 9)
+	check(c.reduce("egg:1") == "" and c.count("egg:1") == 9, "no reducing before the first miniboss")
+	c.reducing = true
+	for i in 3:
+		check(c.reduce("egg:1") == "egg:2", "three Table make a Choice")
+	check(c.stock == {"egg:2": 3}, "nothing is left over (%s)" % c.stock)
+	check(c.reduce("egg:1") == "" and c.reduce("egg:2") == "egg:3" and c.stock == {"egg:3": 1}, "three Choice make a Prime")
+	c.add("egg:3", 2)
+	c.add("chili:3:wild", 3)
+	check(c.reduce("egg:3") == "" and c.reduce("chili:3:wild") == "", "and that's as far as it goes")
+	var path := "user://test_rules_refining.json"
+	SaveFile.store(run, path, true)
+	var other := RunState.new()
+	SaveFile.restore(other, path)
+	check(other.cooking.reducing, "reducing is saved")
+	var old := FileAccess.open(path, FileAccess.WRITE)
+	old.store_string('{"version": 1, "stock": {"beet_heart:1": 1}, "meal": {}}')
+	old.close()
+	SaveFile.restore(other, path)
+	check(other.cooking.reducing, "an older save shows it by what a miniboss dropped")
+	old = FileAccess.open(path, FileAccess.WRITE)
+	old.store_string('{"version": 1, "stock": {"egg:1": 1}, "meal": {}}')
+	old.close()
+	SaveFile.restore(other, path)
+	check(not other.cooking.reducing, "or that you haven't met one")
+	DirAccess.remove_absolute(path)
+	# The Curing Table.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var low := {"level": 5, "mods": ["twin"]}
+	var good := {"level": 6, "mods": ["twin"]}
+	var boss := {"level": 8, "mods": ["company"], "boss": true}
+	run.spores.assign([low, boss, good, {"level": 6, "mods": ["twin"]}])
+	check(not run.can_cure() and run.cure(rng, "egg:3", good) == "", "not before level 6 is open")
+	run.boss_level = 5
+	check(run.can_cure() and run.curable() == ["egg:3"] and run.curing_spores().size() == 2, "only plain Primes, and Spores from level 6")
+	check(run.cure(rng, "egg:3", low) == "" and run.cure(rng, "egg:3", boss) == "" and run.cure(rng, "chili:3:wild", good) == "" and c.count("egg:3") == 3 and run.spores.size() == 4, "nothing else works or is used up")
+	check(run.cure(rng, "egg:3", good) == "egg:3:heirloom" and c.count("egg:3") == 0 and c.count("egg:3:heirloom") == 1 and run.spores.size() == 3, "three and a Spore make one with its trait")
+	check("heirloom" in run.traits_found, "which counts as found")
+	c.add("egg:3", 2)
+	check(run.cure(rng, "egg:3", run.curing_spores()[0]) == "" and run.spores.size() == 3, "two aren't enough")
+	var seen := {}
+	for i in 60:
+		c.add("salt:3", 3)
+		run.spores.append({"level": 7, "mods": ["volatile", "famine"]})
+		seen[Data.trait_of(run.cure(rng, "salt:3", run.spores[-1]))] = true
+	check(seen.keys().size() == 2 and seen.has("smoked") and seen.has("fermented"), "several modifiers: one of theirs (%s)" % [seen.keys()])

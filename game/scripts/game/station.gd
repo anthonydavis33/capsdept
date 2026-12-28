@@ -12,6 +12,7 @@ const StationCard := preload("res://scripts/game/station_card.gd")
 const StationLine := preload("res://scripts/game/station_line.gd")
 const Pad := preload("res://scripts/game/pad.gd")
 const PadCursor := preload("res://scripts/game/pad_cursor.gd")
+const Feel := preload("res://scripts/game/feel.gd")
 const ComboCard := preload("res://scripts/game/combo_card.gd")
 const BACK := Color(0.085, 0.066, 0.062, 0.99)
 const PANEL := Color(0.135, 0.105, 0.096)
@@ -32,6 +33,7 @@ var eat_button := Button.new()
 var close_button := Button.new()
 var book_button := Button.new()
 var _cooking: Cooking
+var _reduced := ""  # just cooked down, so a controller can go on from there
 var _choice_title := Label.new()
 var _choice_note := Label.new()
 var _put_back := Button.new()
@@ -130,6 +132,10 @@ func show_keys() -> void:
 
 ## The first ingredient that fits in the selected slot.
 func pad_home() -> Control:
+	for item: String in [_reduced, _reduced.get_slice(":", 0) + ":%d" % (Data.quality_of(_reduced) + 1)] if _reduced != "" else []:
+		for card: StationCard in choice_list.get_children():
+			if card.item == item:
+				return card.reduce_button if card.reduce_button != null else card
 	return choice_list.get_child(0) if choice_list.get_child_count() > 0 else slots[selected]
 
 
@@ -269,6 +275,7 @@ func _label(text: String, font_size: int) -> Label:
 
 ## Starts at the first empty slot every time.
 func open() -> void:
+	_reduced = ""
 	select(Data.slots[0] if not _cooking.slotted.has(Data.slots[0]) else _next_after(Data.slots[0]))
 
 
@@ -281,9 +288,16 @@ func select(slot: String) -> void:
 
 ## Puts it in the selected slot and goes on to the next one. Swapping something stays where it is.
 func _choose(item: String) -> void:
+	_reduced = ""
 	var was_empty := not _cooking.slotted.has(selected)
 	if _cooking.place(item, selected) and was_empty:
 		select(_next_after(selected))
+
+
+func _reduce(item: String) -> void:
+	_reduced = item
+	if _cooking.reduce(item) != "":
+		Feel.sound("block", 1.4)
 
 
 ## The next empty slot that you have something for, or the same one after the last.
@@ -393,18 +407,25 @@ func _list_choices() -> void:
 		worth[item] = makes * 2 + int(needs_form and _cooking.role(item, selected) == "form")
 	var order := choices.duplicate()
 	order.sort_custom(func(a: String, b: String) -> bool: return worth[a] > worth[b] or (worth[a] == worth[b] and choices.find(a) < choices.find(b)))
+	var can_reduce := false
 	for item in order:
 		var card := StationCard.new()
 		card.setup(_cooking, item, selected)
 		style_button(card, Color(str(Data.ingredient_of(item).color)).darkened(0.68))
 		card.pressed.connect(_choose.bind(item), CONNECT_DEFERRED)  # the card is replaced right after
 		choice_list.add_child(card)
+		if card.reduce_button != null:
+			can_reduce = true
+			style_button(card.reduce_button, Color(0.5, 0.33, 0.12))
+			card.reduce_button.pressed.connect(_reduce.bind(item), CONNECT_DEFERRED)
 	_choice_title.text = "%s: %s" % [Data.dish_name(dish), Data.type_of(selected).capitalize()]
 	_choice_note.text = Pad.words("{pick} one to put it in.") if not choices.is_empty() else "Nothing you have fits here."
 	_put_back.visible = _cooking.slotted.has(selected)
 	if _put_back.visible:
 		_put_back.text = "Put back %s" % Data.item_name(_cooking.slotted[selected])
 		_choice_note.text = Pad.words("{pick} one to swap it in.") if not choices.is_empty() else "Nothing else you have fits here."
+	if can_reduce:
+		_choice_note.text += " %d > 1 cooks that many down into a better one." % int(Data.balance.refine.reduce)
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:

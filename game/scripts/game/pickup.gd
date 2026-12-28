@@ -8,6 +8,7 @@ const RunState := preload("res://scripts/core/run_state.gd")
 
 var item: String
 var count: int
+var rivals: Array = []  # other pickups that go once you take this one
 var _run: RunState
 
 
@@ -33,13 +34,14 @@ func _draw() -> void:
 	var quality := Data.quality_of(item)
 	if quality < 2:
 		return
-	var color := Data.QUALITY_COLORS[quality]
+	var color := Data.item_color(item)
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
 	var glow := 24.0 + 2.0 * pulse
 	draw_texture_rect(LIGHT, Rect2(-glow, -glow, glow * 2.0, glow * 2.0), false, color)
 	if quality == 3:
-		for i in 4:
-			var spot := Vector2.from_angle(TAU * i / 4.0 + Time.get_ticks_msec() / 900.0) * 15.0
+		var sparks := 4 if Data.trait_of(item) == "" else 7
+		for i in sparks:
+			var spot := Vector2.from_angle(TAU * i / sparks + Time.get_ticks_msec() / 900.0) * 15.0
 			var arm := 2.0 + 2.5 * pulse
 			draw_line(spot - Vector2(arm, 0), spot + Vector2(arm, 0), color, 1.5)
 			draw_line(spot - Vector2(0, arm), spot + Vector2(0, arm), color, 1.5)
@@ -48,8 +50,12 @@ func _draw() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if count > 0:
 		_run.collect(item, count)
-		Feel.found(body, "+%d %s" % [count, Data.item_name(item)], Data.QUALITY_COLORS[Data.quality_of(item)])
+		Feel.found(body, "+%d %s" % [count, Data.item_name(item)], Data.item_color(item))
 		count = 0
+		for other: Variant in rivals:
+			if is_instance_valid(other) and other != self:
+				other.count = 0
+				other.queue_free()
 		queue_free()
 
 

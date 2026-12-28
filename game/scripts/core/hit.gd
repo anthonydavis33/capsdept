@@ -7,6 +7,7 @@ var lasting := 1.0  # how long the effects last, where 1 is normal
 var from := Vector2.INF  # where it came from, or INF if it can't be blocked from any side
 var push := Vector2.ZERO  # pixels
 var weight := 0.0  # how heavy it feels, 0 to 1. A heavy push also stops whoever it hits.
+var plain := false  # sets off no forms, because they only work now and then
 var crit := false  # shown bigger and in yellow, also for other extra damage
 
 
@@ -23,6 +24,7 @@ func times(amount: float) -> RefCounted:
 	copy.push = push
 	copy.weight = weight
 	copy.crit = crit
+	copy.plain = plain
 	return copy
 
 

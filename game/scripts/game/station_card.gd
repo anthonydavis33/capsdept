@@ -8,6 +8,8 @@ const LONG_HINT := 31  # characters that fit on one line
 
 var item: String
 var hint := Label.new()
+var extra := Label.new()  # its trait
+var reduce_button: Button  # only if there is enough of it to cook down
 var combo := Label.new()  # what it makes with the rest of the dish
 
 
@@ -59,18 +61,32 @@ func setup(cooking: Cooking, what: String, slot: String) -> void:
 	makes.append_array(cooking.mix_hints(item, slot))
 	if makes.is_empty() and role == "flavor" and does != "???":
 		makes.append(asleep_text(cooking, item, slot))
+	extra.visible = Data.trait_of(item) != ""
+	extra.text = Data.trait_text(item).left(1).to_upper() + Data.trait_text(item).substr(1)
+	extra.modulate = Data.item_color(item)
+	if extra.visible:
+		title.modulate = extra.modulate
 	combo.visible = not makes.is_empty() and makes[0] != ""
 	if combo.visible:
 		combo.text = ", ".join(makes)
 		combo.text = combo.text.left(1).to_upper() + combo.text.substr(1)
 		combo.modulate = Color(1.0, 0.85, 0.3)
 	var height := 32
-	for label: Label in [hint, combo]:
+	for label: Label in [hint, extra, combo]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_font_size_override("font_size", 13)
 		texts.add_child(label)
 		height += 18 * mini(1 + label.text.length() / LONG_HINT, 4) * int(label.visible)
 	custom_minimum_size = Vector2(0, height)
+	if cooking.can_reduce(item):
+		reduce_button = Button.new()
+		reduce_button.text = "%d > 1" % int(Data.balance.refine.reduce)
+		reduce_button.tooltip_text = "Cook %d of them down into one %s" % [int(Data.balance.refine.reduce), Data.item_name(Data.make_item(item.get_slice(":", 0), Data.quality_of(item) + 1))]
+		reduce_button.focus_mode = FOCUS_NONE
+		reduce_button.custom_minimum_size = Vector2(50, 30)
+		reduce_button.size_flags_vertical = SIZE_SHRINK_CENTER
+		reduce_button.add_theme_font_size_override("font_size", 14)
+		row.add_child(reduce_button)
 
 
 ## What its flavor would do, if this dish had a form.

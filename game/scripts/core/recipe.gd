@@ -9,7 +9,8 @@ const WHOLE := ["potion_charges", "room_block"]
 ## {dish: {"stats", "grants", "forms", "flavors", "mixes", "lasting", "reactions"}} for each dish with something in it.
 ## Only the listed reactions are considered, so a preview can leave out undiscovered ones.
 ## Extras are items in the Main Dish without a slot, from a stockpot.
-static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = []) -> Dictionary:
+## Gifts are flavors that come from no ingredient: {dish: {flavor: level}}. Better adds levels to every form and flavor.
+static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = [], gifts: Dictionary = {}, better: int = 0) -> Dictionary:
 	var sums := {}
 	for dish: Dictionary in Data.dishes:
 		var items: Array[String] = []
@@ -19,17 +20,21 @@ static func totals(contents: Dictionary[String, String], reactions: Array, extra
 			if contents.has(slot) and Data.dish_of(slot) == dish.id:
 				items.append(contents[slot])
 		if not items.is_empty():
-			sums[dish.id] = _dish(dish.id, items, reactions)
+			sums[dish.id] = _dish(dish.id, items, reactions, gifts.get(dish.id, {}), better)
 	return sums
 
 
-static func _dish(dish: String, items: Array[String], reactions: Array) -> Dictionary:
+static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Dictionary, better: int) -> Dictionary:
+	var items: Array[String] = []
+	for item in once:
+		for i in int(Data.traits.traits.heirloom.times) if Data.trait_of(item) == "heirloom" else 1:
+			items.append(item)
 	var stats := {}
 	var grants: Array[String] = []
 	var forms := {}  # id -> level, added up
 	var flavors := {}
 	var amplify := 0.0
-	var deepen := 0
+	var deepen := better
 	var lasting := 1.0
 	var fired: Array[String] = []
 	for item in items:
@@ -42,6 +47,8 @@ static func _dish(dish: String, items: Array[String], reactions: Array) -> Dicti
 			flavors[effect.flavor] = flavors.get(effect.flavor, 0) + Data.quality_of(item)
 		amplify += effect.amplify
 		deepen += effect.deepen
+	for id: String in gifts:
+		flavors[id] = flavors.get(id, 0) + gifts[id]
 	for twists: Dictionary in [forms, flavors]:
 		for id: String in twists:
 			twists[id] += deepen
@@ -94,7 +101,7 @@ static func reacts(id: String, dish: String, items: Array[String]) -> bool:
 	var present: Array = []
 	var taking_part := 0
 	for item in items:
-		var tags: Array = Data.ingredient_of(item).food_tags
+		var tags := Data.tags_of(item)
 		present.append_array(tags)
 		if tags.any(func(tag: String) -> bool: return tag in reaction.tags or tag in any_of):
 			taking_part += 1

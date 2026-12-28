@@ -36,6 +36,14 @@ const SHELL := Color(1.0, 0.72, 0.3)
 const TILT := 0.35  # of the right stick, less is nothing
 const SIGHT := 58.0  # where the mark is that shows where you aim
 const SIGHT_COLOR := Color(1.0, 0.95, 0.7, 0.8)
+const CHARGED := Color(1.7, 1.4, 0.8)  # the weapon, when the next hit does more
+const BEAT_RING := 26.0
+const BEAT := Color(1.0, 0.85, 0.4, 0.95)
+const BREW := Color(1.0, 0.5, 0.25, 0.95)
+const BEAT_WAITING := Color(1.0, 1.0, 1.0, 0.3)
+const BEAT_BACK := Color(0.0, 0.0, 0.0, 0.6)
+const FIRM := Color(1.0, 0.85, 0.4, 0.75)
+const AGAIN_SECONDS := 0.14  # between an attack and the same one again
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
 var run: RunState
@@ -65,6 +73,9 @@ var _strides := false  # fast since a dash, until you attack, from Trail Mix
 var _twice := 0  # attacks that happen twice, from Hot Toddy
 var shell_left := 0.0  # seconds that sugar is around you, from Crème Brûlée
 var _shell_wait := 0.0  # until there can be sugar again after it broke
+var _dodge_full := 1.0  # how long the wait after this dash was
+var _charge_power := 1.0
+var _charge_plain := false
 var _charge_left := 0.0
 var _charge_velocity := Vector2.ZERO
 var _charge_touched: Array[Node2D] = []
@@ -226,7 +237,7 @@ func _physics_process(delta: float) -> void:
 		return
 	run.tick(delta)
 	_hurry_left = maxf(_hurry_left - delta, 0.0)
-	var pace := delta * (_hurry_speed if is_hurried() else 1.0)
+	var pace := delta * (_hurry_speed if is_hurried() else 1.0) * attacks.passives.pace()
 	_reload = maxf(_reload - pace, 0.0)
 	_secondary_wait = maxf(_secondary_wait - pace, 0.0)
 	shell_left = maxf(shell_left - delta, 0.0)
@@ -248,7 +259,7 @@ func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_aim()
 	facing = aim_direction
-	if _pressed.has("dodge") and dodge_wait <= 0.0:
+	if _pressed.has("dodge") and dodge_wait <= 0.0 and _dash_left <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
 	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() + _pulled
 	_pulled = Vector2.ZERO
@@ -269,8 +280,10 @@ func _physics_process(delta: float) -> void:
 	var before := global_position
 	move_and_slide()
 	attacks.flavors.walked(global_position - before)
+	attacks.passives.tick(delta, global_position - before)
 	if _dash_left > 0.0:
 		_touch_enemies()
+		attacks.passives.dashing()
 		_fire_while_dashing()
 		_dash_left -= delta
 		if _dash_left <= 0.0001:
@@ -280,6 +293,7 @@ func _physics_process(delta: float) -> void:
 				_dash_velocity = global_position.direction_to(room.landing(global_position)) * _dash_velocity.length()
 			else:
 				_hops = false
+				attacks.passives.dash_ended()
 	if _charge_left > 0.0:
 		_charge_into_enemies()
 		_charge_left -= delta
@@ -287,11 +301,9 @@ func _physics_process(delta: float) -> void:
 			_charge_left = 0.0
 
 	if _wants("attack") and _reload <= 0.0:
-		_reload = run.weapon(PRIMARY).interval
 		_pressed.erase("attack")
 		_attack(PRIMARY)
 	if _wants("secondary") and _secondary_wait <= 0.0 and not is_instance_valid(_lid):
-		_secondary_wait = run.weapon(SECONDARY).interval
 		_secondary_shown = SECONDARY_SHOWN
 		_pressed.erase("secondary")
 		_attack(SECONDARY)
@@ -347,26 +359,44 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2(0, 9), 0.0, Vector2(1.0, 0.55))
 	if dodge_wait > 0.0:
-		var share := 1.0 - dodge_wait / maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown)
+		var share := 1.0 - dodge_wait / _dodge_full
 		draw_arc(Vector2.ZERO, DASH_RING, 0.0, TAU, 32, DASH_WAITING, 3.0)
 		draw_arc(Vector2.ZERO, DASH_RING, -PI / 2.0, -PI / 2.0 + TAU * clampf(share, 0.0, 1.0), 32, DASH_COLOR, 3.0)
 	elif _ready_shown > 0.0:
 		var left := _ready_shown / READY_SECONDS
 		draw_arc(Vector2.ZERO, DASH_RING + 7.0 * (1.0 - left), 0.0, TAU, 32, Color(DASH_COLOR, DASH_COLOR.a * left), 3.0)
+	_draw_beats(attacks.passives.beats(), BEAT_RING, BEAT)
+	_draw_beats(attacks.passives.brew(), BEAT_RING + 9.0, BREW)
 	draw_set_transform(Vector2.ZERO)
+	if attacks.passives.is_firm():
+		for i in 6:
+			draw_arc(BUBBLE_MIDDLE, 38.0, TAU * i / 6.0 + 0.12, TAU * (i + 1) / 6.0 - 0.12, 6, FIRM, 3.0)
 	if Pad.used:  # there is no mouse to look at
 		draw_set_transform(CHEST + aim_direction * SIGHT, aim_direction.angle())
 		draw_polyline([Vector2(-5, -6), Vector2(2, 0), Vector2(-5, 6)], Color(0, 0, 0, 0.6), 5.0)
 		draw_polyline([Vector2(-5, -6), Vector2(2, 0), Vector2(-5, 6)], SIGHT_COLOR, 2.0)
 		draw_set_transform(Vector2.ZERO)
-	for i in _twice:
-		var spot := Vector2((i - (_twice - 1) / 2.0) * 9.0, 25.0 + sin(Time.get_ticks_msec() / 150.0 + i))
+	var twice := _twice + attacks.passives.swings
+	for i in twice:
+		var spot := Vector2((i - (twice - 1) / 2.0) * 9.0, 25.0 + sin(Time.get_ticks_msec() / 150.0 + i))
 		draw_colored_polygon([spot + Vector2(0, -5), spot + Vector2(4, 0), spot + Vector2(0, 5), spot + Vector2(-4, 0)], Color(0.2, 0.06, 0.02, 0.8))
 		draw_colored_polygon([spot + Vector2(0, -3), spot + Vector2(2.5, 0), spot + Vector2(0, 3), spot + Vector2(-2.5, 0)], TOAST)
 	if shell_left > 0.0:
 		_draw_shell()
 	for i in blocks:
 		draw_arc(BUBBLE_MIDDLE, 34.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
+
+
+## A mark for each attack until something happens. The last one glows once it's next.
+func _draw_beats(beats: Array[int], radius: float, color: Color) -> void:
+	if beats.is_empty():
+		return
+	var step := PI / beats[1]
+	for i in beats[1]:
+		var from := PI - step * i - 0.06
+		var is_next: bool = i == beats[1] - 1 and beats[0] == i
+		draw_arc(Vector2.ZERO, radius, from + 0.03, from - step + 0.09, 8, BEAT_BACK, 7.0)
+		draw_arc(Vector2.ZERO, radius, from, from - step + 0.12, 8, color if i < beats[0] else Color(color, 0.45 + 0.35 * sin(Time.get_ticks_msec() / 90.0)) if is_next else BEAT_WAITING, 4.0)
 
 
 ## Facets of burnt sugar. They flicker just before they're gone.
@@ -434,6 +464,7 @@ func _show_weapon() -> void:
 	held.offset.x = held.texture.get_width() / 2.0 + 9.0
 	held.visible = dish == PRIMARY or run.weapon(dish).kind in ["swing", "charge"]
 	held.position = HAND + Vector2(-Data.moves.hand_side[run.chef] * aim_direction.y, 0)  # the right hand
+	held.modulate = CHARGED if attacks.passives.is_charged() else Color.WHITE
 	held.rotation = aim_direction.angle()
 	held.show_behind_parent = aim_direction.y < -0.4
 	if _swing_shown > 0.0 and run.weapon(dish).kind == "swing":
@@ -443,30 +474,48 @@ func _show_weapon() -> void:
 ## One you asked for, unlike the shots of a dash.
 func _attack(dish: String) -> void:
 	_strides = false
-	_use(dish)
-	if _twice <= 0:
-		return
-	_twice -= 1
-	var rules: Dictionary = Data.twists.recipes.hot_toddy
+	var plan := attacks.passives.attacking(dish, _dash_left > 0.0)
+	var wait: float = run.weapon(dish).interval * plan.wait
+	if dish == PRIMARY:
+		_reload = wait
+	else:
+		_secondary_wait = wait
+	var plain := _use(dish, plan.power)
+	if plan.behind > 0.0:
+		attacks.use(dish, self, -aim_direction, global_position * 2.0 - _goal(), plan.power * plan.behind, plain)
+	for i in plan.again.size():
+		_repeat(dish, plan.power * plan.again[i], AGAIN_SECONDS * (i + 1), plain)
+	if _twice > 0:
+		_twice -= 1
+		_repeat(dish, plan.power * Data.twists.recipes.hot_toddy.power, Data.twists.recipes.hot_toddy.delay, plain)
+
+
+## The same attack once more a moment later, from where you are now.
+func _repeat(dish: String, power: float, delay: float, plain: bool) -> void:
 	var echo := Ghost.new()
 	echo.is_echo = true
-	echo.power = rules.power
-	echo.setup(attacks, self, rules.seconds)
-	echo.copy(dish, _goal(), rules.delay)
+	echo.power = power
+	echo.setup(attacks, self, delay + Data.twists.recipes.hot_toddy.seconds)
+	echo.copy(dish, _goal(), delay, plain)
 	get_parent().add_child(echo)
 
 
-func _use(dish: String) -> void:
+## Returns whether it went without its forms.
+func _use(dish: String, power: float = 1.0) -> bool:
+	var plain := attacks.passives.is_plain()
 	var weapon := run.weapon(dish)
 	if weapon.kind == "swing":
 		_swing_shown = SWING_SHOWN
 	elif weapon.kind == "charge":
 		_charge(weapon)
-	var lid: Node2D = attacks.use(dish, self, aim_direction, _goal())
+		_charge_power = power
+		_charge_plain = plain
+	var lid: Node2D = attacks.use(dish, self, aim_direction, _goal(), power, plain)
 	if lid != null:
 		_lid = lid
 	for ghost: Node2D in get_tree().get_nodes_in_group(Ghost.GHOSTS):
-		ghost.copy(dish, _goal())
+		ghost.copy(dish, _goal(), Data.twists.forms.ghost.delay, plain)
+	return plain
 
 
 ## Runs forward and hits everyone on the way once. Unlike a dash, it isn't safe.
@@ -478,17 +527,18 @@ func _charge(weapon: Dictionary) -> void:
 
 
 func _charge_into_enemies() -> void:
-	for enemy in _fighters_in(global_position, attacks.charge_radius(SECONDARY), ENEMY_LAYER):
+	for enemy in _fighters_in(global_position, attacks.charge_radius(SECONDARY, _charge_plain), ENEMY_LAYER):
 		if enemy not in _charge_touched:
 			_charge_touched.append(enemy)
-			attacks.charge_into(SECONDARY, enemy, global_position, _charge_velocity.normalized())
+			attacks.charge_into(SECONDARY, enemy, global_position, _charge_velocity.normalized(), _charge_power, _charge_plain)
 
 
 ## A dash that nothing can hit at first and that goes through enemies.
 func _dodge(direction: Vector2) -> void:
 	_pressed.erase("dodge")
 	let_go()
-	dodge_wait = maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown)
+	dodge_wait = attacks.passives.dashed(maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown))
+	_dodge_full = maxf(dodge_wait, 0.01)
 	_safe_left = run.stat("dodge_safety")
 	_dash_left = _stats.dodge_seconds
 	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
@@ -532,12 +582,12 @@ func _fire_while_dashing() -> void:
 ## Dessert effects land on enemies the dash passes through.
 func _touch_enemies() -> void:
 	var effects := run.cooking.effects("dessert")
-	if effects.is_empty():
-		return
 	for enemy in _fighters_in(global_position, Data.pixels(_stats.dodge_touch_radius), ENEMY_LAYER):
 		if enemy not in _dash_touched:
 			_dash_touched.append(enemy)
-			deal(Hit.new(0.0, effects, run.cooking.lasting("dessert")), enemy)
+			attacks.passives.touched(enemy, _dash_way)
+			if not effects.is_empty() and is_instance_valid(enemy) and not enemy.vitals.is_dead():
+				deal(Hit.new(0.0, effects, run.cooking.lasting("dessert")), enemy)
 
 
 ## Does nothing, and keeps the potion, if it would be wasted.
@@ -552,10 +602,14 @@ func _drink() -> void:
 
 
 func take_hit(hit: Hit) -> float:
+	if _safe_left > 0.0 and hit.damage > 0.0:
+		attacks.passives.slipped()
 	if _safe_left > 0.0 or _hurt_safe > 0.0:
 		return 0.0
 	if hit.damage > 0.0:
 		_hurt_safe = _stats.hurt_safe_seconds
+		if attacks.passives.stands():
+			return 0.0
 		if shell_left > 0.0:
 			shell_left = 0.0
 			_shell_wait = Data.twists.recipes.creme_brulee.again
@@ -567,6 +621,7 @@ func take_hit(hit: Hit) -> float:
 			return 0.0
 	var done := super(hit)
 	if done > 0.0:
+		attacks.passives.hurt()
 		_hurt_shown = Data.moves.get(run.chef, {}).get("hurt", {}).get("seconds", 0.0)
 	return done
 

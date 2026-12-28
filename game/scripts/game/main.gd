@@ -18,6 +18,10 @@ const Spore := preload("res://scripts/core/spore.gd")
 const Mycelium := preload("res://scripts/game/mycelium.gd")
 const MyceliumMenu := preload("res://scripts/game/mycelium_menu.gd")
 const PauseMenu := preload("res://scripts/game/pause_menu.gd")
+const WebKnot := preload("res://scripts/game/web_knot.gd")
+const WebMenu := preload("res://scripts/game/web_menu.gd")
+const CuringTable := preload("res://scripts/game/curing_table.gd")
+const CuringMenu := preload("res://scripts/game/curing_menu.gd")
 const RecipeBook := preload("res://scripts/game/recipe_book.gd")
 const Guest := preload("res://scripts/game/guest.gd")
 const Pad := preload("res://scripts/game/pad.gd")
@@ -36,6 +40,7 @@ const MESSAGE_SECONDS := 4.0
 const COLD_KITCHEN := "First Night. Somebody tore up the First Cookbook, and every hearth has gone out.\nThe pantry is empty. Only the left door is open."
 const NEWS := {
 	"hearth": "The hearth is lit. Cook what you brought, and go back in stronger.",
+	"web": "Threads glow between the chefs, on the kitchen floor. What you do and find out makes them grow.",
 	"chefs": "Two more chefs have come in from the dark. Walk up to one to play as them.",
 	"boss_door": "The big door is unlocked. Somebody behind it is hungry.",
 }
@@ -54,7 +59,9 @@ var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
 var _boss_spore_before := {}  # when the Mycelium was opened
 var _skip_asked := false
+var _reduced_before := false  # when the run started
 var _had_pad := false
+var _points_before := 0  # passives, so it can say when there is another one
 var _deepest_before := 0  # when facing the Critic
 var _extras_before := 0  # when the stockpot was opened
 
@@ -70,6 +77,8 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var big_map: Minimap = $Hud/BigMap
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var mycelium_menu: MyceliumMenu = $StationLayer/MyceliumMenu
+@onready var curing_menu: CuringMenu = $StationLayer/CuringMenu
+@onready var web_menu: WebMenu = $StationLayer/WebMenu
 @onready var recipe_book: RecipeBook = $StationLayer/RecipeBook
 @onready var pause_menu: PauseMenu = $StationLayer/PauseMenu
 @onready var feel: Feel = $Feel
@@ -95,6 +104,13 @@ func _set_up() -> void:
 	station.book_wanted.connect(_show_book.bind(true))
 	recipe_book.closed.connect(_show_book.bind(false))
 	run.page_read.connect(_on_page_read)
+	run.trait_found.connect(_on_trait_found)
+	curing_menu.setup(run)
+	curing_menu.closed.connect(_show_curing.bind(false))
+	curing_menu.cured.connect(_save_in_kitchen)
+	web_menu.setup(run)
+	web_menu.closed.connect(_show_web.bind(false))
+	_points_before = run.passive_points()
 	mycelium_menu.setup(run)
 	mycelium_menu.closed.connect(_show_mycelium.bind(false))
 	stockpot_menu.setup(run)
@@ -138,6 +154,7 @@ func _on_rumor() -> void:
 
 func _start_run() -> void:
 	SaveFile.store(run, save_path, false)
+	_reduced_before = run.cooking.reducing
 	run.start()
 
 
@@ -179,6 +196,10 @@ func _add_room(cell: Vector2i) -> Room:
 			node.opened.connect(_face_boss)
 		elif node is Guest:
 			node.heard.connect(_on_rumor, CONNECT_DEFERRED)
+		elif node is CuringTable:
+			node.opened.connect(_show_curing.bind(true))
+		elif node is WebKnot:
+			node.opened.connect(_show_web.bind(true))
 		elif node is Mycelium:
 			node.opened.connect(_show_mycelium.bind(true))
 	return new_room
@@ -193,6 +214,9 @@ func _arrive(cell: Vector2i) -> void:
 	var is_new := not room.info.visited
 	var new_biome := is_new and room.info.biome != "" and not plan.biome_cells(room.info.biome).any(func(other: Vector2i) -> bool: return plan.rooms[other].visited)
 	room.enter(player)
+	if run.in_dungeon:
+		for like in run.cooking.grow_wild(_rng):
+			Feel.found(player, "Wild: like %s here" % Data.ingredients[like].name, Color(str(Data.traits.traits.wild.color)))
 	if room.info.kind == FloorPlan.Kind.BOSS:
 		var boss: Dictionary = Data.balance.enemies[Data.balance.boss.kind]
 		var lines: Array[String] = []
@@ -290,7 +314,14 @@ func _on_room_cleared() -> void:
 	Feel.room_cleared()
 	if room.info.kind == FloorPlan.Kind.BOSS:
 		_on_boss_beaten()
+	if room.info.kind == FloorPlan.Kind.MINIBOSS:
+		run.cooking.reducing = true
 	player.vitals.heal(run.stat("room_heal"))
+	if not room.info.refilled:
+		run.did({FloorPlan.Kind.BOSS: "boss", FloorPlan.Kind.MINIBOSS: "miniboss"}.get(room.info.kind, "room"))
+	var better := run.cooking.age()
+	if not better.is_empty():
+		Feel.found(player, "%s got better" % Data.item_name(better[0]), Data.item_color(better[0]))
 	for info_of_room: FloorPlan.RoomInfo in plan.rooms.values():
 		if info_of_room.stew != null:
 			info_of_room.stew.simmer()
@@ -305,7 +336,7 @@ func _on_boss_beaten() -> void:
 	_clear_shots()
 	SaveFile.store(run, save_path, false)
 	say("\"I have... no notes.\" You beat the Critic!" + (" Under his chair lies the empty spine of a book.\nDeep below the kitchen, something remembers it and wakes up. You find a Spore." if run.critic_wins == 1 else "")
-			+ (" Levels 6 to 10 are open now!" if run.critic_wins > 1 and _deepest_before > 0 and run.deepest() > _deepest_before else "")
+			+ (" Levels 6 to 10 are open now, and there is a new table next to the Mycelium!" if run.critic_wins > 1 and _deepest_before > 0 and run.deepest() > _deepest_before else "")
 			+ (" There is nothing harder than this." if plan.boss_spore.get("level", 0) == int(Data.spores.highest) else ""))
 
 
@@ -352,11 +383,25 @@ func _end_night() -> String:
 	for what in run.end_night():
 		if NEWS.has(what):
 			text += "\n" + NEWS[what]
+	if run.cooking.reducing and not _reduced_before:
+		text += "\nBeating a miniboss taught you something: at the hearth, three of a kind now cook down into a better one."
 	if run.favor.is_empty():
 		run.ask_favor(_rng)
 		if not run.favor.is_empty():
 			text += "\n%s has a wish, and has seen a torn page." % run.favor.guest
 	return text
+
+
+func _on_trait_found(id: String) -> void:
+	say("Something new: a %s ingredient. It %s." % [Data.traits.traits[id].name, Data.traits.traits[id].text])
+
+
+## Says so when you have another passive to learn.
+func _watch_growth() -> void:
+	var points := run.passive_points()
+	if points > _points_before and run.is_open("web"):
+		Feel.found(player, "A new thread grows", WebKnot.GLOW)
+	_points_before = points
 
 
 func _spores_text(amount: int) -> String:
@@ -396,6 +441,14 @@ func _input(event: InputEvent) -> void:
 		if not Pad.is_back(event):
 			return
 		_show_mycelium(false)
+	elif curing_menu.visible:
+		if not Pad.is_back(event):
+			return
+		_show_curing(false)
+	elif web_menu.visible:
+		if not Pad.is_back(event):
+			return
+		_show_web(false)
 	elif recipe_book.visible:
 		if not Pad.is_back(event):
 			return
@@ -477,11 +530,14 @@ func _try_next_weapon() -> void:
 	say("Trying the %s, in practice only." % run.weapon("appetizer").name)
 
 
-## For testing: one of every ingredient in every quality.
+## For testing: one of every ingredient in every quality, and one with each trait.
 func _restock() -> void:
 	for id: String in Data.ingredients:
 		for quality: int in [1, 2, 3]:
 			run.cooking.add(Data.make_item(id, quality))
+	var ids := Data.pantry()
+	for extra: String in Data.traits.traits:
+		run.cooking.add(Data.make_item(ids[_rng.randi() % ids.size()], 3, extra))
 
 
 ## For testing: one of every level, each with another quality.
@@ -495,6 +551,7 @@ func _add_spores() -> void:
 
 func _process(delta: float) -> void:
 	_message_left -= delta
+	_watch_growth()
 	if _had_pad != Pad.used:
 		_had_pad = Pad.used
 		big_map.queue_redraw()
@@ -562,9 +619,28 @@ func _show_book(open: bool) -> void:
 
 ## Saved at once, so not even quitting loses it. The bag isn't in the save, only what is safe.
 func _on_page_read(id: String) -> void:
+	run.did("page")
 	SaveFile.store(run, save_path, not run.in_dungeon)
 	var first := run.cooking.pages.size() == 1
 	say("%s %s%s" % ["A torn page of the First Cookbook!" if first else "A torn page!", run.cooking.page_text(id), "\nCook it at the hearth to mend the page. What's left of the book is there." if first else ""])
+
+
+func _show_curing(open: bool) -> void:
+	if open:
+		curing_menu.open()
+	curing_menu.visible = open
+	$Hud.visible = not open
+	get_tree().paused = open
+
+
+func _show_web(open: bool) -> void:
+	if open:
+		web_menu.open()
+	web_menu.visible = open
+	$Hud.visible = not open
+	get_tree().paused = open
+	if not open:
+		_save_in_kitchen()
 
 
 ## Closing it grows a new dungeon if something changed.
