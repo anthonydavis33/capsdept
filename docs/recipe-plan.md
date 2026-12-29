@@ -1,6 +1,6 @@
-# Recipe plan, on paper
+# Recipe plan
 
-Thirty-six recipes in seven chapters, torn pages, page rooms and their guardians are built, see [design.md](design.md). The Pressed Pages below are built too. **Your own page and what follows it is on paper**, for picking apart. The story is in [story.md](story.md).
+Thirty-six recipes in seven chapters, torn pages, page rooms and their guardians are built, see [design.md](design.md). The Pressed Pages, your own page, the Host and the Long Table below are built too. The story is in [story.md](story.md).
 
 ## The shape of the book
 
@@ -50,7 +50,7 @@ Your idea: very rare from level 1, and more often the harder it gets. I like it 
 - The step at level 6 stays, so opening those levels still means something.
 - The guardian of a pressed page always leaves one with the trait it needs, from level 6 on. So bad luck can't block the book forever.
 
-## Your own page
+## Your own page (built)
 
 You're right: a reward for finishing everything is one you never use. So it comes **before** the end, and the end needs it.
 
@@ -59,15 +59,15 @@ You're right: a reward for finishing everything is one you never use. So it come
 3. So your own page is a weapon for you and against you. Write something strong, and you face something strong.
 4. After the Host, the last thing opens: **the Long Table**, one dungeon after another without going home, each guarded by a page of your own that you wrote before. You can write a new one after every win, and how far you got is on the cover.
 
-This gives the end an engine: write, get beaten by your own cooking, write something better. It needs no new content for each round.
+This gives the end an engine: write, get beaten by your own cooking, write something better. It needs no new content for each round. How it works in the game, with numbers, is in [design.md](design.md).
 
 ## In which order
 
 1. Play what is built. Are guardians fun, and is a page a nice surprise or a nuisance?
 2. The Pressed Pages. Built.
-3. The blank page, the Host and the Long Table.
+3. The blank page, the Host and the Long Table. Built.
 
 ## Still open
 
-- Is a guardian you've beaten gone for good? Now yes. They could come back in the Long Table.
+- Is a guardian you've beaten gone for good? Now yes. In the Long Table only your own pages stand guard.
 - Should losing to a guardian cost you the page, or can you find it again? Now it can turn up again in any later run.

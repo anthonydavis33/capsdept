@@ -78,7 +78,12 @@ func has(id: String) -> bool:
 
 
 func _rules(id: String) -> Dictionary:
-	return Data.twists.recipes[id]
+	return _run.cooking.recipe(id)
+
+
+## At half strength some only work every other room.
+func _is_turn(id: String) -> bool:
+	return _run.cooking.rooms % int(_rules(id).get("every", 1)) == 0
 
 
 ## A new room, or a new meal.
@@ -505,13 +510,13 @@ func has_second_cup() -> bool:
 
 
 func room_cleared() -> void:
-	if has("foragers_plate") and _player.room != null:
+	if has("foragers_plate") and _is_turn("foragers_plate") and _player.room != null:
 		var found := _run.cooking.forage(_rng)
 		if not found.is_empty():
 			_player.room.offer_forage(found)
 	if _second_cup:
 		_second_cup = false
-		if has("hot_chocolate"):
+		if has("hot_chocolate") and _is_turn("hot_chocolate"):
 			_player.sip()
 
 

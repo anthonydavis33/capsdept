@@ -16,7 +16,7 @@ Without its recipe, a dish forgets what it is. Tomatoes got up and rolled away. 
 - **You** are one of the mushroom folk, who grew from the Mycelium. Yours is the last kitchen with a door to below. You cook, so you can read the pages.
 - **The Critic** is one of the Table, and the only one who came to see who is still cooking. He sends your dishes back because that is all he knows how to do. Below his chair lies the empty spine of the book.
 - **The minibosses** were cooks once. Each kept their biome alive by themselves for too long. They aren't evil, only very hungry and very proud.
-- **The Host** *(later)* set the Table, and tore out the first page. Nobody has seen them eat.
+- **The Host** set the Table, and tore out the first page. Nobody has seen them eat, until you win your page back: then they take one bite. They have no face, so they wear yours.
 
 ## Torn pages
 
@@ -30,7 +30,7 @@ A page is still torn when you get it, and one ingredient is missing. Cooking the
 2. **The first pages.** Every mended page brings something back to the kitchen: flowers, bread, a lantern. A room full of things is a book full of recipes, without any text to read.
 3. **Chapters.** A chapter with all its pages mended tells you a piece of the story, and light falls into the kitchen where its things stand. There are seven: the Tide, the Hearth, the Long Road, the Garden, the Caravan, the Bakery and the Pressed Pages. The last one is about six pages that the Table never found, because the Mycelium pressed them flat between its roots. They only turn up in what it grows, and the book says nothing of them until it is awake.
 4. **The Critic.** Beating him gives you the spine of the book, and wakes the Mycelium.
-5. **The whole book** *(later)*. The light reaches the other worlds. What happens then is in the plan.
+5. **The whole book**. The light reaches the other worlds. The last page was always blank, and you write it. The same night it is torn out: the Host has it, behind the big door. Win it back, and the Long Table is set again in your kitchen, course after course, each guarded by something you wrote.
 
 ## Rules for telling it
 

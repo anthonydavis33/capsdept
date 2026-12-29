@@ -54,6 +54,10 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"unlocked": run.unlocked,
 		"critic_wins": run.critic_wins,
 		"boss_level": run.boss_level,
+		"own_pages": cooking.own_pages,
+		"taken_page": cooking.taken,
+		"host_wins": run.host_wins,
+		"longest_table": run.longest_table,
 		"spores": spores,
 		"nights": run.nights,
 	}
@@ -92,6 +96,9 @@ static func restore(run: RunState, path: String) -> bool:
 		run.spores.append(Spore.first())
 	run.restore_parts(content.get("parts"), content.get("iron", 0), content.get("builds"))
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
+	run.host_wins = maxi(int(content.get("host_wins", 0)), 0)
+	run.longest_table = maxi(int(content.get("longest_table", 0)), 0)
+	run.cooking.restore_own(content.get("own_pages"), content.get("taken_page"))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []), content.get("pages", content.get("tomes", [])))
 	run.cooking.restore_last(content.get("last_meal"), content.get("last_served"))
 	run.cooking.restore_cooked(content.get("cooked"), content.get("served"))

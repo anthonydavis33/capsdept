@@ -14,6 +14,7 @@ const Enemy := preload("res://scripts/game/enemy.gd")
 const RoomArt := preload("res://scripts/game/room_art.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
+const OwnPage := preload("res://scripts/core/own_page.gd")
 const Forage := preload("res://scripts/game/forage.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
 const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
@@ -57,6 +58,7 @@ const ENEMY_SCENES := {
 	"cake_queen": preload("res://scenes/cake_queen.tscn"),
 	"macaron_twin": preload("res://scenes/macaron.tscn"),
 	"guardian": preload("res://scenes/guardian.tscn"),
+	"host": preload("res://scenes/own_guardian.tscn"), "own": preload("res://scenes/own_guardian.tscn"),
 	"critic": preload("res://scenes/critic.tscn"), "plate": preload("res://scenes/plate.tscn"),
 	"beetrice": preload("res://scenes/beetrice.tscn"), "sprout": preload("res://scenes/sprout.tscn"),
 	"calamari": preload("res://scenes/calamari.tscn"), "baron": preload("res://scenes/baron.tscn"),
@@ -128,7 +130,7 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 	_plan = plan
 	rules = plan.rules
 	if info.kind == FloorPlan.Kind.BOSS:
-		rules = Spore.boss_rules(plan.boss_spore)
+		rules = Spore.boss_rules({"level": run.host_level(), "mods": []} if not info.own.is_empty() else plan.boss_spore)
 	elif info.mod != "":
 		rules = Spore.rules(plan.spore, info.mod)
 		rules.favored = plan.rules.favored
@@ -141,7 +143,7 @@ func setup(state: RunState, plan: FloorPlan, cell: Vector2i) -> void:
 func _ready() -> void:
 	if info.map != "":
 		_paint(Data.grown[info.map])
-	if info.kind == FloorPlan.Kind.SAFE:
+	if info.kind == FloorPlan.Kind.SAFE or is_end_of_course():
 		tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
 	if info.biome != "" and Data.biomes[info.biome].has("maps"):
 		var grown := GrownArt.new()
@@ -286,8 +288,12 @@ func enter(who: Player) -> void:
 	_light_fires()
 	if info.kind == FloorPlan.Kind.MINIBOSS and not info.cleared:
 		_spawn_minibosses()
+	elif info.kind == FloorPlan.Kind.BOSS and not info.own.is_empty():
+		_wake_later(spawn_enemy(OwnPage.to_kind("host", info.own), Vector2(0, -4) * Data.TILE_PIXELS, rules.health))
 	elif info.kind == FloorPlan.Kind.BOSS:
 		_spawn_critic()
+	elif info.kind == FloorPlan.Kind.PAGE and not info.own.is_empty() and not info.cleared:
+		_wake_later(spawn_enemy(OwnPage.to_kind("own", info.own), Vector2.ZERO, _health_factor()))
 	elif info.kind == FloorPlan.Kind.PAGE and not info.cleared:
 		_wake_later(spawn_enemy("guardian:" + info.recipe, Vector2.ZERO, _health_factor()))
 	elif not info.cleared and info.staged.has("enemies"):
@@ -446,6 +452,7 @@ func next_practice_miniboss() -> String:
 	enemies_on = true
 	var kinds := EnemyGroup.minibosses() + ([Data.balance.boss.kind] as Array[String])
 	kinds.append_array(Data.twists.recipes.keys().map(func(id: String) -> String: return "guardian:" + id))
+	kinds.append(OwnPage.to_kind("host", OwnPage.sample(_rng)))
 	var kind := kinds[_miniboss_turn % kinds.size()]
 	_miniboss_turn += 1
 	spawn_enemy(kind, Vector2(6, 3) * Data.TILE_PIXELS, 1.0).asleep = Data.balance.floor.miniboss_wakes
@@ -462,8 +469,13 @@ func set_enemies(on: bool) -> void:
 		enemies.clear()
 
 
+## The ring there leads further down, not home.
+func is_end_of_course() -> bool:
+	return _plan.course > 0 and info.kind == FloorPlan.Kind.PAGE and info.cleared
+
+
 func is_at_way_out() -> bool:
-	var open := info.kind == FloorPlan.Kind.SAFE or (info.kind == FloorPlan.Kind.BOSS and info.cleared)
+	var open := info.kind == FloorPlan.Kind.SAFE or (info.kind == FloorPlan.Kind.BOSS and info.cleared) or is_end_of_course()
 	return open and _active and cell_at(player.global_position) == Vector2i.ZERO
 
 
@@ -653,7 +665,10 @@ func _drop_spore(cell: Vector2i) -> void:
 ## What a guardian kept. Beetrice has the very first one.
 func _drop_page(cell: Vector2i) -> void:
 	var spot := to_local(centre_of(_free_tile_near(cell)))
-	if info.kind == FloorPlan.Kind.PAGE:
+	if not info.own.is_empty():
+		if info.kind == FloorPlan.Kind.PAGE:
+			_wake_up(spot)
+	elif info.kind == FloorPlan.Kind.PAGE:
 		_add_page(info.recipe, spot)
 		_wake_up(spot)
 	elif _plan.is_first_night and info.kind == FloorPlan.Kind.MINIBOSS and Data.opening.page in run.cooking.untold():
@@ -716,9 +731,22 @@ func _clear() -> void:
 	_set_doors(true)
 	if info.kind == FloorPlan.Kind.BOSS:
 		_reward()
+	elif is_end_of_course():
+		_reward_course()
 	for item: String in info.staged.get("gifts", []):
 		_add_pickup(item, _spot_near(Vector2i.ZERO))
 	cleared.emit()
+
+
+## Something with a trait, and a rare one from where those start.
+func _reward_course() -> void:
+	tiles.set_cell(Vector2i.ZERO, 0, WAY_OUT)
+	_art.show_way_out()
+	var ids: Array = info.own.ingredients
+	_add_pickup(Loot.with_trait(_rng, Data.make_item(ids[_rng.randi() % ids.size()], 3), rules, true), _spot_near(Vector2i(-2, 3)))
+	var rare := Data.rare(rules.level)
+	if not rare.is_empty():
+		_add_pickup(Data.make_item(rare[_rng.randi() % rare.size()], 3), _spot_near(Vector2i(2, 3)))
 
 
 ## The best ingredients there are, around a way out. After a boss Spore there is more, and the way
@@ -738,7 +766,8 @@ func _reward() -> void:
 		var row := i / in_row
 		var length := mini(items.size() - row * in_row, in_row)
 		_add_pickup(items[i], _spot_near(Vector2i(i % in_row * 4 - length * 2 + 2, mini(2 + row * 2, HALF.y - 1))))
-	run.boss_level = maxi(run.boss_level, rules.level)
+	if info.own.is_empty():
+		run.boss_level = maxi(run.boss_level, rules.level)
 	for i in int(rules.spores):
 		_add_spore(Spore.make(_rng, mini(rules.level + 1, maxi(rules.level, run.deepest()))), _spot_near(Vector2i(3 * i - 3, -2)))
 	if rules.level >= int(Data.traits.sure_from):
@@ -802,7 +831,7 @@ func offer_forage(about: Dictionary) -> void:
 ## Never the way out, where E would be needed twice.
 func _free_tile_near(start: Vector2i) -> Vector2i:
 	var taken: Array[Vector2i] = []
-	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS]:
+	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS] or _plan.course > 0:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
 		if node is Forage or node is WeaponDrop or node is SporePickup or node is PartPickup or node is TornPage or (node is Pickup and node.count > 0):

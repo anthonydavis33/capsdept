@@ -31,6 +31,7 @@ class RoomInfo:
 	var refilled := false  # enemies came back, and they drop less
 	var stew: Stew  # safe rooms only
 	var staged := {}  # what is set up by hand in here, see opening.json
+	var own := {}  # a page you wrote, for the Host's room and the end of a course
 	var recipe := ""  # whose torn page is guarded in here
 	var drops: Array[Dictionary] = []  # what was left on the floor: {"item", "position"}
 
@@ -49,6 +50,7 @@ var spore := {}  # what it grew from, or {} for the regular dungeon
 var rules := Spore.rules({})
 var boss_spore := {}  # see add_boss
 var is_first_night := false
+var course := 0  # of the Long Table, or 0
 
 
 ## Which biomes a dungeon has, those that something pulls towards first.
@@ -93,6 +95,54 @@ static func first_night() -> RefCounted:
 		room.cleared = room.kind != Kind.MINIBOSS and staged.get("enemies", []).is_empty()
 		if room.kind == Kind.SAFE:
 			room.map = Data.biomes[room.biome].get("safe_map", "")
+	return plan
+
+
+## One course of the Long Table: a few rooms in a row in one biome, then a safe room, and a page of your
+## own at the end. The kitchen isn't there. Every course is a level higher, and it never ends.
+static func long_table(rng: RandomNumberGenerator, number: int, page: Dictionary, not_biome: String = "") -> RefCounted:
+	var plan := new()
+	var highest := int(Data.spores.highest)
+	plan.course = number
+	while plan.spore.is_empty() or plan.spore.mods.any(func(id: String) -> bool: return id in Data.own_page.table.not):
+		plan.spore = Spore.make(rng, mini(number, highest))
+	plan.spore.over = maxi(number - highest, 0)
+	plan.rules = Spore.rules(plan.spore)
+	plan.rules.refills = 0
+	plan.rules.refills_deep = 0
+	var places: Array = Data.biomes.keys().filter(func(id: String) -> bool: return id != not_biome)
+	var biome: String = places[rng.randi() % places.size()]
+	plan.biomes.assign([biome])
+	if plan.has_mod("overgrown"):
+		plan.rules.favored = biome
+	var fights := int(Data.own_page.table.fights)
+	var cell := ENTRANCE
+	for i in fights + 3:
+		var room := RoomInfo.new(Kind.FIGHT, "")
+		room.biome = biome
+		room.depth = int(Data.own_page.table.depth) + i
+		room.cleared = false
+		if i == fights:
+			room.elite = true
+		elif i == fights + 1:
+			room.kind = Kind.SAFE
+			room.layout = "safe"
+			room.cleared = true
+			room.stew = null if plan.has_mod("famine") else Stew.new()
+		elif i == fights + 2:
+			room.kind = Kind.PAGE
+			room.layout = "open"
+			room.own = page
+		plan.rooms[cell] = room
+		# Down after going left, or left, so the way winds but never touches itself.
+		cell += Vector2i.DOWN if i % 2 == 1 and rng.randf() < 0.6 else Vector2i.LEFT
+	for one: Vector2i in plan.rooms:
+		for side in SIDES:
+			if plan.rooms.has(one + side):
+				plan.rooms[one].doors.append(side)
+	plan._pick_layouts(rng)
+	plan._pick_maps(rng)
+	plan._give_elites_mods(rng)
 	return plan
 
 

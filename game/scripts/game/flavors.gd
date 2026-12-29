@@ -176,7 +176,7 @@ func _acid_puddle(dish: String, form: String, rules: Dictionary, seconds: float,
 func _fire_patch(dish: String, form: String, rules: Dictionary, seconds: float, spot: Vector2, amount: float) -> void:
 	_patch(spot, seconds, _size(rules, form), FIRE, func(enemy: Node2D) -> void:
 		_hurt(dish, Hit.new(rules.damage, ["fire"] as Array[String]), enemy), INF, "fire")
-	var imps: Dictionary = Data.twists.recipes.deviled_egg
+	var imps: Dictionary = run.cooking.recipe("deviled_egg")
 	if form == "eggs" and run.cooking.has_mix(dish, "deviled_egg") and get_tree().get_nodes_in_group(Imp.IMPS).size() < int(imps.most):
 		var imp := Imp.new()
 		imp.setup(spot, imps, func(enemy: Node2D) -> void:
@@ -285,7 +285,7 @@ func _strings(dish: String, form: String, rules: Dictionary, most: float, spot: 
 	if form == "claws" and run.cooking.has_mix(dish, "crab_melt"):
 		for enemy in strings.tied:
 			if is_instance_valid(enemy):
-				_push(enemy, (spot - enemy.global_position) * Data.twists.recipes.crab_melt.pull)
+				_push(enemy, (spot - enemy.global_position) * run.cooking.recipe("crab_melt").pull)
 
 
 func _is_tied(enemy: Node2D) -> bool:
@@ -534,7 +534,7 @@ func blow_up_dust(spot: Vector2) -> void:
 
 ## Bouillabaisse. Goes on the way the bounce was heading.
 func _send_wave(dish: String, spot: Vector2, way: Vector2, amount: float) -> void:
-	var rules: Dictionary = Data.twists.recipes.bouillabaisse
+	var rules: Dictionary = run.cooking.recipe("bouillabaisse")
 	if way == Vector2.ZERO or get_tree().get_nodes_in_group(Wave.WAVES).size() >= int(rules.most):
 		return
 	var wave := Wave.new()
@@ -545,7 +545,7 @@ func _send_wave(dish: String, spot: Vector2, way: Vector2, amount: float) -> voi
 
 ## Carbonara. Noodles pull everyone near to the middle.
 func _gather(spot: Vector2) -> void:
-	var rules: Dictionary = Data.twists.recipes.carbonara
+	var rules: Dictionary = run.cooking.recipe("carbonara")
 	for enemy in _near(spot, rules.radius):
 		if _can_shove(enemy, rules.again):
 			var noodles := Noodles.new()
@@ -556,7 +556,7 @@ func _gather(spot: Vector2) -> void:
 
 ## Crème Brûlée. The sugar around you took a hit.
 func shatter() -> void:
-	var rules: Dictionary = Data.twists.recipes.creme_brulee
+	var rules: Dictionary = run.cooking.recipe("creme_brulee")
 	var spot := player.global_position
 	Feel.sound("explode", 1.7)
 	_show("puff", spot, Data.pixels(rules.radius), SUGAR)

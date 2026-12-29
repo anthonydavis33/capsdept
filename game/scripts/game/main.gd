@@ -31,6 +31,7 @@ const Guest := preload("res://scripts/game/guest.gd")
 const Pad := preload("res://scripts/game/pad.gd")
 const StockpotMenu := preload("res://scripts/game/stockpot_menu.gd")
 const BossDoor := preload("res://scripts/game/boss_door.gd")
+const LongTable := preload("res://scripts/game/long_table.gd")
 const Stew := preload("res://scripts/core/stew.gd")
 const BossBar := preload("res://scripts/game/boss_bar.gd")
 const Pack := preload("res://scripts/game/pack.gd")
@@ -63,6 +64,7 @@ var _between_rooms := false
 var _grown_from := []  # what the dungeon behind the left door grew from
 var _boss_spore_before := {}  # when the Mycelium was opened
 var _skip_asked := false
+var _ending_asked := false
 var _bench_from_station := false
 var _reduced_before := false  # when the run started
 var _had_pad := false
@@ -107,7 +109,8 @@ func _set_up() -> void:
 	pack.run = run
 	station.setup(run.cooking)
 	station.closed.connect(_show_station.bind(false))
-	recipe_book.setup(run.cooking)
+	recipe_book.setup(run)
+	recipe_book.written.connect(_on_page_written)
 	station.book_wanted.connect(_show_book.bind(true))
 	recipe_book.closed.connect(_show_book.bind(false))
 	run.page_read.connect(_on_page_read)
@@ -210,6 +213,8 @@ func _add_room(cell: Vector2i) -> Room:
 			node.opened.connect(_show_stockpot)
 		elif node is BossDoor:
 			node.opened.connect(_face_boss)
+		elif node is LongTable:
+			node.opened.connect(_sit_down)
 		elif node is Guest:
 			node.heard.connect(_on_rumor, CONNECT_DEFERRED)
 		elif node is CuringTable:
@@ -237,7 +242,9 @@ func _arrive(cell: Vector2i) -> void:
 	if run.in_dungeon:
 		for like in run.cooking.grow_wild(_rng):
 			Feel.found(player, "Wild: like %s here" % Data.ingredients[like].name, Color(str(Data.traits.traits.wild.color)))
-	if room.info.kind == FloorPlan.Kind.BOSS:
+	if room.info.kind == FloorPlan.Kind.BOSS and _is_host_here():
+		say("\"Sit. I have read you.\" The Host has no face, so they wear yours. They have your %s. When they tire, they drop it." % room.info.own.name)
+	elif room.info.kind == FloorPlan.Kind.BOSS:
 		var boss: Dictionary = Data.balance.enemies[Data.balance.boss.kind]
 		var lines: Array[String] = []
 		if not plan.boss_spore.is_empty():
@@ -257,6 +264,8 @@ func _show_map() -> void:
 	big_map.show_floor(plan, here)
 	pack.show_room(plan, room.info)
 	var spore := plan.boss_spore if room.info.kind == FloorPlan.Kind.BOSS else plan.spore
+	if _is_host_here():
+		spore = {"level": room.rules.level}  # a win already made the next one harder
 	status.level = spore.get("level", 0) if run.in_dungeon else 0
 
 
@@ -265,7 +274,9 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 	var filled := plan.refill(_rng, here, came_from)
 	var lines: Array[String] = []
 	if here == FloorPlan.ENTRANCE and not plan.spore.is_empty():
-		lines.append("Level %d." % plan.spore.level)  # the map screen has the modifiers
+		if plan.course > 0:
+			lines.append("Course %d of the Long Table." % plan.course)
+		lines.append("Level %d." % (plan.spore.level + plan.spore.get("over", 0)))  # the map screen has the modifiers
 		if Spore.has_secret(plan.spore):
 			lines.append(Spore.secret_text(plan.spore))
 	if new_biome and not plan.is_first_night:
@@ -281,6 +292,8 @@ func _open_new_room(came_from: Vector2i, new_biome: bool) -> void:
 			lines.append("%s, %s!" % [bosses[0].name, bosses[0].title])
 		else:
 			lines.append("%s and %s!" % [bosses[0].name, bosses[1].name])
+	elif room.info.kind == FloorPlan.Kind.PAGE and not room.info.own.is_empty():
+		lines.append("Your own %s guards this course. You know what it does." % room.info.own.name)
 	elif room.info.kind == FloorPlan.Kind.PAGE:
 		lines.append("A torn page! It cooks itself, and fights with what is written on it.")
 	elif room.info.elite:
@@ -306,7 +319,44 @@ func _face_boss() -> void:
 	_deepest_before = run.deepest()
 	_start_run()
 	plan.add_boss(spore)
+	if spore.is_empty():
+		plan.rooms[FloorPlan.BOSS_CELL].own = run.cooking.taken
 	_walk(FloorPlan.BOSS_CELL)
+
+
+func _is_host_here() -> bool:
+	return room.info.kind == FloorPlan.Kind.BOSS and not room.info.own.is_empty()
+
+
+func _sit_down() -> void:
+	_start_run()
+	_next_course()
+
+
+## The Mycelium takes you from course to course. You keep your health, but get new potions.
+func _next_course() -> void:
+	_between_rooms = true
+	var number := plan.course + 1
+	var before: String = plan.biomes[0] if plan.course > 0 else ""
+	_clear_shots()
+	room.leave()
+	await Threads.carry(player, true)
+	var pages := run.cooking.own_pages
+	var old := room
+	plan = FloorPlan.long_table(_rng, number, pages[(number - 1) % pages.size()], before)
+	room = _add_room(FloorPlan.ENTRANCE)
+	world.remove_child(old)
+	old.queue_free()
+	player.position = room.position
+	camera.position = room.position
+	run.refill_potions()
+	for node in player.get_children():
+		if node is Threads:
+			node.queue_free()
+	player.visible = true
+	await Threads.carry(player, false)
+	_between_rooms = false
+	_arrive(FloorPlan.ENTRANCE)
 
 
 func _walk(side: Vector2i) -> void:
@@ -343,6 +393,12 @@ func _on_room_cleared() -> void:
 			Feel.found(player, "Your whole meal got better", Color(str(Data.traits.traits.fermented.color)))
 		if not plan.spore.is_empty():
 			_find_benches()
+	elif room.is_end_of_course():
+		if run.cooking.ferment():
+			Feel.found(player, "Your whole meal got better", Color(str(Data.traits.traits.fermented.color)))
+		run.longest_table = maxi(run.longest_table, plan.course)
+		SaveFile.store(run, save_path, false)
+		say("Course %d is done. The threads go deeper from here, not home." % plan.course)
 	player.vitals.heal(run.stat("room_heal"))
 	player.attacks.specials.room_cleared()
 	if not room.info.refilled:
@@ -358,6 +414,9 @@ func _on_room_cleared() -> void:
 
 ## Saved right away, so quitting can't undo it.
 func _on_boss_beaten() -> void:
+	if _is_host_here():
+		_on_host_beaten()
+		return
 	run.critic_wins += 1
 	if run.critic_wins == 1:
 		run.spores.append(Spore.first())
@@ -366,6 +425,16 @@ func _on_boss_beaten() -> void:
 	say("\"I have... no notes.\" You beat the Critic!" + (" Under his chair lies the empty spine of a book.\nDeep below the kitchen, something remembers it and wakes up. You find a Spore." if run.critic_wins == 1 else "")
 			+ (" Levels 6 to 10 are open now, and there is a new table next to the Mycelium!" if run.critic_wins > 1 and _deepest_before > 0 and run.deepest() > _deepest_before else "")
 			+ (" There is nothing harder than this." if plan.boss_spore.get("level", 0) == int(Data.spores.highest) else ""))
+
+
+func _on_host_beaten() -> void:
+	run.host_wins += 1
+	run.cooking.win_page()
+	_clear_shots()
+	SaveFile.store(run, save_path, false)
+	var first := run.host_wins == 1
+	say(("The Host takes one bite. Nobody has ever seen them eat. \"So that is what it's for.\"\nThe %s is yours to cook now." % room.info.own.name)
+			+ (" And in your kitchen, somebody is setting a very long table." if first else " The last page is blank again."))
 
 
 func _extract(how: String, at_door: bool = false) -> void:
@@ -389,6 +458,9 @@ func _on_player_died() -> void:
 		var share := _boss_health_left()
 		run.die(_rng)
 		SaveFile.store(run, save_path, true)
+		if _is_host_here():
+			go_to_kitchen("\"You wrote this. You should know how it ends.\" The Host had %d%% of their health left. You only lost the meal." % share)
+			return
 		go_to_kitchen("\"Zero stars.\" The Critic had %d%% of his health left. You only lost the meal." % share)
 		return
 	var found := run.bag_size()
@@ -518,6 +590,8 @@ func _input(event: InputEvent) -> void:
 		_restock()
 	elif event.is_action_pressed("add_spores") and trying:
 		_add_spores()
+	elif event.is_action_pressed("try_ending") and trying:
+		_try_ending()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -539,7 +613,11 @@ func _go_under() -> void:
 	_between_rooms = true
 	player.position = room.position
 	await Threads.carry(player, true)
-	if room.info.kind == FloorPlan.Kind.BOSS:
+	if _is_host_here():
+		_extract("You won your page back, and the Mycelium brought you home")
+	elif plan.course > 0:
+		_extract("You leave the Long Table after %s" % ("%d course%s," % [plan.course - 1, "" if plan.course == 2 else "s"] if plan.course > 1 else "the first few bites,"))
+	elif room.info.kind == FloorPlan.Kind.BOSS:
 		_extract("You beat the Critic, and the Mycelium brought you home")
 	else:
 		_extract("The Mycelium brought you home" if run.is_mycelium_awake() else "Something under the floor carried you home")
@@ -549,6 +627,9 @@ func _go_under() -> void:
 
 
 func _interact() -> void:
+	if room.is_end_of_course() and room.is_at_way_out():
+		_next_course()
+		return
 	if room.is_at_way_out():
 		_go_under()
 		return
@@ -586,6 +667,23 @@ func _restock() -> void:
 		var needed := Data.mix_trait(id)
 		if not needed.is_empty():
 			run.cooking.add(Data.make_item("honey" if needed.on == "" else str(needed.on), 3, needed.id))
+
+
+## For testing: every page mended, so you can write your own. That can't be undone, so it asks twice and
+## keeps the save from before.
+func _try_ending() -> void:
+	if run.cooking.is_whole():
+		say("The book is whole. Its last page is blank, for you to write on.")
+	elif not _ending_asked:
+		_ending_asked = true
+		say("Mend the whole book, to try the ending? Your save from before is kept next to it. Press F9 again.")
+	else:
+		SaveFile.store(run, save_path.get_basename() + "_before_ending.json", true)
+		for id: String in Data.twists.recipes:
+			run.cooking.known_mixes[id] = true
+		run.critic_wins = maxi(run.critic_wins, 1)
+		_save_in_kitchen()
+		say("Every page is mended. Open the book at the hearth, and turn to the last page.")
 
 
 ## For testing: one of every level, each with another quality.
@@ -627,6 +725,8 @@ func _place_prompt() -> void:
 func _prompt_text() -> String:
 	if _between_rooms:
 		return ""
+	if room.is_end_of_course() and room.is_at_way_out():
+		return Pad.words("{interact}") + ": on to course %d" % (plan.course + 1)
 	if room.is_at_way_out():
 		return Pad.words("{interact}") + ": leave with %d ingredient%s" % [run.bag_size(), "" if run.bag_size() == 1 else "s"]
 	var usable := room.usable_nearby()
@@ -671,6 +771,12 @@ func _on_page_read(id: String) -> void:
 	SaveFile.store(run, save_path, not run.in_dungeon)
 	var first := run.cooking.pages.size() == 1
 	say("%s %s%s" % ["A torn page of the First Cookbook!" if first else "A torn page!", run.cooking.page_text(id), "\nCook it at the hearth to mend the page. What's left of the book is there." if first else ""])
+
+
+## Saved at once, so nobody can take it back.
+func _on_page_written() -> void:
+	_save_in_kitchen()
+	say("The ink is still wet when the page is gone. Behind the big door, somebody starts to read your %s out loud." % run.cooking.taken.name)
 
 
 func _show_grindstone(open: bool) -> void:

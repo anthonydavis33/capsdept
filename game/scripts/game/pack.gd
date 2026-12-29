@@ -53,8 +53,10 @@ func run_lines() -> Array[String]:
 				lines.append("Planted: %s" % Spore.title(planted))
 		return lines
 	var spore := _plan.boss_spore if _info.kind == FloorPlan.Kind.BOSS else _plan.spore
+	if _plan.course > 0:
+		lines.append("The Long Table, course %d" % _plan.course)
 	if not spore.is_empty():
-		lines.append("Level %d: %s" % [spore.level, Spore.mod_names(spore, true)])
+		lines.append("Level %d: %s" % [spore.level + spore.get("over", 0), Spore.mod_names(spore, true)])
 		if Spore.roll_names(spore) != "":
 			lines.append(Spore.roll_names(spore))
 	if _info.mod != "":

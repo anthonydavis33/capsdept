@@ -197,6 +197,9 @@ static func rules(spore: Dictionary, one_more: String = "") -> Dictionary:
 	}
 	if one_more != "":
 		sum.mods.append(one_more)
+	# The Long Table goes on after the highest level.
+	sum.health *= 1.0 + spore.get("over", 0) * Data.own_page.table.health_over
+	sum.damage *= 1.0 + spore.get("over", 0) * Data.own_page.table.damage_over
 	return _rolled(_changed(sum), spore)
 
 

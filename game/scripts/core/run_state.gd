@@ -30,6 +30,8 @@ var critic_wins := 0:  # how often the first boss was beaten
 	set(times):
 		critic_wins = times
 		cooking.pressed = times > 0
+var host_wins := 0  # how often you won a page back
+var longest_table := 0  # courses, in one night
 var spores: Array[Dictionary] = []  # see spore.gd
 var spore_bag: Array[Dictionary] = []  # found this run, not safe yet
 var planted := {}  # what the next dungeon grows from, or {}
@@ -266,6 +268,11 @@ func collect(item: String, count: int) -> void:
 		bag[item] = bag.get(item, 0) + count
 	else:
 		cooking.add(item, count)
+
+
+## How strong the Host is, like the level of a Spore. Stronger with every page you win.
+func host_level() -> int:
+	return mini(int(Data.own_page.host.level) + host_wins, int(Data.spores.highest))
 
 
 ## The Mycelium wakes when the Critic is beaten. Having a Spore is enough too, for practice.

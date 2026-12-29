@@ -3,6 +3,8 @@ extends Control
 ## there, a torn page has all but one ingredient, and cooking it mends it. What is on a page comes from Cooking.page.
 
 const Data := preload("res://scripts/core/data.gd")
+const RunState := preload("res://scripts/core/run_state.gd")
+const BlankPage := preload("res://scripts/game/blank_page.gd")
 const Cooking := preload("res://scripts/core/cooking.gd")
 const Feel := preload("res://scripts/game/feel.gd")
 const Pad := preload("res://scripts/game/pad.gd")
@@ -20,18 +22,22 @@ const IN_ROW := 6  # at most, and then the lines are shorter
 const NARROW := 172.0
 
 signal closed
+signal written  # a page of your own
 
 var pages: Array[Control] = []
 var chapters := VBoxContainer.new()
 var close_button := Button.new()
 var turn_button := Button.new()
 var sheet := 0  # which chapters are open
+var blank: BlankPage  # while the last sheet of a whole book is open
+var _run: RunState
 var _cooking: Cooking
 var _count := Label.new()
 
 
-func setup(cooking: Cooking) -> void:
-	_cooking = cooking
+func setup(run: RunState) -> void:
+	_run = run
+	_cooking = run.cooking
 	var back := ColorRect.new()
 	back.color = BACK
 	back.set_anchors_preset(PRESET_FULL_RECT)
@@ -77,7 +83,12 @@ func show_keys() -> void:
 
 
 func sheets() -> int:
-	return 1 + int(_cooking.chapters().back().sheet)
+	return 1 + int(_cooking.chapters().back().sheet) + int(_has_blank())
+
+
+## Behind the last chapter, once everything before it is mended.
+func _has_blank() -> bool:
+	return _cooking.is_whole()
 
 
 func turn() -> void:
@@ -87,6 +98,8 @@ func turn() -> void:
 
 
 func pad_home() -> Control:
+	if blank != null and is_instance_valid(blank.last) and blank.last.is_visible_in_tree():
+		return blank.last
 	return close_button
 
 
@@ -96,15 +109,29 @@ func open() -> void:
 
 
 func _show_sheet() -> void:
+	sheet = mini(sheet, sheets() - 1)
 	turn_button.text = "Turn the page  (%d of %d)" % [sheet + 1, sheets()]
 	for child in chapters.get_children():
 		chapters.remove_child(child)
 		child.queue_free()
 	pages.clear()
+	blank = null
+	if _has_blank() and sheet == sheets() - 1:
+		_open_blank()
 	var here: Array = _cooking.chapters().filter(func(chapter: Dictionary) -> bool: return int(chapter.sheet) == sheet)
 	for chapter: Dictionary in here:
 		_add_chapter(chapter, IN_ROW if here.size() > 1 else 3)
-	_count.text = "%s\n%d of %d pages mended." % [Data.story.whole if _cooking.recipes_cooked() == _cooking.book().size() else Data.story.foreword, _cooking.recipes_cooked(), _cooking.book().size()]
+	_count.text = "%s\n%d of %d pages mended.%s" % [Data.story.whole if _cooking.recipes_cooked() == _cooking.book().size() else Data.story.foreword, _cooking.recipes_cooked(), _cooking.book().size(),
+			"" if _run.longest_table == 0 else "  The Long Table: %d course%s." % [_run.longest_table, "" if _run.longest_table == 1 else "s"]]
+
+
+func _open_blank() -> void:
+	blank = BlankPage.new()
+	blank.setup(_cooking)
+	blank.written.connect(func() -> void:
+		_show_sheet()
+		written.emit())
+	chapters.add_child(blank)
 
 
 ## Its piece of the story comes with its last page.

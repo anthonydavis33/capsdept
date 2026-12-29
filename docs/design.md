@@ -383,6 +383,19 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - Measured against one enemy that stands still, no head does more than about a quarter more or less damage than the one its chef starts with. Against a group they differ a lot, on purpose. How it feels to play them is not tested by people yet.
 - All pictures of parts and the grindstone are stand-ins.
 
+**Your own page, the Host and the Long Table**, the end that goes on (`own_page.json`, `own_page.gd`)
+- Once all 36 recipes are mended, the book has a last, blank sheet. You choose a dish, three ingredients that fit it together (no rare ones, and not a recipe there is), and two recipes. The first works fully, the second at half strength. Its name is half of each.
+- What a recipe does happens in the dish it belongs to, whatever dish your page is: a Side can bring back the Main Dish's Popcorn. "Half" is set per recipe, because half of a number often makes no sense (`half`). If you cook the real recipe as well, that one counts. Only one own page works at a time, the newest in the meal.
+- Writing asks twice, and the Host has the page at once. You can't cook it, or write another, until you've won it back. While they have it, the big door leads to them. With a boss Spore planted it leads to the Critic.
+- The Host fights with your page: the attack of the first recipe's guardian, then the second's with half the damage, then your three ingredients thrown at you, then they're tired. Above their head is what comes next.
+- When tired, they drop the page. It lies there for 5 seconds. Touch it, and for 11 seconds it works for you as if you had cooked it, and they can only throw ingredients. Then it's called back. So strong pages are strong for whoever holds them.
+- They start at level 5, like a boss Spore of that level, and go up one with each win, to 10. Losing costs the meal, not the page. It never opens Spore levels.
+- After the first win the Long Table stands in the kitchen. A course is five rooms in a row in one biome: two fights, an elite room, a safe room with a stockpot, and one of your own pages as a guardian. Then a ring leads on to the next course. You can only go home from a safe room.
+- Course 1 is a Spore of level 1 with random modifiers (never Twin), course 10 of level 10. After that each adds 15% health and 8% damage, without end. You keep health and meal between courses, and get new potions.
+- Each course ends with a Prime with a trait, and a rare ingredient from the level those start at. The most courses in one night are saved at once, and are on the cover of the book.
+- In practice F9 mends the whole book, to try this. It asks twice, and keeps the save from before next to it (`save_before_ending.json`).
+- First guesses, not played by people yet: the Host's 3400 health and 22 damage, all halves, and how fast courses get harder. The Host (your chef in purple) and the table are stand-ins.
+
 **First Night**, how a new game starts (`opening.json`, `FloorPlan.first_night`)
 - The kitchen is dark and cold, the pantry empty, and only the left door is open. Behind it are always the same five rooms in a row, each about one thing: a Tomato to shoot and sidestep, two walls of fire to dash through, a fight with three enemies that leaves the first ingredients, a safe room to leave from, and Beetrice, who will probably win.
 - All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step into the mushroom ring, then choose; cut down sprouts, stand between the roots.

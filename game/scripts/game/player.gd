@@ -187,7 +187,7 @@ func is_hurried() -> bool:
 ## How much faster than normal you walk.
 func _haste() -> float:
 	var faster := _rush_speed if rush_left > 0.0 else 1.0
-	return maxf(faster, Data.twists.recipes.trail_mix.speed) if _strides else faster
+	return maxf(faster, run.cooking.recipe("trail_mix").speed) if _strides else faster
 
 
 func is_filling() -> bool:
@@ -697,7 +697,7 @@ func _attack(dish: String, strength: float = 1.0) -> void:
 		_repeat(dish, plan.power * plan.again[i], AGAIN_SECONDS * (i + 1), plain)
 	if _twice > 0:
 		_twice -= 1
-		_repeat(dish, plan.power * Data.twists.recipes.hot_toddy.power, Data.twists.recipes.hot_toddy.delay, plain)
+		_repeat(dish, plan.power * run.cooking.recipe("hot_toddy").power, run.cooking.recipe("hot_toddy").delay, plain)
 
 
 ## The same attack once more a moment later, from where you are now.
@@ -705,7 +705,7 @@ func _repeat(dish: String, power: float, delay: float, plain: bool) -> void:
 	var echo := Ghost.new()
 	echo.is_echo = true
 	echo.power = power
-	echo.setup(attacks, self, delay + Data.twists.recipes.hot_toddy.seconds)
+	echo.setup(attacks, self, delay + run.cooking.recipe("hot_toddy").seconds)
 	echo.copy(dish, _goal(), delay, plain)
 	get_parent().add_child(echo)
 
@@ -755,7 +755,7 @@ func _dodge(direction: Vector2) -> void:
 	var longer: float = attacks.specials.dashed()
 	_dash_length = _stats.dodge_seconds * longer
 	_dash_left = _dash_length
-	_dash_height = Data.twists.recipes.meringue.height if longer > 1.0 else 0.0
+	_dash_height = run.cooking.recipe("meringue").height if longer > 1.0 else 0.0
 	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _stats.dodge_seconds
 	if longer > 1.0:  # nothing on the floor or in the air gets you up there
 		_safe_left = maxf(_safe_left, _dash_length)
@@ -777,7 +777,7 @@ func _dodge(direction: Vector2) -> void:
 	attacks.flavors.dashed(direction)
 	_strides = run.cooking.has_mix("side", "trail_mix")
 	if run.cooking.has_mix("dessert", "creme_brulee") and _shell_wait <= 0.0:
-		shell_left = Data.twists.recipes.creme_brulee.seconds
+		shell_left = run.cooking.recipe("creme_brulee").seconds
 
 
 ## The oldest one goes if there are too many.
@@ -832,7 +832,7 @@ func _swallow() -> void:
 	vitals.heal(run.stat("potion_heal"))
 	vitals.shield = maxf(vitals.shield, run.stat("potion_shield"))
 	if run.cooking.has_mix("drink", "hot_toddy"):
-		_twice = int(Data.twists.recipes.hot_toddy.attacks)
+		_twice = int(run.cooking.recipe("hot_toddy").attacks)
 
 
 func take_hit(hit: Hit) -> float:
@@ -849,7 +849,7 @@ func take_hit(hit: Hit) -> float:
 			return 0.0
 		if shell_left > 0.0:
 			shell_left = 0.0
-			_shell_wait = Data.twists.recipes.creme_brulee.again
+			_shell_wait = run.cooking.recipe("creme_brulee").again
 			attacks.flavors.shatter()
 			return 0.0
 		if blocks > 0:

@@ -471,7 +471,7 @@ func _feast(dish: String, victim: Node2D) -> void:
 func _leave_pan(dish: String, victim: Node2D) -> void:
 	if not run.cooking.has_mix(dish, "shakshuka"):
 		return
-	var rules: Dictionary = Data.twists.recipes.shakshuka
+	var rules: Dictionary = run.cooking.recipe("shakshuka")
 	var pans := get_tree().get_nodes_in_group(HotPan.PANS).filter(func(pan: Node) -> bool: return not pan.is_queued_for_deletion())
 	for pan: HotPan in pans:
 		if pan.holds(victim.global_position):
@@ -490,7 +490,7 @@ func _burst(dish: String, victim: Node2D) -> void:
 	if size <= 0.0:
 		return
 	if victim.has_meta("in_chowder"):
-		size += Data.twists.recipes.chowder.bigger
+		size += run.cooking.recipe("chowder").bigger
 	var rules: Dictionary = Data.twists.forms.burst
 	var damage: float = run.stat("attack_damage") * rules.damage
 	form_blast(dish, "burst", victim.global_position, rules.delay, rules.radius + rules.radius_per_size * size, damage, rules.push,
@@ -498,7 +498,7 @@ func _burst(dish: String, victim: Node2D) -> void:
 
 
 func _throw_kernels(centre: Vector2, dish: String, damage: float) -> void:
-	var rules: Dictionary = Data.twists.recipes.popcorn
+	var rules: Dictionary = run.cooking.recipe("popcorn")
 	var turn := randf() * TAU
 	for i in int(rules.kernels):
 		var spot := centre + Vector2.from_angle(turn + TAU * i / rules.kernels) * Data.pixels(rules.distance)

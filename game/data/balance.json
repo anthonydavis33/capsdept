@@ -315,6 +315,8 @@
 			"attack_interval": 1.0,
 			"windup": 0.4, "hop_speed": 900, "hop_seconds": 0.25, "hop_radius": 40
 		},
+		"host": {"name": "The Host", "title": "", "color": "#c8a0ff", "look": "button", "cast": "dash", "foot": -11, "paint": "#805cb8", "speed": 360, "stats": {"max_health": 3400, "attack_damage": 22, "move_speed": 360}, "turn_speed": 9, "notice_range": 4000, "attack_interval": 0.9, "tires_after": 3, "tired_seconds": 2.6, "dizzy_damage_taken": 1.5},
+		"own": {"name": "Your own page", "title": "it remembers who wrote it", "color": "#f4e2b8", "speed": 340, "stats": {"max_health": 850, "attack_damage": 17, "move_speed": 340}, "turn_speed": 9, "notice_range": 4000, "attack_interval": 1.0, "tires_after": 3, "tired_seconds": 2.0, "dizzy_damage_taken": 1.5},
 		"guardian": {"name": "A torn page", "title": "it remembers how it was cooked", "color": "#f4e2b8", "stats": {"max_health": 600, "attack_damage": 16, "move_speed": 300}, "turn_speed": 9, "notice_range": 4000, "attack_interval": 1.1, "tires_after": 3, "tired_seconds": 2.0, "dizzy_damage_taken": 1.5},
 		"beetrice": {
 			"name": "Beetrice", "title": "Queen of the Garden", "ingredient": "beet_heart",

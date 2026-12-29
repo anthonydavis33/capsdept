@@ -4,6 +4,7 @@ extends RefCounted
 
 const Data := preload("res://scripts/core/data.gd")
 const Recipe := preload("res://scripts/core/recipe.gd")
+const OwnPage := preload("res://scripts/core/own_page.gd")
 
 const DOES := {"main_dish": "your attacks", "appetizer": "your secondary attacks", "dessert": "your dashes", "side": "your steps", "drink": "your potion"}
 
@@ -37,6 +38,13 @@ var last_served: Dictionary[String, int] = {}
 var kept := ""  # the dish that is still from then
 var risen := 0  # levels from Kimchi
 var foraged: Dictionary[String, String] = {}  # flavors of the Main Dish that became others
+var own_pages: Array[Dictionary] = []  # that you wrote and won back, see own_page.gd
+var taken := {}  # the one that the Host has, or {}
+var held := {}  # one that works without cooking it, while you have it in your hands
+var own := {}  # the one that works now
+var _granted: Array[String] = []  # recipes that only work because of it
+var _lent: Array[String] = []  # dishes that only it brings something to
+var _halved := {}  # recipe -> its rules at half strength
 var one_pot := false  # the passives in the middle of the web, see bend
 var raw := 0
 var slow := false
@@ -251,23 +259,26 @@ func _remember_meal() -> void:
 ## With a Leftover Pie, the first dish that you left empty is the one from before.
 func _keep_a_dish() -> void:
 	var now := Recipe.totals(meal, [])
-	if not now.has("dessert") or "leftover_pie" not in now.dessert.mixes:
+	var page := _cooked_page()
+	var is_baked: bool = now.has("dessert") and "leftover_pie" in now.dessert.mixes
+	if not is_baked and "leftover_pie" not in [page.get("first"), page.get("second")]:
 		return
+	var plain: bool = not is_baked and page.second == "leftover_pie"
 	for dish: Dictionary in Data.dishes:
 		var old: Array = last_meal.keys().filter(func(slot: String) -> bool: return Data.dish_of(slot) == dish.id)
 		if now.has(dish.id) or old.is_empty():
 			continue
 		kept = dish.id
 		for slot: String in old:
-			meal[slot] = last_meal[slot]
-		if last_served.has(dish.id):
+			meal[slot] = Data.make_item(last_meal[slot].get_slice(":", 0), 1) if plain else last_meal[slot]
+		if last_served.has(dish.id) and not plain:
 			served[dish.id] = last_served[dish.id]
 		return
 
 
 ## A miniboss room was cleared. Returns whether that made the meal better.
 func ferment() -> bool:
-	if not has_mix("side", "kimchi") or risen >= int(Data.twists.recipes.kimchi.most):
+	if not has_mix("side", "kimchi") or risen >= int(recipe("kimchi").most):
 		return false
 	risen += 1
 	_work_out()
@@ -335,6 +346,103 @@ func _work_out() -> void:
 	for item in extras:
 		here.append(ripe(item, rooms))
 	_active = Recipe.totals(_ripe(meal, rooms), Data.reactions.keys(), here, _gifts(), raw + risen, served, foraged)
+	_open_page()
+
+
+## The newest page of your own that is in the meal, or {}.
+func _cooked_page() -> Dictionary:
+	for i in range(own_pages.size() - 1, -1, -1):
+		var page := own_pages[i]
+		if page.ingredients.all(func(id: String) -> bool:
+				return meal.keys().any(func(slot: String) -> bool: return Data.dish_of(slot) == page.dish and meal[slot].get_slice(":", 0) == id)):
+			return page
+	return {}
+
+
+## Adds what its two recipes do, each in the dish where it works, whatever dish the page is.
+func _open_page() -> void:
+	own = held if not held.is_empty() else _cooked_page()
+	_granted.clear()
+	_lent.clear()
+	_halved.clear()
+	if own.is_empty():
+		return
+	for i in 2:
+		var id: String = own.first if i == 0 else own.second
+		if _active.values().any(func(dish: Dictionary) -> bool: return id in dish.mixes):
+			continue  # it's cooked as well, and that counts
+		if i == 1:
+			_halved[id] = OwnPage.half(id)
+		_granted.append(id)
+		_grant(id, int(Data.own_page.levels[i]))
+
+
+func _grant(id: String, level: int) -> void:
+	var rules: Dictionary = Data.twists.recipes[id]
+	var dish := _source(rules.get("dish", own.dish if own.dish in ["main_dish", "appetizer"] else "main_dish"))
+	if not _active.has(dish):
+		_active[dish] = {"stats": {"potion_charges": 1.0} if dish == "drink" else {}, "grants": [], "forms": {}, "flavors": {}, "mixes": [], "lasting": 1.0, "reactions": []}
+		_lent.append(dish)
+	var there: Dictionary = _active[dish]
+	for form: String in rules.get("forms", Data.own_page.brings.get(id, [])):
+		there.forms[form] = there.forms.get(form, 0) + level
+	for flavor: String in rules.get("flavors", []):
+		there.flavors[flavor] = there.flavors.get(flavor, 0) + level
+	for mix: String in Recipe.mixes(there.forms, there.flavors) + ([id] as Array[String]):
+		if mix not in there.mixes:
+			there.mixes.append(mix)
+
+
+## The numbers of a recipe as it is in your meal. Always ask this, because it may be at half strength.
+func recipe(id: String) -> Dictionary:
+	return _halved.get(id, Data.twists.recipes[id])
+
+
+## The whole book is mended, so its last page is yours. One at a time: the Host has to give it back.
+func can_write() -> bool:
+	return is_whole() and taken.is_empty()
+
+
+func is_whole() -> bool:
+	return recipes_cooked() == Data.twists.recipes.size()
+
+
+## Returns why not, or "". It's gone at once.
+func write(page: Dictionary) -> String:
+	if not can_write():
+		return "Not yet."
+	var why := OwnPage.problem(page, own_pages)
+	if why == "":
+		taken = page
+		changed.emit()
+	return why
+
+
+func win_page() -> void:
+	if not taken.is_empty():
+		own_pages.append(taken)
+		taken = {}
+		changed.emit()
+
+
+## In your hands it works without cooking. {} lets go of it.
+func hold_page(page: Dictionary) -> void:
+	if held == page:
+		return
+	held = page
+	_work_out()
+	improved.emit()
+	changed.emit()
+
+
+func restore_own(pages_won: Variant, with_host: Variant) -> void:
+	own_pages.clear()
+	held = {}
+	for page: Variant in pages_won if pages_won is Array else []:
+		var usable := OwnPage.restored(page)
+		if not usable.is_empty():
+			own_pages.append(usable)
+	taken = OwnPage.restored(with_host)
 
 
 ## What an item counts as after that many rooms. Only Fermented ones change, and they can become
@@ -443,7 +551,9 @@ func clear_meal() -> void:
 	extras.clear()
 	sent_back.clear()
 	_start_over()
+	held = {}
 	_active = {}
+	_open_page()
 	new_reactions.clear()
 	new_mixes.clear()
 	eaten.emit()
@@ -509,13 +619,13 @@ func serve_again(dish: String) -> void:
 func served_dishes() -> Array[String]:
 	var ids: Array[String] = []
 	for dish: String in _active:
-		if _works(dish) and _source(dish) == dish:
+		if _works(dish) and _source(dish) == dish and dish not in _lent:
 			ids.append(dish)
 	return ids
 
 
 func _works(dish: String) -> bool:
-	return _active.has(dish) and dish not in sent_back
+	return _active.has(dish) and dish not in sent_back and not (dish in _lent and own.dish in sent_back)
 
 
 func bonus(stat: String) -> float:
@@ -558,7 +668,7 @@ func flavors(dish: String) -> Array[String]:
 
 func has_mix(dish: String, mix: String) -> bool:
 	dish = _source(dish)
-	return _works(dish) and mix in _active[dish].mixes
+	return _works(dish) and mix in _active[dish].mixes and not (mix in _granted and own.dish in sent_back)
 
 
 ## How long that dish's effects last, where 1 is normal.
@@ -611,11 +721,13 @@ func meal_names() -> Array[String]:
 				names.append("+%s" % _name_now(extras[i], "main_dish/extras/%d" % i))
 		for mix: String in _active[dish].mixes:
 			if Data.twists.recipes.has(mix):
-				names.append("%s!" % Data.twists.recipes[mix].name)
+				names.append(("%s!" if not _halved.has(mix) else "half of %s!") % Data.twists.recipes[mix].name)
 		for reaction: String in _active[dish].reactions:
 			names.append("%s!" % Data.reactions[reaction].name)
 		if served.get(dish, 0) > 0:
 			names.append("%s!" % Data.benches.results[served[dish]].name)
+		if dish == own.get("dish", "") and held.is_empty():
+			names.append("%s, your own page!" % own.name)
 		if dish == kept:
 			names.append("from your last meal")
 		lines.append("%s: %s" % [Data.dish_name(dish), ", ".join(names)])
@@ -755,7 +867,7 @@ func combos(only: String = "") -> Array[Dictionary]:
 ## Everything you know how to make in one dish, with what it does as "texts". Ingredients that do
 ## several things together are one combo. What you can make now comes first, then what is in already.
 func known_combos(dish: String) -> Array[Dictionary]:
-	var learned := [known.size(), known_mixes.size(), known_reactions.size()]
+	var learned := [known.size(), known_mixes.size(), known_reactions.size(), own_pages.size()]
 	if learned != _combos_for:
 		_combos_for = learned
 		_combos.clear()
@@ -772,6 +884,9 @@ func known_combos(dish: String) -> Array[Dictionary]:
 			one.merge(combo)
 			one.get_or_add("texts", []).append(Data.mix_text(combo.mix) if combo.has("mix") else "%s: %s" % [Data.reactions[combo.reaction].name, Data.reactions[combo.reaction].text])
 		_combos[dish] = by_items.values()
+		for page in own_pages:
+			if page.dish == dish:
+				_combos[dish].push_front({"dish": dish, "ingredients": page.ingredients, "texts": ["%s, your own page. %s" % [page.name, OwnPage.text(page)]]})
 	var ready: Array[Dictionary] = []
 	var placed: Array[Dictionary] = []
 	var lacking: Array[Dictionary] = []
@@ -925,6 +1040,9 @@ func story(dish: String) -> Array[Dictionary]:
 			lines.append({"kind": "combo", "ingredients": Data.mix_ingredients(mix), "text": Data.mix_text(mix)})
 	for reaction: String in sum.reactions:
 		lines.append({"kind": "combo", "ingredients": [], "text": "%s: %s" % [Data.reactions[reaction].name, Data.reactions[reaction].text]})
+	for page in own_pages:
+		if page.dish == dish and _contains(_in_dish(dish), page.ingredients):
+			lines.append({"kind": "combo", "ingredients": page.ingredients, "text": "%s: %s" % [page.name, OwnPage.text(page)]})
 	if cooked.has(dish):
 		lines.append({"kind": "cooked", "ingredients": [], "text": result_text(cooked[dish])})
 	var numbers := Recipe.numbers(dish, sum)

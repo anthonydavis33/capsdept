@@ -43,6 +43,7 @@ const EYES := Color(1.0, 1.0, 0.55)
 const SOAKED := Color(1.7, 1.35, 0.7)
 
 var recipe: String
+var _base: Dictionary  # what all guardians have
 var shell_left := 0.0  # seconds that sugar is around it
 var _attacks := 0  # since it was last tired
 var _leaps := 0  # still to come in this attack
@@ -66,14 +67,25 @@ var _burning := false  # its heaps are about to go off, for Smokehouse
 
 
 func setup(kind: String, health_factor: float, _elite: bool = false) -> void:
-	recipe = kind.get_slice(":", 1)
-	super("guardian", health_factor)
-	_stats = _stats.duplicate()
-	_stats.merge(Data.guardians[recipe])
+	super(kind.get_slice(":", 0), health_factor)
+	_base = _stats
+	_learn(kind.get_slice(":", 1))
 	_kind = _stats.look
 	_moves = Data.moves.get(_kind, {})
 	_size = SIZE
 	_paint = Color(str(_stats.get("paint", "#ffffff")))
+
+
+## Its own numbers count before those that all guardians share.
+func _learn(id: String) -> void:
+	recipe = id
+	_stats = _base.duplicate()
+	_stats.merge(Data.guardians[id], true)
+
+
+## Which attack this is since it was last tired.
+func _count() -> int:
+	return _attacks
 
 
 func _ready() -> void:
@@ -198,7 +210,8 @@ func _near_target(away: float) -> Vector2:
 
 func _inside(spot: Vector2) -> Vector2:
 	var middle: Vector2 = target.room_centre
-	return spot.clamp(middle - FLOOR_HALF, middle + FLOOR_HALF)
+	var floor_box: Rect2 = target.room.floor_box.grow(-16.0) if target.room != null else Rect2(-FLOOR_HALF, FLOOR_HALF * 2.0)
+	return spot.clamp(middle + floor_box.position, middle + floor_box.end)
 
 
 func _put(node: Node2D) -> void:
@@ -598,7 +611,7 @@ func _do_hot_toddy() -> void:
 # Ratatouille: a splash, a ring and a rolling tomato, and then all three again in a row.
 
 func _begin_ratatouille() -> void:
-	match _attacks % 4:
+	match _count() % 4:
 		0: marker.radius = 16.0
 		1:
 			marker.radius = 14.0
@@ -610,7 +623,7 @@ func _begin_ratatouille() -> void:
 
 
 func _do_ratatouille() -> void:
-	match _attacks % 4:
+	match _count() % 4:
 		0: _splash_garlic()
 		1: _ring_of_onion(0.0)
 		2: _roll_tomato(facing)
@@ -647,7 +660,7 @@ func _roll_tomato(way: Vector2) -> void:
 # Roast Carrots: glaze on the floor, and then a shove that sends you much further if you stand in it.
 
 func _begin_roast_carrots() -> void:
-	if _attacks % 2 == 1:
+	if _count() % 2 == 1:
 		marker.radius = Data.pixels(_stats.shove_width)
 		marker.lane = Data.pixels(_stats.shove_reach)
 
@@ -766,7 +779,7 @@ func _warn_rows(odd: int) -> void:
 
 func _do_garden_tonic() -> void:
 	var there := _mine.filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Enemy and not node.is_queued_for_deletion())
-	if _attacks % 3 == 1:
+	if _count() % 3 == 1:
 		for i in mini(int(_stats.plants), int(_stats.most) - there.size()):
 			var plant: Node2D = spawn.call("sprout", _free_spot(Vector2.from_angle(randf() * TAU), 260))
 			plant.mother = self
@@ -1142,14 +1155,14 @@ func _show_other() -> void:
 		_other.position = _across()
 		_put(_other)
 	_other.visible = state != State.DIZZY and not _is_gone()
-	_other.frame = move_frame(_kind, _stats.cast if state in [State.WINDUP, State.ROLL] else "fly", _move_share(_stats.cast) if state in [State.WINDUP, State.ROLL] else fmod(_time / 0.6, 1.0), _other.position.direction_to(target.global_position))
+	_other.frame = sprite.frame if not _moves.has("fly") else move_frame(_kind, _stats.cast if state in [State.WINDUP, State.ROLL] else "fly", _move_share(_stats.cast) if state in [State.WINDUP, State.ROLL] else fmod(_time / 0.6, 1.0), _other.position.direction_to(target.global_position))
 	_other.modulate = Color(1.0, 0.86, 0.6, 0.85)
 	if state != State.ROLL:
 		_other.position = _other.position.lerp(_across(), 0.2)
 
 
 func _begin_sunday_roast() -> void:
-	if _attacks % 2 == 0:
+	if _count() % 2 == 0:
 		_aim_fan()
 		return
 	_aim_leap()
@@ -1187,7 +1200,7 @@ func _heaps() -> Array:
 
 
 func _do_smokehouse() -> void:
-	if _attacks % 3 == 2 and not _heaps().is_empty():
+	if _count() % 3 == 2 and not _heaps().is_empty():
 		_light_heaps()
 		return
 	for i in int(_stats.throws) + int(angry):

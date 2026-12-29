@@ -11,6 +11,8 @@ func prompt() -> String:
 		return "E: knock on the big door"
 	if not run.planted_boss.is_empty():
 		return "E: face the level %d Critic" % run.planted_boss.level
+	if not run.cooking.taken.is_empty():
+		return "E: face the Host, who has your %s" % run.cooking.taken.name
 	return "E: face the Critic" + (" again" if run.critic_wins > 0 else "")
 
 

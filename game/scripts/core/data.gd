@@ -24,6 +24,7 @@ static var twists: Dictionary = _read("twists")
 static var biomes: Dictionary = _read("biomes")
 static var spores: Dictionary = _read("spores")
 static var guardians: Dictionary = _read("guardians")  # who keeps the page of each recipe, see guardian.gd
+static var own_page: Dictionary = _read("own_page")  # the page you write, the Host and the Long Table
 static var story: Dictionary = _read("story")  # the chapters of the book, and what a mended page brings back
 static var passives: Dictionary = _read("passives")  # see web.gd
 static var elements: Dictionary = _read("elements")  # kinds of damage, and what protects from them

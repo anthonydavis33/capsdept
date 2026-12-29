@@ -1,0 +1,18 @@
+{
+	"levels": [2, 1],
+	"brings": {"bouillabaisse": ["ricochet"], "carbonara": ["eggs"]},
+	"half": {
+		"sticky_shell": {}, "stink_garden": {},
+		"popcorn": {"kernels": 3, "damage": 0.4}, "crab_melt": {"pull": 0.45}, "deviled_egg": {"most": 1, "damage": 0.25}, "chowder": {"bigger": 1},
+		"bouillabaisse": {"most": 2, "damage": 0.2}, "carbonara": {"radius": 220, "pull": 0.5}, "shakshuka": {"speed": 1.3}, "creme_brulee": {"again": 16, "damage": 1.0},
+		"trail_mix": {"speed": 1.17}, "hot_toddy": {"attacks": 3, "power": 0.5}, "ratatouille": {"share": 0.25}, "roast_carrots": {"damage": 0.6, "seconds": 3},
+		"pea_soup": {"seconds": 1.8}, "honey_cake": {"share": 0.3}, "tomato_salad": {"reach": 1.25}, "garden_tonic": {"heals": 1.25},
+		"curry": {"damage": 0.4}, "stuffed_dates": {"damage": 0.8, "damage_per_pass": 0.2}, "prickly_pear_sorbet": {"most": 1, "damage": 0.3}, "spiced_nuts": {"most": 0.75},
+		"mole": {"times": 1.5, "share": 0.25}, "mint_tea": {"seconds": 2.0}, "croque_madame": {"keeps": 0.4, "most": 1}, "strawberry_tart": {"damage": 1.0},
+		"meringue": {"longer": 1.2, "damage": 0.3, "push": 110}, "gingerbread": {"again": 10.0}, "bread_pudding": {"times": 1.5}, "hot_chocolate": {"every": 2},
+		"sunday_roast": {"power": 0.25}, "smokehouse": {"damage": 0.8}, "affogato": {"seconds": 1.5}, "kimchi": {"most": 2}, "leftover_pie": {"plain": true}, "foragers_plate": {"every": 2}
+	},
+	"host": {"level": 5, "lies": 5.0, "keeps": 11.0, "warns": 2.5, "touch": 44, "half": 0.5},
+	"course": {"windup": 0.6, "attack_range": 900, "too_close": 280, "radius": 95, "apart": 0.28, "shots": 9, "shot_speed": 560},
+	"table": {"fights": 2, "depth": 2, "health_over": 0.15, "damage_over": 0.08, "not": ["twin"]}
+}

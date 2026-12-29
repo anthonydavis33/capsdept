@@ -1,6 +1,7 @@
 [gd_scene format=4]
 
 [ext_resource type="Script" path="res://scripts/game/chalk.gd" id="chalk"]
+[ext_resource type="Script" path="res://scripts/game/long_table.gd" id="long_table"]
 [ext_resource type="Script" path="res://scripts/game/room.gd" id="1_p7bu6"]
 [ext_resource type="TileSet" path="res://art/tiles/kitchen.tres" id="2_sqdrw"]
 [ext_resource type="PackedScene" path="res://scenes/waiting_chef.tscn" id="chef"]
@@ -85,6 +86,11 @@ position = Vector2(0, -304)
 
 [node name="Mycelium" parent="." instance=ExtResource("mycelium")]
 position = Vector2(-304, -48)
+
+[node name="LongTable" type="Node2D" parent="."]
+position = Vector2(-215, 128)
+script = ExtResource("long_table")
+reach = 60.0
 
 [node name="CuringTable" type="Node2D" parent="."]
 position = Vector2(-376, -52)
