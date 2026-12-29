@@ -19,6 +19,7 @@ const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
 const Spore := preload("res://scripts/core/spore.gd")
 const Mycelium := preload("res://scripts/game/mycelium.gd")
 const SporePickup := preload("res://scripts/game/spore_pickup.gd")
+const PartPickup := preload("res://scripts/game/part_pickup.gd")
 const TornPage := preload("res://scripts/game/torn_page.gd")
 const Scraps := preload("res://scripts/game/scraps.gd")
 const Guardian := preload("res://scripts/game/guardian.gd")
@@ -63,6 +64,7 @@ const Miniboss := preload("res://scripts/game/miniboss.gd")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 const SPORE_SCENE := preload("res://scenes/spore_pickup.tscn")
+const PART_SCENE := preload("res://scenes/part_pickup.tscn")
 const PAGE_SCENE := preload("res://scenes/torn_page.tscn")
 const GREY := Color(0.62, 0.6, 0.72)  # where a page keeps the world from remembering itself
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
@@ -177,6 +179,8 @@ func _ready() -> void:
 	for drop in info.drops:
 		if drop.has("spore"):
 			_add_spore(drop.spore, drop.position)
+		elif drop.has("part"):
+			_add_part(drop.part, drop.position)
 		elif drop.has("page"):
 			_add_page(drop.page, drop.position)
 		elif drop.has("weapon"):
@@ -398,6 +402,8 @@ func leave() -> void:
 			info.drops.append({"item": node.item, "position": node.position})
 		elif node is SporePickup and not node.is_queued_for_deletion():
 			info.drops.append({"spore": node.spore, "position": node.position})
+		elif node is PartPickup and not node.is_queued_for_deletion():
+			info.drops.append({"part": node.part, "position": node.position})
 		elif node is TornPage and not node.is_queued_for_deletion():
 			info.drops.append({"page": node.recipe, "position": node.position})
 		elif node is WeaponDrop:
@@ -580,6 +586,7 @@ func _on_enemy_left(enemy: Enemy) -> void:
 		_clear()
 		_drop_spore(cell_at(enemy.global_position))
 		_drop_page(cell_at(enemy.global_position))
+		_drop_part(cell_at(enemy.global_position))
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
@@ -602,6 +609,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		_clear()
 		_drop_spore(cell_at(enemy.global_position))
 		_drop_page(cell_at(enemy.global_position))
+		_drop_part(cell_at(enemy.global_position))
 
 
 func _drop_loot(cell: Vector2i, own: String) -> void:
@@ -645,6 +653,27 @@ func _drop_page(cell: Vector2i) -> void:
 		_wake_up(spot)
 	elif _plan.is_first_night and info.kind == FloorPlan.Kind.MINIBOSS and Data.opening.page in run.cooking.untold():
 		_add_page(Data.opening.page, spot)
+
+
+## Heads from minibosses and guardians, handles from elite rooms. See parts.json.
+func _drop_part(cell: Vector2i) -> void:
+	if info.refilled or _plan.is_first_night:
+		return
+	var what := ""
+	if info.kind == FloorPlan.Kind.PAGE or (info.kind == FloorPlan.Kind.MINIBOSS and _rng.randf() * 100.0 < Data.parts.head_percent):
+		what = "head"
+	elif info.elite and _rng.randf() * 100.0 < Data.parts.handle_percent:
+		what = "handle"
+	var part := run.roll_part(_rng, what) if what != "" else ""
+	if part != "":
+		_add_part(part, to_local(centre_of(_free_tile_near(cell))))
+
+
+func _add_part(part: String, spot: Vector2) -> void:
+	var pickup: PartPickup = PART_SCENE.instantiate()
+	pickup.setup(run, part)
+	pickup.position = spot
+	add_child(pickup)
 
 
 func _add_page(recipe: String, spot: Vector2) -> void:
@@ -756,7 +785,7 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS]:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
-		if node is WeaponDrop or node is SporePickup or node is TornPage or (node is Pickup and node.count > 0):
+		if node is WeaponDrop or node is SporePickup or node is PartPickup or node is TornPage or (node is Pickup and node.count > 0):
 			taken.append(cell_at(node.global_position))
 	var queue: Array[Vector2i] = [start]
 	for cell in queue:

@@ -27,6 +27,7 @@ static var guardians: Dictionary = _read("guardians")  # who keeps the page of e
 static var story: Dictionary = _read("story")  # the chapters of the book, and what a mended page brings back
 static var passives: Dictionary = _read("passives")  # see web.gd
 static var elements: Dictionary = _read("elements")  # kinds of damage, and what protects from them
+static var parts: Dictionary = _read("parts")  # handles and tempers. Heads are primaries in weapons.json.
 static var benches: Dictionary = _read("benches")  # the five stations with a minigame, by dish
 static var traits: Dictionary = _read("traits")  # what a Prime ingredient from a Spore can have on top
 static var opening: Dictionary = _read("opening")  # the first night, see FloorPlan.first_night
@@ -70,6 +71,33 @@ static func chef_art(id: String) -> Texture2D:
 
 static func is_secondary(id: String) -> bool:
 	return weapons.has(id) and weapons[id].slot == "secondary"
+
+
+## The weapons a chef can have, the one they start with first.
+static func heads(chef: String) -> Array[String]:
+	var ids: Array[String] = [chefs[chef].primary]
+	for id: String in weapons:
+		if weapons[id].get("chef", "") == chef and id not in ids:
+			ids.append(id)
+	return ids
+
+
+## A part is "head/<weapon>", "handle/<id>" or "temper/<id>".
+static func part_about(part: String) -> Dictionary:
+	var id := part.get_slice("/", 1)
+	match part.get_slice("/", 0):
+		"head":
+			return weapons.get(id, {}) if not is_secondary(id) else {}
+		"handle":
+			return parts.handles.get(id, {})
+		"temper":
+			return parts.tempers.get(id, {})
+	return {}
+
+
+static func part_art(part: String) -> Texture2D:
+	var id := part.get_slice("/", 1)
+	return weapon_art(id) if part.begins_with("head/") else load("res://art/parts/%s.png" % id)
 
 
 static func make_item(id: String, quality: int, trait_id: String = "") -> String:

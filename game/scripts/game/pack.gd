@@ -37,7 +37,7 @@ func _process(_delta: float) -> void:
 
 ## Changes whenever something on it does.
 func _state() -> String:
-	return text() + _defense_text() + run.chef + run.secondary + str(Pad.used)
+	return text() + _defense_text() + run.chef + run.secondary + str(run.builds) + str(Pad.used)
 
 
 ## Everything on it, as text.
@@ -142,6 +142,8 @@ func _fill() -> void:
 	if dishes.is_empty():
 		_add_label(_list, "Nothing cooked", 14)
 	_add_label(_list, "Damage: %s %d, %s %d" % [run.weapon("main_dish").name, roundi(run.weapon_damage("main_dish")), run.weapon("appetizer").name, roundi(run.weapon_damage("appetizer"))], 14)
+	if run.fitted("handle") != "worn" or run.fitted("temper") != "none":
+		_add_label(_list, "Primary: %s handle, %s" % [run.handle().name, run.temper().name if run.fitted("temper") == "none" else run.temper().name + " temper"], 14)
 	_list.add_child(defenses(run))
 	for line in _passive_lines():
 		_add_label(_list, line, 14)

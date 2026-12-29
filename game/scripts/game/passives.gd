@@ -67,7 +67,8 @@ func is_close(spot: Vector2) -> bool:
 
 ## Once per frame, with how far you got in it.
 func tick(delta: float, way: Vector2) -> void:
-	_quiet += delta
+	if not _player.is_filling():  # that is part of the attack
+		_quiet += delta
 	_since_dash += delta
 	_payback_left = maxf(_payback_left - delta, 0.0)
 	_spare_left = maxf(_spare_left - delta, 0.0)

@@ -208,7 +208,7 @@ func _blocks(_hit: Hit) -> bool:
 func take_hit(hit: Hit) -> float:
 	vitals.protected = _is_protected()
 	if _blocks(hit):
-		hit = hit.blocked()
+		hit = hit.times(hit.through) if hit.through > 0.0 else hit.blocked()
 		Feel.blocked(self)
 	elif vitals.protected and hit.damage > 0.0:
 		Feel.blocked(self)

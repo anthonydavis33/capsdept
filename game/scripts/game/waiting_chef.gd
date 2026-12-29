@@ -33,6 +33,9 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
+	if pastime != Pastime.DRINK:
+		prop.texture = Data.weapon_art(run.fitted("head", chef))
+		second_prop.texture = prop.texture
 	var here := run.chef != chef
 	$Sprite.visible = here
 	$Shadow.visible = here
@@ -42,7 +45,7 @@ func _refresh() -> void:
 
 
 func prompt() -> String:
-	return "" if run.chef == chef else "E: play as %s - %s" % [Data.chefs[chef].name, weapon_text(Data.chefs[chef].primary)]
+	return "" if run.chef == chef else "E: play as %s - %s" % [Data.chefs[chef].name, weapon_text(run.fitted("head", chef))]
 
 
 func use() -> String:

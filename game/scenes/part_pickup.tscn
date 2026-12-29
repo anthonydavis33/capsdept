@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/part_pickup.gd" id="script"]
+[ext_resource type="PackedScene" path="res://scenes/debug_label.tscn" id="label"]
+
+[sub_resource type="CircleShape2D" id="shape"]
+radius = 18.0
+
+[node name="PartPickup" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("script")
+
+[node name="Collision" type="CollisionShape2D" parent="."]
+shape = SubResource("shape")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+
+[node name="DebugLabel" parent="." instance=ExtResource("label")]

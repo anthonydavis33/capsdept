@@ -14,6 +14,7 @@ const ALL_OPEN := 99
 signal loadout_changed
 signal page_read(id: String)
 signal trait_found(id: String)  # for the first time
+signal part_found(part: String, is_new: bool)
 signal grown  # the path of this chef changed
 
 var cooking := Cooking.new()
@@ -39,8 +40,12 @@ var favor := {}  # what someone in the kitchen wants for a rumor: {"guest", "ing
 var deeds := 0  # what cleared rooms and beaten bosses are worth for the web of passives
 var paths: Dictionary[String, Array] = {}  # chef -> passives, see web.gd
 var traits_found: Array[String] = []
+var parts: Array[String] = []  # of primary weapons, like "head/wok", see Data.part_about
+var iron := 0  # from those you already had
+var builds: Dictionary[String, Dictionary] = {}  # chef -> {"head", "handle", "temper"}, without what they start with
 var dungeon := {}  # the rules of the room you're in, see spore.gd
 var rumor := false  # someone saw a page behind the left door, so there will be one
+var _made: Dictionary[String, Dictionary] = {}  # weapons put together, by "head/handle"
 
 
 func _init() -> void:
@@ -411,12 +416,171 @@ func hold(id: String) -> void:
 
 
 func weapon_id(dish: String) -> String:
-	return secondary if dish == "appetizer" else str(Data.chefs[chef].primary)
+	return secondary if dish == "appetizer" else fitted("head")
 
 
 ## Main Dish goes with the primary weapon, and Appetizer with the secondary.
 func weapon(dish: String) -> Dictionary:
-	return Data.weapons[weapon_id(dish)]
+	if dish == "appetizer":
+		return Data.weapons[secondary]
+	var key := fitted("head") + "/" + fitted("handle")
+	if not _made.has(key):
+		_made[key] = _put_together(fitted("head"), Data.parts.handles[fitted("handle")])
+	return _made[key]
+
+
+## A head on a handle.
+static func _put_together(head: String, grip: Dictionary) -> Dictionary:
+	var made: Dictionary = Data.weapons[head].duplicate()
+	if grip.has("reach"):
+		for what: String in ["forward", "radius"] if made.kind == "swing" else ["range", "distance"]:
+			if made.has(what):
+				made[what] *= grip.reach
+	made.interval *= grip.get("interval", 1.0)
+	if made.has("hold"):
+		made.hold *= grip.get("interval", 1.0)
+	if grip != Data.parts.handles[Data.parts.start.handle]:
+		made.name = "%s %s" % [grip.name, made.name]
+	return made
+
+
+## What a chef has on their weapon: a "head", "handle" or "temper".
+func fitted(what: String, who: String = "") -> String:
+	who = chef if who == "" else who
+	var first: String = Data.chefs[who].primary if what == "head" else Data.parts.start[what]
+	return builds.get(who, {}).get(what, first)
+
+
+func handle() -> Dictionary:
+	return Data.parts.handles[fitted("handle")]
+
+
+func temper() -> Dictionary:
+	return Data.parts.tempers[fitted("temper")]
+
+
+func has_part(part: String) -> bool:
+	var id := part.get_slice("/", 1)
+	return part in parts or id in Data.parts.start.values() or Data.chefs.values().any(func(one: Dictionary) -> bool: return one.primary == id)
+
+
+## The grindstone is there from the first one on.
+func has_parts() -> bool:
+	return not parts.is_empty() or iron > 0
+
+
+## All parts this chef could have of a kind, the first one first.
+func choices_of(what: String) -> Array[String]:
+	var ids: Array = Data.heads(chef) if what == "head" else Data.parts[what + "s"].keys()
+	var all: Array[String] = []
+	all.assign(ids.map(func(id: String) -> String: return what + "/" + id))
+	return all
+
+
+## Swapping is free, but only in the kitchen. Returns whether it worked.
+func fit(part: String) -> bool:
+	var what := part.get_slice("/", 0)
+	if in_dungeon or not has_part(part) or part not in choices_of(what):
+		return false
+	if not builds.has(chef):
+		builds[chef] = {}
+	builds[chef][what] = part.get_slice("/", 1)
+	loadout_changed.emit()
+	return true
+
+
+## Yours at once, even if you don't make it home. One you have already melts into iron.
+func find_part(part: String) -> void:
+	var is_new := not has_part(part)
+	if is_new:
+		parts.append(part)
+	else:
+		iron += 1
+	part_found.emit(part, is_new)
+
+
+## What a "head" or "handle" that drops now is. Any of this chef's, or once they have them all, one
+## that another chef is missing. "" if nobody misses anything.
+func roll_part(rng: RandomNumberGenerator, what: String) -> String:
+	var pool := choices_of(what).slice(1)
+	if pool.all(has_part):
+		pool.clear()
+		for who: String in Data.chefs if what == "head" else {}:
+			pool.append_array(Data.heads(who).map(func(id: String) -> String: return "head/" + id).filter(func(part: String) -> bool: return not has_part(part)))
+	return "" if pool.is_empty() else pool[rng.randi() % pool.size()]
+
+
+## In iron, or 0 for what can't be bought.
+static func price(part: String) -> int:
+	return int(Data.parts.iron.get(part.get_slice("/", 0), 0))
+
+
+func buy_part(part: String) -> bool:
+	if has_part(part) or price(part) == 0 or iron < price(part) or part not in choices_of(part.get_slice("/", 0)):
+		return false
+	iron -= price(part)
+	parts.append(part)
+	return true
+
+
+## The Prime ingredients without a trait that a temper can be made of: those that protect from it.
+func tempering(kind: String) -> Array[String]:
+	var items: Array[String] = []
+	for id: String in Data.ingredients:
+		var item := Data.make_item(id, 3)
+		if cooking.count(item) > 0 and suits(id, kind):
+			items.append(item)
+	return items
+
+
+static func suits(id: String, kind: String) -> bool:
+	return Data.ingredients[id].effects.values().any(func(effect: Dictionary) -> bool: return effect.get("stats", {}).has(Data.elements.kinds[kind].stat))
+
+
+## The Spores with that element, the lowest level first.
+func tempering_spores(kind: String) -> Array[Dictionary]:
+	var good := spores.filter(func(spore: Dictionary) -> bool: return not Spore.is_boss(spore) and Spore.has_kind(spore, kind))
+	good.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level * 10 + a.mods.size() < b.level * 10 + b.mods.size())
+	return good
+
+
+## Uses up the ingredients and the Spore. It's there for every chef, for good.
+func make_temper(kind: String, items: Array[String], spore: Dictionary) -> bool:
+	var part := "temper/" + kind
+	if has_part(part) or not Data.parts.tempers.has(kind) or items.size() != int(Data.parts.primes):
+		return false
+	if items.any(func(item: String) -> bool: return item not in tempering(kind) or cooking.count(item) < items.count(item)):
+		return false
+	if not tempering_spores(kind).any(func(one: Dictionary) -> bool: return is_same(one, spore)):
+		return false
+	for i in spores.size():
+		if is_same(spores[i], spore):
+			spores.remove_at(i)
+			break
+	for item in items:
+		cooking.remove(item)
+	parts.append(part)
+	return true
+
+
+## Skips what no longer exists or isn't theirs.
+func restore_parts(from: Variant, metal: Variant, put_together: Variant) -> void:
+	parts.clear()
+	builds.clear()
+	iron = maxi(int(metal), 0) if metal is float or metal is int else 0
+	for part: Variant in from if from is Array else []:
+		if part is String and not Data.part_about(part).is_empty() and not has_part(part):
+			parts.append(part)
+	for who: String in Data.chefs:
+		var saved: Variant = put_together.get(who) if put_together is Dictionary else null
+		for what: String in ["head", "handle", "temper"]:
+			var part := "%s/%s" % [what, saved.get(what, "") if saved is Dictionary else ""]
+			if Data.part_about(part).is_empty() or not has_part(part) or (what == "head" and part.get_slice("/", 1) not in Data.heads(who)):
+				continue
+			if not builds.has(who):
+				builds[who] = {}
+			builds[who][what] = part.get_slice("/", 1)
+	loadout_changed.emit()
 
 
 func weapon_damage(dish: String) -> float:
@@ -514,4 +678,6 @@ func attack_effects(dish: String) -> Array[String]:
 		for effect in cooking.effects("drink"):
 			if effect not in effects:
 				effects.append(effect)
+	if dish == "main_dish" and temper().has("effect") and temper().effect not in effects:
+		effects.append(temper().effect)
 	return effects

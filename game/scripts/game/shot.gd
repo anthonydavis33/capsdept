@@ -17,6 +17,8 @@ var turn: Callable  # (spot, direction) -> the direction after a bounce, optiona
 var ignore: Array[RID] = []
 var tint := Color.WHITE
 var pierces := false  # goes on through fighters, hitting each once
+var _bend := PackedVector2Array()  # start, middle and end of a curve it follows first
+var _bent := 0.0
 var _shooter: Fighter
 var _hit: Hit
 var _direction: Vector2
@@ -36,6 +38,26 @@ func setup(shooter: Fighter, direction: Vector2, hit: Hit, speed: float, reach: 
 	_reach = Data.pixels(reach)
 	_distance_left = _reach
 	_targets = targets
+
+
+## It goes round to this spot instead of straight, and then on. Side is how far, as a share of the way.
+func bend_to(goal: Vector2, side: float) -> void:
+	_bend = [position, position.lerp(goal, 0.5) + (goal - position).orthogonal() * side, goal]
+	_direction = position.direction_to(_bend[1])
+
+
+## The next step along the curve.
+func _follow(step: float) -> void:
+	var slope := (_bend[1] - _bend[0]).lerp(_bend[2] - _bend[1], _bent) * 2.0
+	_bent = minf(_bent + step / maxf(slope.length(), 1.0), 1.0)
+	var next := _bend[0].lerp(_bend[1], _bent).lerp(_bend[1].lerp(_bend[2], _bent), _bent)
+	_direction = position.direction_to(next)
+	position = next
+	if _bent >= 1.0:
+		_direction = _bend[1].direction_to(_bend[2])
+		_bend.clear()
+	if texture != null:
+		$Sprite.rotation = _direction.angle()
 
 
 func _ready() -> void:
@@ -58,7 +80,10 @@ func _physics_process(delta: float) -> void:
 	while travel > 0.0:
 		var step := minf(travel, STEP)
 		travel -= step
-		position += _direction * step
+		if _bend.is_empty():
+			position += _direction * step
+		else:
+			_follow(step)
 		_query.transform.origin = global_position
 		var touched := get_world_2d().direct_space_state.intersect_shape(_query, 1)
 		if not touched.is_empty():
@@ -100,6 +125,7 @@ func steer(angle: float) -> void:
 ## Tiles are square, so walls only face four ways.
 func _bounce(step: float) -> void:
 	bounces -= 1
+	_bend.clear()
 	Feel.sound("block", 0.8)
 	var normal: Vector2 = get_world_2d().direct_space_state.get_rest_info(_query).get("normal", -_direction)
 	normal = Vector2(signf(normal.x), 0) if absf(normal.x) > absf(normal.y) else Vector2(0, signf(normal.y))

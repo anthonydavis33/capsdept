@@ -22,6 +22,8 @@ const WebKnot := preload("res://scripts/game/web_knot.gd")
 const WebMenu := preload("res://scripts/game/web_menu.gd")
 const CuringTable := preload("res://scripts/game/curing_table.gd")
 const CuringMenu := preload("res://scripts/game/curing_menu.gd")
+const Grindstone := preload("res://scripts/game/grindstone.gd")
+const GrindstoneMenu := preload("res://scripts/game/grindstone_menu.gd")
 const Bench := preload("res://scripts/game/bench.gd")
 const BenchMenu := preload("res://scripts/game/bench_menu.gd")
 const RecipeBook := preload("res://scripts/game/recipe_book.gd")
@@ -81,6 +83,7 @@ var _extras_before := 0  # when the stockpot was opened
 @onready var stockpot_menu: StockpotMenu = $StationLayer/StockpotMenu
 @onready var mycelium_menu: MyceliumMenu = $StationLayer/MyceliumMenu
 @onready var curing_menu: CuringMenu = $StationLayer/CuringMenu
+@onready var grindstone_menu: GrindstoneMenu = $StationLayer/GrindstoneMenu
 @onready var bench_menu: BenchMenu = $StationLayer/BenchMenu
 @onready var web_menu: WebMenu = $StationLayer/WebMenu
 @onready var recipe_book: RecipeBook = $StationLayer/RecipeBook
@@ -109,6 +112,10 @@ func _set_up() -> void:
 	recipe_book.closed.connect(_show_book.bind(false))
 	run.page_read.connect(_on_page_read)
 	run.trait_found.connect(_on_trait_found)
+	run.part_found.connect(_on_part_found)
+	grindstone_menu.setup(run)
+	grindstone_menu.closed.connect(_show_grindstone.bind(false))
+	grindstone_menu.changed.connect(_save_in_kitchen)
 	curing_menu.setup(run)
 	curing_menu.closed.connect(_show_curing.bind(false))
 	curing_menu.cured.connect(_save_in_kitchen)
@@ -207,6 +214,8 @@ func _add_room(cell: Vector2i) -> Room:
 			node.heard.connect(_on_rumor, CONNECT_DEFERRED)
 		elif node is CuringTable:
 			node.opened.connect(_show_curing.bind(true))
+		elif node is Grindstone:
+			node.opened.connect(_show_grindstone.bind(true))
 		elif node is Bench:
 			node.opened.connect(_show_bench)
 		elif node is WebKnot:
@@ -457,6 +466,10 @@ func _input(event: InputEvent) -> void:
 		if not Pad.is_back(event):
 			return
 		_show_mycelium(false)
+	elif grindstone_menu.visible:
+		if not Pad.is_back(event):
+			return
+		grindstone_menu.go_back()
 	elif curing_menu.visible:
 		if not Pad.is_back(event):
 			return
@@ -550,9 +563,16 @@ func _try_next_weapon() -> void:
 	say("Trying the %s, in practice only." % run.weapon("appetizer").name)
 
 
-## For testing: one of every ingredient in every quality, one with each trait, and every station.
+## For testing: one of every ingredient in every quality, one with each trait, every station and part.
 func _restock() -> void:
 	run.cooking.benches.assign(Data.benches.benches.keys())
+	for id: String in Data.weapons:
+		if not Data.is_secondary(id) and not run.has_part("head/" + id):
+			run.parts.append("head/" + id)
+	for what: String in ["handle", "temper"]:
+		for part in run.choices_of(what):
+			if not run.has_part(part):
+				run.parts.append(part)
 	for id: String in Data.ingredients:
 		for quality: int in [1, 2, 3]:
 			run.cooking.add(Data.make_item(id, quality))
@@ -644,6 +664,25 @@ func _on_page_read(id: String) -> void:
 	SaveFile.store(run, save_path, not run.in_dungeon)
 	var first := run.cooking.pages.size() == 1
 	say("%s %s%s" % ["A torn page of the First Cookbook!" if first else "A torn page!", run.cooking.page_text(id), "\nCook it at the hearth to mend the page. What's left of the book is there." if first else ""])
+
+
+func _show_grindstone(open: bool) -> void:
+	if open:
+		grindstone_menu.open()
+	grindstone_menu.visible = open
+	$Hud.visible = not open
+	get_tree().paused = open
+
+
+## Saved at once, like torn pages.
+func _on_part_found(part: String, is_new: bool) -> void:
+	SaveFile.store(run, save_path, not run.in_dungeon)
+	var about := Data.part_about(part)
+	var what: String = "a head for %s's weapon" % Data.chefs[about.chef].name if part.begins_with("head/") else "a handle for any chef's weapon"
+	if is_new:
+		say("%s: %s, %s. Yours now. Fit it at the grindstone in the kitchen." % [about.name + (" handle" if part.begins_with("handle/") else ""), what, about.about])
+	else:
+		say("You have the %s already, so it becomes iron: %d. The grindstone takes it for parts you're missing." % [about.name, run.iron])
 
 
 func _show_curing(open: bool) -> void:

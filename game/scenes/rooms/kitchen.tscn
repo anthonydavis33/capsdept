@@ -15,6 +15,7 @@
 [ext_resource type="Texture2D" path="res://art/props/bakery_cupcake.png" id="bench_cupcake"]
 [ext_resource type="Texture2D" path="res://art/props/cellar_big_cask.png" id="bench_cask"]
 [ext_resource type="Script" path="res://scripts/game/curing_table.gd" id="curing"]
+[ext_resource type="Script" path="res://scripts/game/grindstone.gd" id="grindstone"]
 [ext_resource type="Texture2D" path="res://art/props/cellar_jars.png" id="jars"]
 [ext_resource type="Texture2D" path="res://art/characters/table.png" id="table"]
 [ext_resource type="Texture2D" path="res://art/characters/shelf.png" id="shelf"]
@@ -93,6 +94,11 @@ reach = 38.0
 [node name="Sprite" type="Sprite2D" parent="CuringTable"]
 position = Vector2(0, -19)
 texture = ExtResource("jars")
+
+[node name="Grindstone" type="Node2D" parent="."]
+position = Vector2(-352, -236)
+script = ExtResource("grindstone")
+reach = 40.0
 
 [node name="Grill" type="Node2D" parent="."]
 position = Vector2(-344, 216)

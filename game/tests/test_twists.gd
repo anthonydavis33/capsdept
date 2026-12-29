@@ -67,6 +67,8 @@ func _run() -> void:
 	if part in ["all", "pairs"]:
 		await _test_every_pair()
 		await _test_every_weapon()
+	if part in ["all", "heads"]:
+		await _test_every_head()
 	DirAccess.remove_absolute(save)
 	finish("TWISTS")
 
@@ -816,6 +818,19 @@ func _test_every_weapon() -> void:
 	main.run.hold(main.run.home_secondary)
 
 
+## Those of primary weapons that you find, also from a ghost.
+func _test_every_head() -> void:
+	var all: Array = Data.twists.flavors.keys().filter(func(id: String) -> bool: return id != "dash_shot")
+	for chef: String in Data.chefs:
+		for head: String in Data.heads(chef).slice(1):
+			main.run.builds[chef] = {"head": head}
+			for form: String in Data.twists.forms:
+				await _attack_with(form, all, "main_dish", MOUSE_BUTTON_LEFT, chef)
+				check(main.run.weapon_id("main_dish") == head, "attacks with " + head)
+				check(form == "ghost" or form in acted, "%s with %s (%s)" % [form, head, acted])
+	main.run.builds.clear()
+
+
 func _attack_with(form: String, flavors: Array, dish: String, which: MouseButton, chef: String = "button") -> void:
 	await clear_enemy()
 	main._clear_shots()
@@ -830,6 +845,9 @@ func _attack_with(form: String, flavors: Array, dish: String, which: MouseButton
 	var target := still_enemy(at(-2.7, 4))
 	still_enemy(at(-4.3, 5.3))  # only a side hit reaches it
 	still_enemy(at(-1.5, 5.3))
+	if not main.run.builds.is_empty():  # some are so wide that the main hit reaches those
+		still_enemy(at(-4, 6.6))
+		still_enemy(at(0.4, 4))
 	if form in ["burst", "feast"]:
 		target.vitals.health = 1.0
 	acted.clear()

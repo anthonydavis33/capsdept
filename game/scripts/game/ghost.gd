@@ -33,8 +33,8 @@ func _ready() -> void:
 	add_to_group("shots")  # cleared along with them
 
 
-func copy(dish: String, goal: Vector2, wait: float = Data.twists.forms.ghost.delay, plain: bool = false) -> void:
-	_waiting.append({"dish": dish, "goal": goal, "wait": wait, "plain": plain})
+func copy(dish: String, goal: Vector2, wait: float = Data.twists.forms.ghost.delay, plain: bool = false, strength: float = 1.0) -> void:
+	_waiting.append({"strength": strength, "dish": dish, "goal": goal, "wait": wait, "plain": plain})
 
 
 func _physics_process(delta: float) -> void:
@@ -51,4 +51,4 @@ func _physics_process(delta: float) -> void:
 		var attack: Dictionary = _waiting.pop_front()
 		var aim := global_position.direction_to(attack.goal)
 		_sprite.frame = Fighter.direction_frame(aim)
-		_attacks.use(attack.dish, self, aim, attack.goal, power, attack.plain)
+		_attacks.use(attack.dish, self, aim, attack.goal, power * attack.strength, attack.plain)

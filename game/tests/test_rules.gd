@@ -605,7 +605,7 @@ func _test_weapons() -> void:
 	for chef: String in Data.chefs:
 		check(ResourceLoader.exists("res://art/portraits/%s.png" % chef), chef + " has a portrait")
 		check(Data.weapons[Data.chefs[chef].primary].slot == "primary" and Data.chef_art(chef) != null, chef + " has a primary and art")
-	var needs := {"shot": ["speed", "range"], "swing": ["forward", "radius", "push"], "charge": ["distance", "seconds", "radius", "push"],
+	var needs := {"shot": ["speed", "range"], "leap": ["distance", "seconds", "radius", "push", "hold", "least"], "swing": ["forward", "radius", "push"], "charge": ["distance", "seconds", "radius", "push"],
 			"boomerang": ["speed", "range"], "bomb": ["range", "seconds", "radius", "push"]}
 	for id: String in Data.weapons:
 		check(Data.weapon_art(id) != null and Data.weapons[id].has_all(needs[Data.weapons[id].kind] + ["name", "about", "damage", "interval", "push", "weight", "sound"]), id + " is complete")

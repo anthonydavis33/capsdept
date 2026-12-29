@@ -1,0 +1,21 @@
+{
+	"start": {"handle": "worn", "temper": "none"},
+	"handles": {
+		"worn": {"name": "Worn", "about": "nothing special"},
+		"long": {"name": "Long", "about": "reaches a third further, but attacks slower", "reach": 1.33, "interval": 1.2},
+		"short": {"name": "Short", "about": "attacks faster, but reaches less far", "reach": 0.62, "interval": 0.84},
+		"heavy": {"name": "Heavy", "about": "stuns now and then, but you walk slower while you attack", "stun": 0.7, "again": 3.0, "slow": 0.6, "slow_seconds": 0.4},
+		"balanced": {"name": "Balanced", "about": "the first attack after a dash always crits, but no other ever does", "seconds": 1.0}
+	},
+	"tempers": {
+		"none": {"name": "No temper", "about": "just the metal"},
+		"fire": {"name": "Fire", "about": "burns", "effect": "fire"},
+		"cold": {"name": "Cold", "about": "slows, and freezes in the end", "effect": "chill"},
+		"lightning": {"name": "Lightning", "about": "jumps to one more enemy", "share": 0.35, "reach": 300},
+		"poison": {"name": "Poison", "about": "adds up with every hit", "effect": "poison"},
+		"arcane": {"name": "Arcane", "about": "half of it goes through guards and shells", "through": 0.5}
+	},
+	"primes": 5,
+	"iron": {"head": 3, "handle": 2},
+	"head_percent": 40, "handle_percent": 35
+}

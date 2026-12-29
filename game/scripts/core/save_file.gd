@@ -44,6 +44,9 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"paths": run.paths,
 		"traits_found": run.traits_found,
 		"reducing": cooking.reducing,
+		"parts": run.parts,
+		"iron": run.iron,
+		"builds": run.builds,
 		"chef": run.chef,
 		"secondary": run.home_secondary,
 		"unlocked": run.unlocked,
@@ -85,6 +88,7 @@ static func restore(run: RunState, path: String) -> bool:
 			run.spores.append(spore)
 	if run.critic_wins > 0 and not content.has("spores"):  # beaten before there were any
 		run.spores.append(Spore.first())
+	run.restore_parts(content.get("parts"), content.get("iron", 0), content.get("builds"))
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []), content.get("pages", content.get("tomes", [])))
 	run.cooking.restore_cooked(content.get("cooked"), content.get("served"))

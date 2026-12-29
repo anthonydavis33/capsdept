@@ -43,6 +43,7 @@ const BREW := Color(1.0, 0.5, 0.25, 0.95)
 const BEAT_WAITING := Color(1.0, 1.0, 1.0, 0.3)
 const BEAT_BACK := Color(0.0, 0.0, 0.0, 0.6)
 const FIRM := Color(1.0, 0.85, 0.4, 0.75)
+const LEAP_HEIGHT := 26.0
 const AGAIN_SECONDS := 0.14  # between an attack and the same one again
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
@@ -92,6 +93,14 @@ var _stride := 0.0
 var _dash_shown := 0.0
 var _dash_way := Vector2.RIGHT
 var _hurt_shown := 0.0
+var _blade: Node2D  # the primary is out there, and there is no other
+var _fill := -1.0  # how far a weapon you hold is wound up, 0 to 1, or -1
+var _leap_left := 0.0
+var _leap_seconds := 1.0
+var _leap_velocity := Vector2.ZERO
+var _leap := {}  # what happens when it lands
+var _slowed := 0.0  # seconds left of walking slower, from a Heavy handle
+var _leads := 0.0  # seconds in which an attack is the first after a dash
 var _slip := 0.0  # evasion, counted up. At 1 a hit misses.
 
 var _pad_aim := Vector2.UP  # without the help
@@ -166,6 +175,10 @@ func _haste() -> float:
 	return maxf(faster, Data.twists.recipes.trail_mix.speed) if _strides else faster
 
 
+func is_filling() -> bool:
+	return _fill >= 0.0
+
+
 func let_go() -> void:
 	_held_left = 0.0
 
@@ -180,6 +193,8 @@ func _on_rim() -> bool:
 
 func _on_loadout_changed() -> void:
 	_charge_left = 0.0
+	_leap_left = 0.0
+	_fill = -1.0
 	dress(sprite, run.chef)
 
 
@@ -279,6 +294,8 @@ func start_room() -> void:
 	_apply_defenses()
 	_ready_last_chance()
 	blocks = int(run.stat("room_block"))
+	_fill = -1.0
+	_leap_left = 0.0
 	let_go()
 
 
@@ -313,6 +330,8 @@ func _physics_process(delta: float) -> void:
 	_hurt_safe = maxf(_hurt_safe - delta, 0.0)
 	_hold_safe = maxf(_hold_safe - delta, 0.0)
 	_held_left = maxf(_held_left - delta, 0.0)
+	_slowed = maxf(_slowed - delta, 0.0)
+	_leads = maxf(_leads - delta, 0.0)
 
 	rush_left = maxf(rush_left - delta, 0.0)
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -320,7 +339,7 @@ func _physics_process(delta: float) -> void:
 	facing = aim_direction
 	if _pressed.has("dodge") and dodge_wait <= 0.0 and _dash_left <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
-	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() * (1.0 - vitals.stacks("frosted") * Data.balance.effects.frosted.slow) + _pulled
+	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() * (1.0 - vitals.stacks("frosted") * Data.balance.effects.frosted.slow) * (run.handle().get("slow", 1.0) if _slowed > 0.0 or is_filling() else 1.0) + _pulled
 	_pulled = Vector2.ZERO
 	if is_held():
 		velocity = Vector2.ZERO
@@ -329,10 +348,12 @@ func _physics_process(delta: float) -> void:
 		velocity = _flung
 	if _charge_left > 0.0:
 		velocity = _charge_velocity
+	if _leap_left > 0.0:
+		velocity = _leap_velocity
 	if _dash_left > 0.0:
 		velocity = _dash_velocity
 	# Dashes and charges go through enemies.
-	var through := _dash_left > 0.0 or _charge_left > 0.0 or not _enemies_inside().is_empty()
+	var through := _dash_left > 0.0 or _charge_left > 0.0 or _leap_left > 0.0 or not _enemies_inside().is_empty()
 	collision_mask = WORLD_LAYER if through else WORLD_LAYER | ENEMY_LAYER
 	if not _hops:
 		collision_mask |= LEDGE_LAYER
@@ -359,7 +380,14 @@ func _physics_process(delta: float) -> void:
 		if _charge_left <= 0.0001:
 			_charge_left = 0.0
 
-	if _wants("attack") and _reload <= 0.0:
+	if _leap_left > 0.0:
+		_leap_left -= delta
+		if _leap_left <= 0.0001:
+			_leap_left = 0.0
+			_land()
+	if run.weapon(PRIMARY).has("hold"):
+		_wind_up(pace)
+	elif _wants("attack") and _reload <= 0.0 and not is_instance_valid(_blade):
 		_pressed.erase("attack")
 		_attack(PRIMARY)
 	if _wants("secondary") and _secondary_wait <= 0.0 and not is_instance_valid(_lid):
@@ -390,7 +418,7 @@ func _animate(delta: float) -> void:
 	var moves: Dictionary = Data.moves.get(run.chef, {})
 	if moves.is_empty():
 		return
-	sprite.position.y = 0.0
+	sprite.position.y = -LEAP_HEIGHT * sin(PI * _leap_left / _leap_seconds) if _leap_left > 0.0 else 0.0
 	_dash_shown = maxf(_dash_shown - delta, 0.0)
 	_hurt_shown = maxf(_hurt_shown - delta, 0.0)
 	_breath = fmod(_breath + delta / moves.idle.seconds, 1.0)
@@ -525,17 +553,60 @@ func _show_weapon() -> void:
 	var dish := SECONDARY if _secondary_shown > 0.0 or _charge_left > 0.0 else PRIMARY
 	held.texture = Data.weapon_art(run.weapon_id(dish))
 	held.offset.x = held.texture.get_width() / 2.0 + 9.0
-	held.visible = dish == PRIMARY or run.weapon(dish).kind in ["swing", "charge"]
+	held.visible = (dish == PRIMARY and not is_instance_valid(_blade)) or run.weapon(dish).kind in ["swing", "charge"]
 	held.position = HAND + Vector2(-Data.moves.hand_side[run.chef] * aim_direction.y, 0)  # the right hand
-	held.modulate = CHARGED if attacks.passives.is_charged() else Color.WHITE
+	held.modulate = CHARGED if attacks.passives.is_charged() or _fill >= 1.0 else Color.WHITE
+	held.scale = Vector2.ONE * (1.0 + 0.45 * maxf(_fill, 0.0) if dish == PRIMARY else 1.0)
+	if dish == PRIMARY and run.fitted("temper") != Data.parts.start.temper:
+		held.modulate *= Color.WHITE.lerp(Color(str(Data.elements.kinds[run.fitted("temper")].color)), 0.4) * 1.25
 	held.rotation = aim_direction.angle()
 	held.show_behind_parent = aim_direction.y < -0.4
-	if _swing_shown > 0.0 and run.weapon(dish).kind == "swing":
+	if _swing_shown > 0.0 and run.weapon(dish).kind in ["swing", "leap"]:
 		held.rotation += lerpf(SWING_ARC, -SWING_ARC, _swing_shown / SWING_SHOWN)
 
 
+## Those you hold: longer is stronger, and it goes when you let go. A tap is a weak one.
+func _wind_up(pace: float) -> void:
+	if not is_filling():
+		if _reload > 0.0 or _leap_left > 0.0 or not _wants("attack"):
+			return
+		_pressed.erase("attack")
+		_fill = 0.0
+	var weapon := run.weapon(PRIMARY)
+	if Input.is_action_pressed("attack"):
+		var before := _fill
+		_fill = minf(_fill + pace / weapon.hold, 1.0)
+		if before < 1.0 and _fill >= 1.0:
+			Feel.sound("block", 1.5)
+			Feel.effect("spark", self, HAND + aim_direction * 24.0, Color(1.0, 0.85, 0.4), 0.0, 1.3)
+		return
+	var strength := lerpf(weapon.least, 1.0, _fill)
+	var filled := _fill
+	_fill = -1.0
+	if weapon.kind == "leap":
+		_jump(weapon, filled)
+	_attack(PRIMARY, strength)
+
+
+## Up and over enemies, to where you point. Not safe, but quick.
+func _jump(weapon: Dictionary, filled: float) -> void:
+	let_go()
+	var reach := Data.pixels(weapon.distance) * lerpf(0.35, 1.0, filled)
+	_leap_seconds = weapon.seconds
+	_leap_left = _leap_seconds
+	_leap_velocity = (_goal() - CHEST - global_position).limit_length(reach) / _leap_seconds
+	_leap = {}
+
+
+func _land() -> void:
+	if not _leap.is_empty():
+		attacks._sure = _leap.sure
+		attacks.slam(PRIMARY, global_position, aim_direction, _leap.power, _leap.plain)
+		attacks._sure = false
+
+
 ## One you asked for, unlike the shots of a dash.
-func _attack(dish: String) -> void:
+func _attack(dish: String, strength: float = 1.0) -> void:
 	_strides = false
 	var plan := attacks.passives.attacking(dish, _dash_left > 0.0)
 	var wait: float = run.weapon(dish).interval * plan.wait
@@ -543,7 +614,17 @@ func _attack(dish: String) -> void:
 		_reload = wait
 	else:
 		_secondary_wait = wait
-	var plain := _use(dish, plan.power)
+	attacks.sure_crit = dish == PRIMARY and _leads > 0.0 and run.handle().has("seconds")
+	if dish == PRIMARY:
+		_leads = 0.0
+		_slowed = run.handle().get("slow_seconds", 0.0)
+	plan.power *= strength
+	attacks.leaping = _leap_left > 0.0 and dish == PRIMARY
+	var plain := _use(dish, plan.power, strength, true)
+	if attacks.leaping:
+		_leap = {"power": plan.power, "plain": plain, "sure": attacks.sure_crit}
+	attacks.sure_crit = false
+	attacks.leaping = false
 	if plan.behind > 0.0:
 		attacks.use(dish, self, -aim_direction, global_position * 2.0 - _goal(), plan.power * plan.behind, plain)
 	for i in plan.again.size():
@@ -564,20 +645,22 @@ func _repeat(dish: String, power: float, delay: float, plain: bool) -> void:
 
 
 ## Returns whether it went without its forms.
-func _use(dish: String, power: float = 1.0) -> bool:
+func _use(dish: String, power: float = 1.0, strength: float = 1.0, asked: bool = false) -> bool:
 	var plain := attacks.passives.is_plain()
 	var weapon := run.weapon(dish)
-	if weapon.kind == "swing":
+	if weapon.kind in ["swing", "leap"]:
 		_swing_shown = SWING_SHOWN
 	elif weapon.kind == "charge":
 		_charge(weapon)
 		_charge_power = power
 		_charge_plain = plain
 	var lid: Node2D = attacks.use(dish, self, aim_direction, _goal(), power, plain)
-	if lid != null:
+	if lid != null and dish == SECONDARY:
 		_lid = lid
+	elif lid != null and asked:
+		_blade = lid
 	for ghost: Node2D in get_tree().get_nodes_in_group(Ghost.GHOSTS):
-		ghost.copy(dish, _goal(), Data.twists.forms.ghost.delay, plain)
+		ghost.copy(dish, _goal(), Data.twists.forms.ghost.delay, plain, strength)
 	return plain
 
 
@@ -607,6 +690,8 @@ func _dodge(direction: Vector2) -> void:
 	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
 	_dash_touched.clear()
 	_dash_way = direction
+	_leap_left = 0.0
+	_leads = run.handle().get("seconds", 0.0)
 	_dash_shown = Data.moves.get(run.chef, {}).get("dash", {}).get("seconds", 0.0)
 	_hops = room != null and room.is_high(global_position)
 	_charge_left = 0.0
@@ -639,7 +724,8 @@ func _fire_while_dashing() -> void:
 	var done: float = 1.0 - _dash_left / _stats.dodge_seconds
 	if _dash_shots > 0 and done >= float(total - _dash_shots) / total:
 		_dash_shots -= 1
-		_use(PRIMARY)
+		var strength: float = 2.0 * run.weapon(PRIMARY).get("least", 0.5)  # nothing you hold is full in a dash
+		_use(PRIMARY, strength, strength)
 
 
 ## Dessert effects land on enemies the dash passes through.

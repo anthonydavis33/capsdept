@@ -19,6 +19,7 @@ const Bloom := preload("res://scripts/game/bloom.gd")
 const HotPan := preload("res://scripts/game/hot_pan.gd")
 const Roller := preload("res://scripts/game/roller.gd")
 const Cream := preload("res://scripts/game/cream.gd")
+const Zap := preload("res://scripts/game/zap.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const Passives := preload("res://scripts/game/passives.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
@@ -41,6 +42,12 @@ var flavors := Flavors.new()
 var passives := Passives.new()
 var beats: Dictionary[String, int] = {}  # dish -> hits since the last drumbeat
 var _plain := false  # the attack that starts now goes without its forms
+var sure_crit := false  # the attack that starts now crits, from a Balanced handle
+var leaping := false  # the player jumps, and slams it down later
+var _sure := false
+var _side := 1.0  # which way the next curve goes
+var _catches: Array[Dictionary] = []  # swings that still catch shots
+var _dazed: Dictionary[int, int] = {}  # enemy -> the frame from which a Heavy handle can stun it again
 var ends: Dictionary[String, Dictionary] = {}  # dish -> {spot, frame} of a hit the next one joins up with
 
 
@@ -58,6 +65,7 @@ func setup(who: Fighter, state: RunState) -> void:
 ## its forms. Returns the thrown lid, if any.
 func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 1.0, plain: bool = false) -> Node2D:
 	_plain = plain
+	_sure = sure_crit
 	var weapon := run.weapon(dish)
 	var extra := 0 if plain else int(run.twist(dish, "spread"))
 	var from := who.global_position
@@ -65,10 +73,24 @@ func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 
 	Feel.sound(weapon.sound, 1.0 if who == player else 1.35)
 	match weapon.kind:
 		"shot":
-			for i in extra + 1:
-				_shoot(dish, weapon, from, aim.rotated(_side_angle(i, "shot_degrees")), power * _side_power(i), _from(i))
+			var streams := int(weapon.get("streams", 1))
+			var apart := deg_to_rad(weapon.get("degrees", 0.0))
+			var edge := apart * (streams - 1) / 2.0
+			for i in streams:
+				_shoot(dish, weapon, from, aim, goal, apart * i - edge, power, From.MAIN)
+			for i in range(1, extra + 1):
+				var angle := _side_angle(i, "shot_degrees")
+				_shoot(dish, weapon, from, aim, goal, angle + edge * signf(angle), power * _side_power(i), From.SIDE)
+			_side = -_side
 		"swing":
 			_swing(dish, weapon, who, aim, extra, power)
+			if weapon.has("catches"):
+				_catches.append({"dish": dish, "who": who, "aim": aim, "power": power, "left": float(weapon.catches.seconds), "weapon": weapon})
+		"leap":
+			if who != player:
+				_ghost_leap(dish, weapon, who, aim, goal, power)
+			elif not leaping:  # a shot from a dash, or one behind you
+				slam(dish, from + aim * Data.pixels(weapon.radius), aim, power, plain)
 		"charge":
 			if who != player:  # the player's own charge is a movement
 				_ghost_charge(dish, weapon, who, aim, power)
@@ -80,6 +102,7 @@ func use(dish: String, who: Node2D, aim: Vector2, goal: Vector2, power: float = 
 			for i in extra + 1:
 				var beside := Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / extra) * Data.pixels(weapon.radius)
 				_throw_bomb(dish, weapon, from, goal, beside, power * _side_power(i), _from(i))
+	_sure = false
 	if plain:
 		return lid
 	if run.twist(dish, "claws") > 0.0:
@@ -112,7 +135,12 @@ func make_hit(dish: String, direction: Vector2, power: float = 1.0, plain: bool 
 	hit.plain = plain
 	hit.weight = weapon.weight * power
 	hit.push = direction * Data.pixels(weapon.push)
-	if randf() * 100.0 < run.stat("crit_chance"):
+	if dish == PRIMARY:
+		hit.through = run.temper().get("through", 0.0)
+	var luck: float = run.stat("crit_chance")
+	if dish == PRIMARY and run.handle().has("seconds"):  # Balanced
+		luck = 100.0 if _sure else 0.0
+	if randf() * 100.0 < luck:
 		hit.damage *= Data.balance.player.crit_multiplier
 		hit.crit = true
 	return hit
@@ -129,6 +157,8 @@ func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = Fro
 	player.deal(hit, victim)
 	if from != From.AFTER:
 		passives.landed(victim, spot)
+		if dish == PRIMARY:
+			_forged(hit, victim, spot)
 	flavors.blow_up_dust(spot)
 	if hit.plain:
 		return
@@ -143,14 +173,55 @@ func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = Fro
 		_join(dish, spot, hit.damage)
 
 
+## What the temper and handle of the primary do to whoever it hits. Not a form, so it always works.
+func _forged(hit: Hit, victim: Node2D, spot: Vector2) -> void:
+	var temper := run.temper()
+	if temper.has("share"):
+		var next := nearest(spot, [victim.get_instance_id()] as Array[int], Data.pixels(temper.reach))
+		if next != null:
+			var zap := Zap.new()
+			zap.setup(spot + CHEST, next.global_position + CHEST, Color(str(Data.elements.kinds.lightning.color)))
+			add(zap)
+			var jump := Hit.new(hit.damage * temper.share)
+			jump.kind = "lightning"
+			player.deal(jump, next)
+	var grip := run.handle()
+	if grip.has("stun") and is_instance_valid(victim) and not victim.vitals.is_dead() and victim.has_method("stun"):
+		var now := Engine.get_physics_frames()
+		if now >= _dazed.get(victim.get_instance_id(), 0):
+			_dazed[victim.get_instance_id()] = now + int(grip.again * Engine.physics_ticks_per_second)
+			victim.stun(grip.stun)
+
+
 func ricochets(dish: String) -> int:
 	return int(run.twist(dish, "ricochet"))
 
 
-func _shoot(dish: String, weapon: Dictionary, from: Vector2, direction: Vector2, power: float, how: From) -> void:
-	var shot := _shot(dish, from, direction, make_hit(dish, direction, power, _plain), weapon.speed, weapon.range, 0 if _plain else ricochets(dish), how)
+func _shoot(dish: String, weapon: Dictionary, from: Vector2, aim: Vector2, goal: Vector2, angle: float, power: float, how: From) -> void:
+	var direction := aim.rotated(angle)
+	var hit := make_hit(dish, direction, power, _plain)
+	var jumps := 0 if _plain else ricochets(dish)
+	var shot := _shot(dish, from, direction, hit, weapon.speed, weapon.range, jumps, how)
 	if weapon.has("art"):
 		shot.texture = Data.weapon_art(weapon.art)
+	elif dish == PRIMARY and run.fitted("temper") != Data.parts.start.temper:
+		shot.tint = Color(str(Data.elements.kinds[run.fitted("temper")].color))
+	shot.pierces = weapon.get("pierces", false)
+	if weapon.has("hold"):
+		shot.radius = lerpf(weapon.small, weapon.big, clampf(power, 0.0, 1.0))
+	if weapon.has("splash"):
+		shot.on_hit = func(victim: Node2D) -> void:
+			var spot := victim.global_position
+			var around := by_distance(spot, [victim.get_instance_id()] as Array[int], Data.pixels(weapon.splash) * clampf(power, 0.4, 1.0))
+			flavors._show("splash", spot, Data.pixels(weapon.splash) * clampf(power, 0.4, 1.0), Color(0.95, 0.6, 0.3))
+			strike(dish, hit, victim, shot.bounces, how)
+			for other in around:
+				if is_instance_valid(other) and not other.vitals.is_dead():
+					strike(dish, hit, other, 0, how)
+	if weapon.has("bend"):
+		var way := (goal - CHEST - from).limit_length(Data.pixels(weapon.range) * 0.8)
+		if way.length() > Data.TILE_PIXELS:
+			shot.bend_to(from + way.rotated(angle), weapon.bend * _side)
 	add(shot)
 
 
@@ -226,6 +297,60 @@ func _swing(dish: String, weapon: Dictionary, who: Node2D, aim: Vector2, extra: 
 				strike(dish, hit, enemy, ricochets(dish), _from(i))
 
 
+## Comes down here, and hits everyone around. With spread there is more of it beside that.
+func slam(dish: String, spot: Vector2, aim: Vector2, power: float, plain: bool) -> void:
+	var weapon := run.weapon(dish)
+	var extra := 0 if plain else int(run.twist(dish, "spread"))
+	var radius := Data.pixels(weapon.radius)
+	var hit_already: Array[Node2D] = []
+	Feel.sound("heavy_hit", 0.8)
+	for i in extra + 1:
+		var centre := spot if i == 0 else spot + aim.rotated(TAU * i / extra) * radius
+		flavors._show("puff", centre, radius, Color(0.95, 0.88, 0.75))
+		for enemy in player._fighters_seen_from(spot, centre, radius, Fighter.ENEMY_LAYER):
+			if enemy not in hit_already:
+				hit_already.append(enemy)
+				var hit := make_hit(dish, spot.direction_to(enemy.global_position), power * _side_power(i), plain)
+				hit.from = spot
+				strike(dish, hit, enemy, ricochets(dish), _from(i))
+
+
+func _ghost_leap(dish: String, weapon: Dictionary, ghost: Node2D, aim: Vector2, goal: Vector2, power: float) -> void:
+	var from := ghost.global_position
+	var end := from + (goal - CHEST - from).limit_length(Data.pixels(weapon.distance))
+	var wall := player.get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(from, end, Fighter.WORLD_LAYER))
+	if not wall.is_empty():
+		end = from + aim * maxf(from.distance_to(wall.position) - 14.0, 0.0)
+	var plain := _plain
+	var jump := ghost.create_tween()
+	jump.tween_property(ghost, "global_position", end, weapon.seconds)
+	jump.tween_callback(func() -> void: slam(dish, end, aim, power, plain))
+
+
+func _physics_process(delta: float) -> void:
+	for swing in _catches.duplicate():
+		swing.left -= delta
+		if swing.left <= 0.0 or not is_instance_valid(swing.who):
+			_catches.erase(swing)
+		else:
+			_catch(swing)
+
+
+## Enemy shots in reach of the swing go back where it points.
+func _catch(swing: Dictionary) -> void:
+	var weapon: Dictionary = swing.weapon
+	var centre: Vector2 = swing.who.global_position + swing.aim * Data.pixels(weapon.forward)
+	for shot in get_tree().get_nodes_in_group("shots"):
+		if shot is not Shot or not shot.is_at_player() or shot.is_queued_for_deletion() or shot.global_position.distance_to(centre) > Data.pixels(weapon.radius):
+			continue
+		var hit := make_hit(swing.dish, swing.aim, swing.power * weapon.catches.share, true)
+		var back := _shot(swing.dish, shot.global_position, swing.aim, hit, weapon.catches.speed, weapon.catches.range, 0, From.AFTER)
+		back.tint = RICOCHET_COLOR
+		shot.queue_free()
+		add(back)
+		Feel.sound("block", 1.2)
+
+
 ## One hit of a charge. With spread, every one counts as a side hit, since there is no other.
 func charge_into(dish: String, enemy: Node2D, from: Vector2, aim: Vector2, power: float = 1.0, plain: bool = false) -> void:
 	var hit := make_hit(dish, aim, power, plain)
@@ -258,10 +383,15 @@ func _ghost_charge(dish: String, weapon: Dictionary, ghost: Node2D, aim: Vector2
 func _throw_lid(dish: String, weapon: Dictionary, who: Node2D, direction: Vector2, power: float, how: From) -> Lid:
 	var lid: Lid = LID_SCENE.instantiate()
 	var plain := _plain
+	var sure := _sure
+	if weapon.has("art"):
+		lid.get_node("Sprite").texture = Data.weapon_art(weapon.art)
 	lid.setup(who, direction, weapon.speed, weapon.range, func(victim: Node2D, spot: Vector2) -> void:
 		# Away from the thrower both ways, so it never drags anyone closer.
 		var away := who if is_instance_valid(who) else player
+		_sure = sure
 		var hit := make_hit(dish, away.global_position.direction_to(victim.global_position), power, plain)
+		_sure = false
 		hit.from = spot
 		strike(dish, hit, victim, ricochets(dish), how))
 	lid.position = who.global_position

@@ -18,6 +18,7 @@ func _run() -> void:
 	await _test_mycelium()
 	await _test_web()
 	await _test_curing()
+	await _test_grindstone()
 	await _test_bench()
 	await _test_stockpot()
 	await _test_pause()
@@ -214,6 +215,47 @@ func _test_curing() -> void:
 	check(main.run.cooking.count("egg:2") == 3, "and A cooks down as often as you like (%s)" % main.run.cooking.stock)
 	await pad_tap(JOY_BUTTON_B)
 	main.run.cooking.reducing = false
+
+
+func _test_grindstone() -> void:
+	var run := main.run
+	run.in_dungeon = false
+	run.choose_chef("button")
+	run.parts.assign(["head/deep_ladle", "handle/long"])
+	run.iron = 2
+	run.cooking.stock.clear()
+	var food: String = Data.ingredients.keys().filter(func(id: String) -> bool: return main.RunState.suits(id, "cold"))[0]
+	run.cooking.add(food + ":3", 5)
+	var roll: String = Data.spores.rolls.keys().filter(func(id: String) -> bool: return Data.spores.rolls[id].get("kind", "") == "cold")[0]
+	run.spores.assign([{"level": 6, "mods": ["twin"], "rolls": {roll: 20}}])
+	var menu := main.grindstone_menu
+	main._show_grindstone(true)
+	await frames(8)
+	check(cursor_of(menu).current == menu.lists[0].get_child(0), "starts at the first head")
+	for button: Button in menu.lists[1].get_children().slice(0, 5) + [menu.lists[2].get_child(5), menu.close_button]:
+		check(button.disabled or await can_reach(menu, button), "the pad gets to " + button.text)
+	check(await go_to(menu, menu.lists[0].get_child(2), JOY_BUTTON_DPAD_DOWN), "down to the Deep Ladle")
+	await pad_tap(JOY_BUTTON_A)
+	check(run.weapon_id("main_dish") == "deep_ladle", "A fits it")
+	menu._start_making("cold")
+	await frames(8)
+	for i in 5:
+		await pad_tap(JOY_BUTTON_A)
+	check(menu.items.size() == 5, "A picks what it's made of (%s)" % [menu.items])
+	await pad_tap(JOY_BUTTON_A)
+	check(not menu.spore.is_empty(), "then the Spore")
+	await pad_tap(JOY_BUTTON_A)
+	check(run.fitted("temper") == "cold", "and makes it")
+	menu._start_making("fire")
+	await frames(4)
+	await pad_tap(JOY_BUTTON_B)
+	check(menu.visible and menu.making == "", "B goes back a step")
+	await pad_tap(JOY_BUTTON_B)
+	check(not menu.visible, "and out")
+	run.parts.clear()
+	run.builds.clear()
+	run.iron = 0
+	run.loadout_changed.emit()
 
 
 func _test_web() -> void:

@@ -10,6 +10,7 @@ var weight := 0.0  # how heavy it feels, 0 to 1. A heavy push also stops whoever
 var plain := false  # sets off no forms, because they only work now and then
 var kind := ""  # from elements.json, or "" for what the place and the Spore make of it
 var lingers := false  # from the floor or another hit: no evading it, and it sets off nothing more
+var through := 0.0  # how much of it a guard or shell doesn't stop, 0 to 1
 var crit := false  # shown bigger and in yellow, also for other extra damage
 
 
@@ -35,6 +36,7 @@ func times(amount: float) -> RefCounted:
 	copy.crit = crit
 	copy.plain = plain
 	copy.kind = kind
+	copy.through = through
 	copy.lingers = lingers
 	return copy
 

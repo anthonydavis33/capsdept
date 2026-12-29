@@ -357,6 +357,25 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - The numbers aim for this: someone with normal timing gets Perfect about half the time, and hammering the button gets you Good at most.
 - They are drawn in code, and the stations are props on a drawn table, as stand-ins.
 
+**Weapon parts** (heads in `weapons.json`, the rest in `parts.json`, `grindstone_menu.gd`)
+- The primary still belongs to the chef, but you find and make what it's made of: a head (what the attack does, per chef), a handle (how you use it) and a temper (its element), both shared by all chefs. None is just better: each has a price, or is only better at something.
+
+| Chef | Heads you can find |
+|---|---|
+| Button | Slotted Ladle: three short streams. Deep Ladle: hold to fill it, for one huge glob that splashes. Gravy Ladle: shots curve in to where you point, by turns from each side |
+| Portobello | Griddle: a wide sweep, no push. Skillet: hold to wind up, then leap to where you point and slam. Wok: throws enemy shots back |
+| Enoki | Cleaver: one heavy blade that hits on the way there and back, and there is no other until you have it again. Skewers: go through everyone, but slower. Knife Fan: five at once, very close |
+
+- Handles: Long (a third further, 20% slower), Short (attacks 16% sooner, but reaches 38% less far), Heavy (stuns each enemy at most every 3 seconds, never minibosses, and you walk 40% slower while attacking), Balanced (an attack within a second after a dash always crits, no other ever does).
+- Tempers: Fire burns, Cold slows, Lightning does 35% to one more enemy, Poison adds up, and half of an Arcane hit goes through guards and shells. They're on top of what food does.
+- Letting go early makes a weapon you hold weaker, down to a small tap. What repeats an attack repeats it as strong as it was.
+- Heads come from minibosses (40%) and always from guardians, handles from elite rooms (35%). Not from rooms that filled again, nor in First Night. You get ones your chef can use, until you have all of those. Touch one and it's yours, even if you die.
+- A temper is made of 5 Primes without a trait that protect from its element, and a Spore with that element among its percentages. Boss Spores don't work.
+- A part you already have becomes one iron. Any head costs 3 and any handle 2, so luck never blocks you.
+- The grindstone is in the kitchen from your first part on. Swapping is free, but not during a run. It saves at once.
+- Measured against one enemy that stands still, no head does more than about a quarter more or less damage than the one its chef starts with. Against a group they differ a lot, on purpose. How it feels to play them is not tested by people yet.
+- All pictures of parts and the grindstone are stand-ins.
+
 **First Night**, how a new game starts (`opening.json`, `FloorPlan.first_night`)
 - The kitchen is dark and cold, the pantry empty, and only the left door is open. Behind it are always the same five rooms in a row, each about one thing: a Tomato to shoot and sidestep, two walls of fire to dash through, a fight with three enemies that leaves the first ingredients, a safe room to leave from, and Beetrice, who will probably win.
 - All teaching is on the floor, one thing at a time, and moves on once you've done it (`steps.gd`, with the steps in `opening.json`). It starts with the four walking keys, which light up when pressed. Then: hit the Tomato, let it hit a wall, hit it while it's dizzy; dash, wait for the ring; push, defeat, pick up, look at the map; step into the mushroom ring, then choose; cut down sprouts, stand between the roots.
@@ -366,7 +385,7 @@ You can cook anything that fits. Discovering combinations is the fun, and recipe
 - Enter, twice, skips it in the cold kitchen. Then everything is open, with one Table of each pantry ingredient. Saves from before there was a First Night have everything open too.
 
 **Saving**
-- Stock, discoveries, the current meal, the chef, passives, whether you can reduce, stations, cooked dishes and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
+- Stock, discoveries, the current meal, the chef, passives, weapon parts, whether you can reduce, stations, cooked dishes and unlocked weapons are saved in the kitchen. Quitting during a run loses the bag, the meal and a weapon found on the way.
 
 ## Not built yet
 

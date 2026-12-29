@@ -475,7 +475,7 @@ func take_hit(hit: Hit) -> float:
 	_omen(spot, _stats.shatter_after, _stats.shatter_radius, func() -> void:
 		_boom(spot, _stats.shatter_radius, "splash", 46.0, SUGAR)
 		_hurt(spot, _stats.shatter_radius, 1.0, 150))
-	return 0.0
+	return super(hit.times(hit.through)) if hit.through > 0.0 else 0.0
 
 
 # Trail Mix: runs around you, faster and faster, until it attacks.

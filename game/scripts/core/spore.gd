@@ -41,6 +41,11 @@ static func _roll(rng: RandomNumberGenerator, level: int, count: int, boss: bool
 	return rolls
 
 
+## Whether it adds this kind of damage.
+static func has_kind(spore: Dictionary, kind: String) -> bool:
+	return spore.get("rolls", {}).keys().any(func(id: String) -> bool: return Data.spores.rolls[id].get("kind", "") == kind)
+
+
 static func fits_boss(id: String) -> bool:
 	return Data.spores.rolls[id].has("boss") or Data.spores.rolls[id].has("kind")
 
