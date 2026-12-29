@@ -31,6 +31,12 @@ var benches: Array[String] = []  # dishes you have the station with a minigame f
 var cooked: Dictionary[String, int] = {}  # slotted dishes that were cooked there -> how well
 var served: Dictionary[String, int] = {}  # the same for the meal
 var reducing := false  # three into a better one, once you have beaten a miniboss
+var pressed := false  # the Mycelium is awake, so the book shows the pages that only it has
+var last_meal: Dictionary[String, String] = {}  # what you ate before, for a Leftover Pie
+var last_served: Dictionary[String, int] = {}
+var kept := ""  # the dish that is still from then
+var risen := 0  # levels from Kimchi
+var foraged: Dictionary[String, String] = {}  # flavors of the Main Dish that became others
 var one_pot := false  # the passives in the middle of the web, see bend
 var raw := 0
 var slow := false
@@ -171,6 +177,17 @@ static func result_text(result: int) -> String:
 	return "%s: %d%% better" % [about.name, about.percent] + (", and forms and flavors one level higher" if about.levels > 0 else "")
 
 
+## The meal before this one, from a save.
+func restore_last(old_meal: Variant, old_served: Variant) -> void:
+	if old_meal is Dictionary:
+		for slot: String in old_meal:
+			if old_meal[slot] is String and Data.fits(old_meal[slot], slot):
+				last_meal[slot] = old_meal[slot]
+	if old_served is Dictionary:
+		for dish: String in old_served:
+			last_served[dish] = _some_result(old_served[dish])
+
+
 ## Cooked dishes and how good the meal is, from a save. They come after everything else.
 func restore_cooked(dishes: Variant, how_good: Variant) -> void:
 	if dishes is Dictionary:
@@ -198,6 +215,8 @@ static func _some_result(from: Variant) -> int:
 func eat() -> bool:
 	if slotted.is_empty():
 		return false
+	if not meal.is_empty():
+		_remember_meal()
 	meal = slotted
 	slotted = {}
 	served = cooked
@@ -207,12 +226,84 @@ func eat() -> bool:
 			_give_back(Data.make_item(item.get_slice(":", 0), 3))
 	sent_back.clear()
 	extras.clear()
-	rooms = 0
-	wild.clear()
+	_start_over()
+	_keep_a_dish()
 	_discover()
 	eaten.emit()
 	changed.emit()
 	return true
+
+
+## What grows during a run.
+func _start_over() -> void:
+	rooms = 0
+	wild.clear()
+	kept = ""
+	risen = 0
+	foraged.clear()
+
+
+func _remember_meal() -> void:
+	last_meal = meal.duplicate()
+	last_served = served.duplicate()
+
+
+## With a Leftover Pie, the first dish that you left empty is the one from before.
+func _keep_a_dish() -> void:
+	var now := Recipe.totals(meal, [])
+	if not now.has("dessert") or "leftover_pie" not in now.dessert.mixes:
+		return
+	for dish: Dictionary in Data.dishes:
+		var old: Array = last_meal.keys().filter(func(slot: String) -> bool: return Data.dish_of(slot) == dish.id)
+		if now.has(dish.id) or old.is_empty():
+			continue
+		kept = dish.id
+		for slot: String in old:
+			meal[slot] = last_meal[slot]
+		if last_served.has(dish.id):
+			served[dish.id] = last_served[dish.id]
+		return
+
+
+## A miniboss room was cleared. Returns whether that made the meal better.
+func ferment() -> bool:
+	if not has_mix("side", "kimchi") or risen >= int(Data.twists.recipes.kimchi.most):
+		return false
+	risen += 1
+	_work_out()
+	improved.emit()
+	changed.emit()
+	return true
+
+
+## For a Forager's Plate: {"from": flavor, "to": [two others]}, or {} without a flavor to change. What a
+## Wild one brings changes anyway, so it's never that.
+func forage(rng: RandomNumberGenerator) -> Dictionary:
+	var own := flavors("main_dish").filter(func(id: String) -> bool: return id not in wild.values())
+	if own.is_empty():
+		return {}
+	var others: Array[String] = []
+	for id: String in Data.ingredients:
+		var flavor := Data.flavor_of(id, "main_dish")
+		if flavor != "" and id not in Data.rare() and flavor not in others and flavor not in flavors("main_dish"):
+			others.append(flavor)
+	var first: String = others.pop_at(rng.randi() % others.size())
+	return {"from": own[rng.randi() % own.size()], "to": [first, others[rng.randi() % others.size()]]}
+
+
+func turn_flavor(from: String, to: String) -> void:
+	var has_turned := false
+	for id in foraged:
+		if foraged[id] == from:
+			foraged[id] = to
+			has_turned = true
+	if not has_turned:
+		foraged[from] = to
+	new_reactions.clear()
+	_work_out()
+	new_mixes = _learn_mixes()
+	improved.emit()
+	changed.emit()
 
 
 ## Joins the meal for the rest of the run, on top of what is in the slots.
@@ -243,7 +334,7 @@ func _work_out() -> void:
 	var here: Array[String] = []
 	for item in extras:
 		here.append(ripe(item, rooms))
-	_active = Recipe.totals(_ripe(meal, rooms), Data.reactions.keys(), here, _gifts(), raw, served)
+	_active = Recipe.totals(_ripe(meal, rooms), Data.reactions.keys(), here, _gifts(), raw + risen, served, foraged)
 
 
 ## What an item counts as after that many rooms. Only Fermented ones change, and they can become
@@ -252,7 +343,7 @@ static func ripe(item: String, after: int) -> String:
 	if Data.trait_of(item) != "fermented":
 		return item
 	var rules: Dictionary = Data.traits.traits.fermented
-	return Data.make_item(item.get_slice(":", 0), mini(1 + after / int(rules.rooms), int(rules.most)))
+	return Data.make_item(item.get_slice(":", 0), mini(1 + after / int(rules.rooms), int(rules.most)), "fermented")
 
 
 static func _ripe(contents: Dictionary[String, String], after: int) -> Dictionary[String, String]:
@@ -345,12 +436,13 @@ func _learn_mixes() -> Array[String]:
 
 ## When a run ends.
 func clear_meal() -> void:
+	if not meal.is_empty():
+		_remember_meal()
 	meal = {}
 	served.clear()
 	extras.clear()
 	sent_back.clear()
-	rooms = 0
-	wild.clear()
+	_start_over()
 	_active = {}
 	new_reactions.clear()
 	new_mixes.clear()
@@ -390,8 +482,9 @@ func restore(new_stock: Dictionary, new_meal: Dictionary, new_known: Array, new_
 	for mix: String in new_mixes_known:
 		if mix in Data.all_mixes():
 			known_mixes[mix] = true
-	rooms = 0
-	wild.clear()
+	_start_over()
+	last_meal.clear()
+	last_served.clear()
 	_work_out()
 	_learn_mixes()
 	eaten.emit()
@@ -523,6 +616,8 @@ func meal_names() -> Array[String]:
 			names.append("%s!" % Data.reactions[reaction].name)
 		if served.get(dish, 0) > 0:
 			names.append("%s!" % Data.benches.results[served[dish]].name)
+		if dish == kept:
+			names.append("from your last meal")
 		lines.append("%s: %s" % [Data.dish_name(dish), ", ".join(names)])
 	return lines
 
@@ -671,6 +766,8 @@ func known_combos(dish: String) -> Array[Dictionary]:
 				continue
 			var ids: Array = combo.ingredients.duplicate()
 			ids.sort()
+			if combo.has("mix") and not Data.mix_trait(combo.mix).is_empty():
+				ids.append(combo.mix)  # it needs more than its ingredients
 			var one: Dictionary = by_items.get_or_add(ids, combo)
 			one.merge(combo)
 			one.get_or_add("texts", []).append(Data.mix_text(combo.mix) if combo.has("mix") else "%s: %s" % [Data.reactions[combo.reaction].name, Data.reactions[combo.reaction].text])
@@ -688,11 +785,26 @@ func known_combos(dish: String) -> Array[Dictionary]:
 	return ready + placed + lacking
 
 
-## Recipes that you haven't found the page of, and that you haven't cooked either.
-func untold() -> Array[String]:
+## Recipes that you haven't found the page of, and that you haven't cooked either. Those that need a
+## trait are only in dungeons with the modifier that brings it.
+func untold(mods: Array = []) -> Array[String]:
 	var ids: Array[String] = []
-	ids.assign(Data.twists.recipes.keys().filter(func(id: String) -> bool: return not known_mixes.has(id) and not pages.has(id)))
+	ids.assign(Data.twists.recipes.keys().filter(func(id: String) -> bool:
+		return not known_mixes.has(id) and not pages.has(id) and (Data.mix_trait(id).is_empty() or Data.mod_of(Data.mix_trait(id).id) in mods)))
 	return ids
+
+
+## Every recipe that the book has a page for by now.
+func book() -> Array[String]:
+	var ids: Array[String] = []
+	for chapter in chapters():
+		ids.append_array(chapter.recipes)
+	return ids
+
+
+func chapters() -> Array:
+	return Data.story.chapters.filter(func(chapter: Dictionary) -> bool:
+		return pressed or not chapter.get("pressed", false) or chapter.recipes.any(func(id: String) -> bool: return pages.has(id) or known_mixes.has(id)))
 
 
 ## What all your discoveries are worth for the web of passives.
@@ -725,26 +837,26 @@ func read_page(id: String) -> void:
 
 
 ## What the book says about a recipe. "is_known" once you have cooked it, and "is_told" if you found its page.
-## Then "ingredients" has "" for the one you have to guess, and "text" is a riddle about it.
+## Then "ingredients" has "" for the one you have to guess, and "text" is a riddle about it. "names" are
+## those in words, with the trait one of them needs. An empty page says where it grows, if that's known.
 func page(id: String) -> Dictionary:
 	var recipe: Dictionary = Data.twists.recipes[id]
 	var is_known := known_mixes.has(id)
 	if not is_known and not pages.has(id):
-		return {"is_known": false, "is_told": false, "name": "???", "dishes": [], "ingredients": [], "text": ""}
+		var needed := Data.mix_trait(id)
+		return {"is_known": false, "is_told": false, "name": "???", "dishes": [], "ingredients": [], "names": [],
+				"text": "" if needed.is_empty() else "Grows with a %s Spore" % Data.spores.mods[Data.mod_of(needed.id)].name}
 	var ids := Data.mix_ingredients(id)
 	if not is_known:
 		ids[ids.find(recipe.riddle_for)] = ""
-	return {"is_known": is_known, "is_told": true, "name": recipe.name, "dishes": Data.mix_dishes(id), "ingredients": ids,
+	return {"is_known": is_known, "is_told": true, "name": recipe.name, "dishes": Data.mix_dishes(id), "ingredients": ids, "names": Data.mix_names(id, "" if is_known else str(recipe.riddle_for)),
 			"text": _sentence(recipe.text) if is_known else str(recipe.riddle)}
 
 
 ## A torn page, with the riddle on a line of its own.
 func page_text(id: String) -> String:
 	var about := page(id)
-	var names: Array[String] = []
-	for ingredient: String in about.ingredients:
-		if ingredient != "":
-			names.append(Data.ingredients[ingredient].name)
+	var names: Array = about.names.filter(func(one: String) -> bool: return one != "?")
 	return "%s, for your %s: %s, and one more.\n\"%s\"" % [about.name, " or ".join(about.dishes.map(Data.dish_name)), " and ".join(names), about.text]
 
 
@@ -825,10 +937,21 @@ static func _sentence(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
 
-## Ingredients there aren't enough of, counting what is already in that dish.
+## Whether this is what a recipe wants a trait on, with that trait.
+static func _is_special(item: String, needed: Dictionary) -> bool:
+	return Data.trait_of(item) == needed.id and needed.on in ["", item.get_slice(":", 0)]
+
+
+## Ingredients there aren't enough of, counting what is already in that dish. Also "heirloom drumstick"
+## and the like, or "leftover " if it can be on anything.
 func missing_for(combo: Dictionary) -> Array[String]:
 	var lacking: Array[String] = []
+	var needed := Data.mix_trait(combo.get("mix", ""))
+	if not needed.is_empty() and not (stock.keys() + _items_in(combo.dish)).any(_is_special.bind(needed)):
+		lacking.append("%s %s" % [needed.id, needed.on])
 	for id: String in combo.ingredients:
+		if needed.get("on", "") == id:
+			continue
 		var have := _in_dish(combo.dish).count(id)
 		for quality: int in [1, 2, 3]:
 			have += count(Data.make_item(id, quality))
@@ -839,15 +962,18 @@ func missing_for(combo: Dictionary) -> Array[String]:
 
 func is_placed(combo: Dictionary) -> bool:
 	var inside := _in_dish(combo.dish)
-	return _contains(inside, combo.ingredients) and (not combo.has("reaction") or Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside)))
+	var needed := Data.mix_trait(combo.get("mix", ""))
+	return _contains(inside, combo.ingredients) and (needed.is_empty() or _items_in(combo.dish).any(_is_special.bind(needed))) and (not combo.has("reaction") or Recipe.reacts(combo.reaction, combo.dish, _plain_items(inside)))
 
 
 ## Puts a combination in its dish, best quality first. What is already there stays, unless it's in
 ## the way or would stop the reaction. Never uses one with a trait up, you have to pick those yourself.
+## Except for what a recipe says by name.
 func place_combo(combo: Dictionary) -> bool:
 	if not missing_for(combo).is_empty() or cooked.has(combo.dish):
 		return false
 	var fit := _best_fit(combo.dish, combo.ingredients)
+	var needed := Data.mix_trait(combo.get("mix", ""))
 	var blockers: Array = Data.reactions[combo.reaction].get("blocked_by", []) if combo.has("reaction") else []
 	for slot: String in slotted.keys():
 		if Data.dish_of(slot) != combo.dish:
@@ -855,14 +981,20 @@ func place_combo(combo: Dictionary) -> bool:
 		var id := slotted[slot].get_slice(":", 0)
 		var in_the_way: bool = fit[slot] != id if fit.has(slot) else (id in combo.ingredients
 				or Data.tags_of(slotted[slot]).any(func(tag: String) -> bool: return tag in blockers))
+		if fit.get(slot, "") == needed.get("on", "") and not needed.is_empty() and fit.has(slot):
+			in_the_way = not _is_special(slotted[slot], needed)
 		if in_the_way:
 			_give_back(slotted[slot])
 			slotted.erase(slot)
 	for slot: String in fit:
 		if slotted.has(slot):
 			continue
+		var items: Array[String] = []
 		for quality: int in [3, 2, 1]:
-			var item := Data.make_item(fit[slot], quality)
+			items.append(Data.make_item(fit[slot], quality))
+		if needed.get("on", "") == fit[slot]:
+			items = [Data.make_item(fit[slot], 3, needed.id)]
+		for item in items:
 			if count(item) > 0:
 				_take(item)
 				slotted[slot] = item
@@ -891,6 +1023,10 @@ func _try_fit(open: Array, ids: Array, index: int, fit: Dictionary, cost: int, b
 			fit[slot] = ids[index]
 			_try_fit(open, ids, index + 1, fit, cost + (0 if there == ids[index] else 1 if there == "" else 3), best)
 			fit.erase(slot)
+
+
+func _items_in(dish: String) -> Array:
+	return slotted.keys().filter(func(slot: String) -> bool: return Data.dish_of(slot) == dish).map(func(slot: String) -> String: return slotted[slot])
 
 
 func _in_dish(dish: String) -> Array:

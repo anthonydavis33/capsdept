@@ -413,7 +413,7 @@
 	},
 	"stew": {"most": 3, "heal": 8, "heal_per_quality": 4, "heal_per_room": 2, "rooms_per_quality": 2},
 	"refine": {"reduce": 3, "primes": 3, "spore_level": 6},
-	"pages": {"percent": 40, "percent_per_level": 4, "favor_count": 2, "guests": ["Shiitake", "Morel", "Chanterelle", "Truffle", "Fly Agaric", "Oyster"]},
+	"pages": {"percent": 40, "pressed_percent": 60, "percent_per_level": 4, "favor_count": 2, "guests": ["Shiitake", "Morel", "Chanterelle", "Truffle", "Fly Agaric", "Oyster"]},
 	"boss": {"kind": "critic", "x": 0, "y": -5, "drops": 6, "drops_in_row": 6},
 	"practice_respawn_seconds": 3,
 	"effects": {

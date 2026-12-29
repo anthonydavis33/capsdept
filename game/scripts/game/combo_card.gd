@@ -20,8 +20,11 @@ func setup(cooking: Cooking, what: Dictionary) -> void:
 	row.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(row)
 	var names: Array[String] = []
+	if combo.has("mix"):
+		names = Data.mix_names(combo.mix)
 	for id: String in combo.ingredients:
-		names.append(Data.ingredients[id].name)
+		if not combo.has("mix"):
+			names.append(Data.ingredients[id].name)
 		row.add_child(StationLine.picture(id, 30.0))
 	var texts := VBoxContainer.new()
 	texts.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -46,10 +49,18 @@ func setup(cooking: Cooking, what: Dictionary) -> void:
 	disabled = cooking.is_placed(combo) or not missing.is_empty()
 	if disabled:
 		var note := Label.new()
-		note.text = "In your dish" if missing.is_empty() else "Needs more " + " and ".join(missing.map(func(id: String) -> String: return Data.ingredients[id].name))
+		note.text = "In your dish" if missing.is_empty() else "Needs more " + " and ".join(missing.map(_name_of))
 		note.modulate = Color(0.6, 1.0, 0.6) if missing.is_empty() else Color(1.0, 0.7, 0.3)
 		note.add_theme_font_size_override("font_size", 12)
 		texts.add_child(note)
 		height += 17.0
 		row.modulate.a = 1.0 if missing.is_empty() else 0.6
 	custom_minimum_size.y = height
+
+
+## Of something that is missing, see Cooking.missing_for.
+func _name_of(id: String) -> String:
+	if " " not in id:
+		return Data.ingredients[id].name
+	var on := id.get_slice(" ", 1)
+	return "%s %s" % [Data.traits.traits[id.get_slice(" ", 0)].name, "food" if on == "" else Data.ingredients[on].name]

@@ -11,12 +11,14 @@ const FloorPlan := preload("res://scripts/core/floor_plan.gd")
 const TILE := 32.0
 
 var failures := 0
+var _watch := ErrorWatch.new()
 var shots := ""
 var mouse := Vector2.ZERO
 var main: Main
 
 
 func _initialize() -> void:
+	OS.add_logger(_watch)
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--shots="):
 			shots = argument.trim_prefix("--shots=")
@@ -37,7 +39,20 @@ func start_game(save_path: String) -> void:
 	await frames(3)
 
 
+## An error in a script stops that function and nothing else, so a test could end well without testing
+## anything. This counts them as failures.
+class ErrorWatch extends Logger:
+	var errors := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			errors += 1
+
+
 func finish(name: String) -> void:
+	failures += _watch.errors
+	if _watch.errors > 0:
+		printerr("FAIL: %d errors in scripts" % _watch.errors)
 	if shots != "":
 		print("SHOTS SAVED")
 	else:

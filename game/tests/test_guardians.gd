@@ -18,6 +18,8 @@ const Slick := preload("res://scripts/game/slick.gd")
 const CakeDoll := preload("res://scripts/game/cake_doll.gd")
 const DateBomb := preload("res://scripts/game/date_bomb.gd")
 const Spikes := preload("res://scripts/game/spikes.gd")
+const Heap := preload("res://scripts/game/heap.gd")
+const Shot := preload("res://scripts/game/shot.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 
 var save := "user://test_guardians.json"
@@ -356,6 +358,97 @@ func _test_new_tricks() -> void:
 			await frames(3)
 			check(main.room.enemies.is_empty(), "but only once")
 
+	# Both of them come at you, and only the real one can be hit.
+	foe = await calm("sunday_roast", at(-10, 0), at(-6, 0))
+	foe._cooldown = 0.0
+	await frames(3)
+	check(foe._other.position.distance_to(at(-2, 0)) < 40.0, "the other one is across from you (%s)" % (foe._other.position - at(-2, 0)))
+	foe._attacks = 1
+	foe._wind_up(0.75)
+	foe.state = Enemy.State.CHASE
+	await frames(20)
+	await shot("trick_sunday_roast")
+	check(things(Omen).size() == 1 and full(), "you see it coming")
+	await frames(40)
+	check(not full(), "from the other side as well")
+	# Set its heaps off before it does, and it stands in it.
+	foe = await calm("smokehouse", at(-3, 0), at(-6, 0))
+	for x: float in [-5.0, -3.0]:
+		var heap := Heap.new()
+		heap.setup(at(x, 0), main.player, Data.pixels(110), foe._light_heaps)
+		foe._put(heap)
+	await frames(25)
+	health = foe.vitals.health
+	main.player.dodge_wait = 0.0
+	main.player.global_position = at(-7, 0)
+	key(KEY_D, true)
+	await tap(KEY_SPACE)
+	key(KEY_D, false)
+	await frames(8)
+	check(foe._burning, "a dash sets them off")
+	main.player.global_position = at(8, 5)
+	await frames(20)
+	await shot("trick_smokehouse")
+	await frames(60)
+	check(full() and foe.vitals.health < health and foe._heaps().is_empty() and not foe._burning, "which hurts whoever is there")
+	# Everything hangs still, and then it doesn't.
+	foe = await calm("affogato", at(4, -4), at(-6, 0))
+	foe._do_affogato()
+	await frames(50)
+	await shot("trick_affogato")
+	var hanging := things(Shot)
+	var spots := hanging.map(func(one: Node2D) -> Vector2: return one.position)
+	await frames(10)
+	check(hanging.size() >= 12 and full() and hanging.map(func(one: Node2D) -> Vector2: return one.position) == spots, "shots hang in the air (%d)" % hanging.size())
+	await frames(85)
+	check(not full(), "until they all go on")
+	# It bursts wider each time, and there's more after each rest.
+	foe = await calm("kimchi", at(4, -4), at(-6, 0))
+	foe._burst_jar(at(-6, 0) + Vector2(Data.pixels(125), 0), 0)
+	await frames(2)
+	check(full(), "out of the first one")
+	await frames(50)
+	check(not full(), "but not of the second")
+	foe._attacks = 2
+	foe._finish_attack()
+	check(foe._rank == 1, "it ferments while it rests")
+	# Slices that miss come back, unless you eat them.
+	for eats: bool in [true, false]:
+		foe = await calm("leftover_pie", at(4, -4), at(-6, 0))
+		foe._do_leftover_pie()
+		main.player.global_position = at(-6, 6)
+		await frames(120)
+		check(foe._slices().size() >= 2, "slices are left (%d)" % foe._slices().size())
+		main.player.vitals.health = 50.0
+		if eats:
+			for slice: Node2D in foe._slices():
+				main.player.global_position = slice.global_position
+				await frames(3)
+			check(foe._slices().is_empty() and main.player.vitals.health > 50.0, "you can eat them")
+			continue
+		foe._do_leftover_pie()
+		await frames(8)
+		await shot("trick_leftover_pie")
+		check(foe._slices().is_empty() and main.player.vitals.health <= 50.0, "or they come for you")
+		var most := 0
+		for i in 60:
+			await frames(1)
+			most = maxi(most, things(Shot).size())
+		check(most >= 1 or main.player.vitals.health < 50.0, "as shots (%d)" % most)
+	# Two mushrooms, and you choose which one you don't get.
+	foe = await calm("foragers_plate", at(4, 0), at(-6, 0))
+	foe._do_foragers_plate()
+	await frames(25)
+	await shot("trick_foragers_plate")
+	var mushrooms := things(Leftover)
+	check(mushrooms.size() == 2, "two to choose from")
+	main.player.global_position = mushrooms[0].global_position
+	await frames(3)
+	check(things(Leftover).size() == 1, "step on one")
+	main.player.global_position = at(-6, 0)
+	await frames(75)
+	check(things(Leftover).is_empty() and not get_nodes_in_group("shots").is_empty(), "the other one is what you get")
+
 
 func _test_page_room() -> void:
 	var run := main.run
@@ -427,6 +520,22 @@ func _test_page_room() -> void:
 		enemy.vitals.kill()
 	await frames(3)
 	check(main.room.info.cleared and main.room.get_children().all(func(node: Node) -> bool: return node is not TornPage), "a lair has no page")
+	# A pressed one has what its recipe needs, if the Spore is strong enough.
+	for level: int in [5, 6]:
+		plan = FloorPlan.with_dungeon(main._rng, {"level": level, "mods": ["twin"], "rolls": []}, [])
+		while not plan.hide_page(main._rng, "sunday_roast"):
+			plan = FloorPlan.with_dungeon(main._rng, {"level": level, "mods": ["twin"], "rolls": []}, [])
+		cell = plan.dungeon_cells().filter(func(one: Vector2i) -> bool: return plan.rooms[one].kind == FloorPlan.Kind.PAGE)[0]
+		run.start()
+		main._start_plan(plan, cell)
+		await frames(3)
+		while not main.room.enemies.is_empty():
+			main.room.enemies[0].vitals.kill()
+		await frames(3)
+		main.room.leave()
+		var dropped: Array = main.room.info.drops.map(func(drop: Dictionary) -> String: return drop.get("item", ""))
+		check(main.room.info.cleared and ("drumstick:3:heirloom" in dropped) == (level == 6), "level %d (%s)" % [level, dropped])
+		main.room.process_mode = Node.PROCESS_MODE_INHERIT
 	# Except on the first night.
 	plan = FloorPlan.first_night()
 	cell = plan.dungeon_cells().filter(func(one: Vector2i) -> bool: return plan.rooms[one].kind == FloorPlan.Kind.MINIBOSS)[0]
@@ -491,7 +600,7 @@ func _test_kitchen() -> void:
 		cooking.known_mixes[id] = true
 	main.go_to_kitchen("")
 	await frames(5)
-	check(things.call() == 30, "one for each of them")
+	check(things.call() == 36, "one for each of them")
 	await shot("kitchen_full")
 	for id: String in Data.story.brings:
 		var place: Array = Data.story.brings[id]

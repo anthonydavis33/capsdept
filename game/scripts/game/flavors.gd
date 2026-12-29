@@ -524,6 +524,7 @@ func blow_up_dust(spot: Vector2) -> void:
 		Feel.sound("explode", 1.2)
 		var centre := patch.global_position
 		_show("boom", centre, patch.radius, FLOUR_BLAST)
+		_attacks.specials.exploded(centre, patch.radius)
 		_show("puff", centre, patch.radius * 1.2, FLOUR_BLAST)
 		for enemy: Node2D in _attacks.by_distance(centre, [] as Array[int], patch.radius):
 			var hit := Hit.new(dust.amount)

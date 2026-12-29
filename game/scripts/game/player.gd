@@ -8,6 +8,7 @@ extends "res://scripts/game/fighter.gd"
 const RunState := preload("res://scripts/core/run_state.gd")
 const Attacks := preload("res://scripts/game/attacks.gd")
 const Ghost := preload("res://scripts/game/ghost.gd")
+const Second := preload("res://scripts/game/second.gd")
 const Pad := preload("res://scripts/game/pad.gd")
 const Overhead := preload("res://scripts/game/overhead.gd")
 const DASH_RING := 17.0
@@ -308,6 +309,8 @@ func _on_saved() -> void:
 
 ## Finishes off whoever is weak enough, but only with a hit that hurt.
 func deal(hit: Hit, victim: Node2D) -> void:
+	if attacks.specials.keep_for_later(hit, victim):
+		return
 	var before: float = victim.vitals.health
 	super(hit, victim)
 	var line: float = run.stat("finish") / 100.0
@@ -722,7 +725,7 @@ func _use(dish: String, power: float = 1.0, strength: float = 1.0, asked: bool =
 		_lid = lid
 	elif lid != null and asked:
 		_blade = lid
-	for ghost: Node2D in get_tree().get_nodes_in_group(Ghost.GHOSTS):
+	for ghost: Node2D in get_tree().get_nodes_in_group(Ghost.GHOSTS) + get_tree().get_nodes_in_group(Second.SECONDS_OF_YOU):
 		ghost.copy(dish, _goal(), Data.twists.forms.ghost.delay, plain, strength)
 	return plain
 

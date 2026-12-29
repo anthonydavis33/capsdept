@@ -19,6 +19,7 @@ const CakeDoll := preload("res://scripts/game/cake_doll.gd")
 const DateBomb := preload("res://scripts/game/date_bomb.gd")
 const Spikes := preload("res://scripts/game/spikes.gd")
 const Slabs := preload("res://scripts/game/slabs.gd")
+const Heap := preload("res://scripts/game/heap.gd")
 const Enemy := preload("res://scripts/game/enemy.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const PUFFBALL := preload("res://art/effects/puffball.png")
@@ -59,6 +60,9 @@ var _height := 0.0  # above its shadow, for Meringue
 var _fallen := false
 var _soaked := 0.0  # what you did to a glowing Bread Pudding
 var _has_risen := false
+var _other: Sprite2D  # the second one of a Sunday Roast, always across from you
+var _rank := 0  # how far Kimchi has fermented
+var _burning := false  # its heaps are about to go off, for Smokehouse
 
 
 func setup(kind: String, health_factor: float, _elite: bool = false) -> void:
@@ -159,6 +163,9 @@ func _finish_attack() -> void:
 	_attacks += 1
 	if _attacks >= int(_stats.tires_after):
 		_attacks = 0
+		if recipe == "kimchi" and _rank + int(_stats.jars) < int(_stats.most_jars):
+			_rank += 1
+			swell(1.07)
 		state = State.DIZZY
 		_state_left = _stats.tired_seconds
 		return
@@ -1122,6 +1129,239 @@ func _rises() -> bool:
 	return true
 
 
+# Sunday Roast: there are two of it, one on each side of you, and they always do the same.
+
+func _across() -> Vector2:
+	return _inside(target.global_position * 2.0 - global_position)
+
+
+func _show_other() -> void:
+	if _other == null:
+		_other = sprite.duplicate()
+		_other.add_to_group("shots")
+		_other.position = _across()
+		_put(_other)
+	_other.visible = state != State.DIZZY and not _is_gone()
+	_other.frame = move_frame(_kind, _stats.cast if state in [State.WINDUP, State.ROLL] else "fly", _move_share(_stats.cast) if state in [State.WINDUP, State.ROLL] else fmod(_time / 0.6, 1.0), _other.position.direction_to(target.global_position))
+	_other.modulate = Color(1.0, 0.86, 0.6, 0.85)
+	if state != State.ROLL:
+		_other.position = _other.position.lerp(_across(), 0.2)
+
+
+func _begin_sunday_roast() -> void:
+	if _attacks % 2 == 0:
+		_aim_fan()
+		return
+	_aim_leap()
+	_other.position = _across()
+	var way := _other.position.direction_to(target.global_position)
+	var omen := _omen(_other.position, _state_left, _stats.leap_radius, _other_dives.bind(way))
+	omen.marker.lane = marker.lane
+	omen.rotation = way.angle()
+
+
+func _do_sunday_roast() -> void:
+	if marker.lane > 0.0:
+		_start_leap()
+		return
+	_fan_out(global_position, facing, marker.spokes, _stats.fan, _stats.shot_speed, Data.icon("onion"))
+	var from := _other.position
+	_later.append([0.25, func() -> void:
+		_fan_out(from, from.direction_to(target.global_position), int(_stats.shots) + 2 * int(angry), _stats.fan, _stats.shot_speed, Data.icon("carrot"))])
+
+
+func _other_dives(way: Vector2) -> void:
+	var from := _other.position
+	var long := Data.pixels(_stats.leap_speed) * float(_stats.leap_seconds)
+	var there := (target.global_position - from).rotated(-way.angle())
+	if there.x > -20.0 and there.x <= long and absf(there.y) <= Data.pixels(_stats.leap_radius):
+		_hurt(target.global_position, 10.0, 1.0)
+	_other.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(_other, "position", _inside(from + way * long), _stats.leap_seconds)
+
+
+# Smokehouse: leaves smoldering fish, and then sets all of it off. Dash through one to do that first,
+# while it's standing there itself.
+
+func _heaps() -> Array:
+	return _mine.filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Heap and not node.is_queued_for_deletion())
+
+
+func _do_smokehouse() -> void:
+	if _attacks % 3 == 2 and not _heaps().is_empty():
+		_light_heaps()
+		return
+	for i in int(_stats.throws) + int(angry):
+		_later.append([i * 0.18, func() -> void:
+			var spot := _near_target(190.0 * i)
+			Feel.sound("throw", 0.8)
+			_throw(Data.icon("fish"), _hands(), spot, 0.75, _stats.radius, func() -> void:
+				_boom(spot, _stats.radius, "puff", 47.0, Color(0.8, 0.75, 0.75))
+				_hurt(spot, _stats.radius, 0.7, 60)
+				if _heaps().size() >= int(_stats.most) or _burning:
+					return
+				var heap := Heap.new()
+				heap.setup(spot, target, Data.pixels(_stats.touch), _light_heaps)
+				_put(heap))])
+
+
+func _light_heaps() -> void:
+	if _burning or _is_gone():
+		return
+	_burning = true
+	Feel.sound("block", 0.6)
+	var heaps := _heaps()
+	for i in heaps.size():
+		var heap: WeakRef = weakref(heaps[i])
+		var spot: Vector2 = heaps[i].global_position
+		_omen(spot, _stats.fuse + i * _stats.apart, _stats.blast, func() -> void:
+			if heap.get_ref() != null:
+				heap.get_ref().queue_free()
+			_boom(spot, _stats.blast)
+			_hurt(spot, _stats.blast, 1.1, 140)
+			if global_position.distance_to(spot) <= Data.pixels(_stats.blast) and not _is_gone():
+				_flash = 0.1
+				vitals.damage(_stats.own_damage))
+	_later.append([_stats.fuse + heaps.size() * _stats.apart, func() -> void: _burning = false])
+
+
+# Affogato: what it throws hangs in the air, and then time goes on for all of it.
+
+func _do_affogato() -> void:
+	var rounds := int(_stats.rounds) + int(angry)
+	var goes := rounds * float(_stats.apart) + float(_stats.hangs)
+	for i in rounds:
+		_later.append([i * _stats.apart, _hang_shots.bind(goes - i * _stats.apart)])
+	_later.append([goes, func() -> void: Feel.sound("throw", 0.5)])
+
+
+## Around you, aimed at where you are now, with a gap to get out.
+func _hang_shots(seconds: float) -> void:
+	Feel.sound("block", 1.4)
+	var turn := randf() * TAU
+	var middle := target.global_position
+	for i in int(_stats.shots):
+		var spot := middle + Vector2.from_angle(turn + TAU * 0.8 * i / _stats.shots) * Data.pixels(_stats.around)
+		if _inside(spot) != spot:
+			continue
+		var shot := _shoot(spot, spot.direction_to(middle), _stats.shot_speed, Data.icon("coffee"))
+		shot.set_physics_process(false)
+		shot.modulate = Color(1.7, 2.2, 3.2)
+		var there: WeakRef = weakref(shot)
+		_later.append([seconds, func() -> void:
+			if there.get_ref() != null:
+				there.get_ref().modulate = Color.WHITE
+				there.get_ref().set_physics_process(true)])
+
+
+# Kimchi: jars that burst again and again, wider every time. And there are more after each rest.
+
+func _do_kimchi() -> void:
+	for i in int(_stats.jars) + _rank:
+		_later.append([i * 0.3, func() -> void:
+			var spot := _near_target(200.0 * i)
+			Feel.sound("throw", 0.8)
+			_throw(Data.icon("garlic"), _hands(), spot, 0.8, _stats.radius, _burst_jar.bind(spot, 0))])
+
+
+func _burst_jar(spot: Vector2, stage: int) -> void:
+	var radius: float = _stats.radius + _stats.grows * stage
+	_boom(spot, radius, "splash", 46.0, Color(1.0, 0.45, 0.3))
+	_hurt(spot, radius, 0.8 + 0.15 * stage, 80)
+	if stage + 1 < int(_stats.bursts) + int(angry):
+		_omen(spot, _stats.apart, radius + _stats.grows, _burst_jar.bind(spot, stage + 1))
+
+
+# Leftover Pie: slices that miss stay on the floor, and come at you once more with its next attack.
+# Eat them before that.
+
+func _slices() -> Array:
+	return _mine.filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Leftover and not node.is_queued_for_deletion())
+
+
+func _do_leftover_pie() -> void:
+	for slice: Node2D in _slices():
+		var spot := slice.global_position
+		var way := spot.direction_to(target.global_position)
+		slice.queue_free()
+		var omen := _omen(spot, _stats.warns, 16.0 / 32.0 * 100.0, func() -> void: _shoot(spot, way, _stats.shot_speed, Data.icon("bread"), 11.0))
+		omen.marker.lane = 260.0
+		omen.rotation = way.angle()
+		omen.throw(Data.icon("bread"), spot)
+	for i in int(_stats.throws) + int(angry):
+		_later.append([0.3 + i * 0.2, func() -> void:
+			var spot := _near_target(170.0 * i)
+			Feel.sound("throw")
+			_throw(Data.icon("bread"), _hands(), spot, 0.75, _stats.radius, func() -> void:
+				_boom(spot, _stats.radius, "dirt", 26.0, SUGAR)
+				if _hurt(spot, _stats.radius, 0.8, 60) or _slices().size() >= int(_stats.most):
+					return
+				var slice := Leftover.new()
+				slice.prey = target
+				slice.setup(spot, Data.icon("bread"), INF, func(_where: Vector2) -> void:
+					Feel.sound("hit", 1.4)
+					target.vitals.heal(_stats.heals), Data.pixels(_stats.step), 0.4)
+				_put(slice))])
+
+
+# Forager's Plate: two mushrooms grow, one on each side of you. Step on one, and the other is what
+# you get. Or you get both.
+
+func _do_foragers_plate() -> void:
+	var kinds := ["chili", "onion", "lemon", "pepper"]
+	var side := facing.orthogonal()
+	for i in 2:
+		var id: String = kinds.pop_at(randi() % kinds.size())
+		var spot := _free_spot(side * (1.0 if i == 0 else -1.0), _stats.away)
+		Feel.effect("puff", self, spot - global_position, Color(str(Data.ingredients[id].color)), 0.0, 0.7)
+		var mushroom := Leftover.new()
+		mushroom.prey = target
+		mushroom.setup(spot, Data.icon(id), INF, func(where: Vector2) -> void:
+			Feel.sound("hit", 1.3)
+			Feel.effect("puff", self, where - global_position, Color(str(Data.ingredients[id].color)), 0.0, 0.5), Data.pixels(_stats.step), 0.35)
+		_put(mushroom)
+		var glow := SwingMarker.new()
+		glow.color = Color(str(Data.ingredients[id].color))
+		glow.radius = Data.pixels(_stats.step)
+		glow.share = 0.5
+		glow.z_index = -1
+		mushroom.add_child(glow)
+		var there: WeakRef = weakref(mushroom)
+		_later.append([_stats.grows * (0.75 if angry else 1.0), func() -> void:
+			if there.get_ref() != null and not there.get_ref().is_queued_for_deletion():
+				there.get_ref().queue_free()
+				_ripens(id, spot)])
+
+
+func _ripens(id: String, spot: Vector2) -> void:
+	Feel.sound("throw", 0.7)
+	match id:
+		"chili":
+			for i in 3:
+				var there := _near_target(130.0 * i)
+				_throw(Data.icon("chili"), spot, there, 0.75, _stats.radius, func() -> void:
+					_boom(there, _stats.radius)
+					_hurt(there, _stats.radius, 0.9)
+					var flame := Flame.new()
+					flame.setup(target, roundf(_damage * 0.4), Data.pixels(_stats.radius) * 0.6, 0.2, _stats.burns)
+					flame.position = there
+					_put(flame))
+		"onion":
+			var turn := spot.angle_to_point(target.global_position)
+			for i in int(_stats.shots):
+				_shoot(spot, Vector2.from_angle(turn + TAU * i / _stats.shots), _stats.shot_speed, Data.icon("onion"))
+		"lemon":
+			for i in 3:
+				_later.append([i * 0.35, func() -> void:
+					var there := _inside(target.global_position)
+					_throw(Data.icon("lemon"), spot, there, 0.7, _stats.radius, func() -> void:
+						_boom(there, _stats.radius, "splash", 46.0, Color(1.0, 0.95, 0.35))
+						_hurt(there, _stats.radius, 0.8, 40))])
+		"pepper":
+			_omen(spot, 0.7, _stats.wave, func() -> void:
+				_boom(spot, _stats.wave, "puff", 47.0, Color(1.0, 0.6, 0.5))
+				_hurt(spot, _stats.wave, 0.9, 320))
+
+
 ## A spot this far from you that way, or just before the wall that is in between.
 func _free_spot(way: Vector2, away: float) -> Vector2:
 	var from: Vector2 = target.global_position
@@ -1149,6 +1389,8 @@ func _update_vitals(delta: float) -> void:
 	sprite.position.y -= _height
 	if recipe == "pea_soup":
 		_spread_fog()
+	elif recipe == "sunday_roast":
+		_show_other()
 
 
 func _move_share(move: String) -> float:

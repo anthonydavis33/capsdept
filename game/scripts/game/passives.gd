@@ -223,6 +223,7 @@ func landed(victim: Node2D, spot: Vector2) -> void:
 	if _strides():
 		_walked = 0.0
 		Feel.sound("explode")
+		_attacks.specials.exploded(spot, Data.pixels(_rules("stride").radius))
 		_blast(spot, _rules("stride"), Color.WHITE, "boom")
 	var is_first := there and not victim.has_meta("bitten")
 	if there:

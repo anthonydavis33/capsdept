@@ -28,7 +28,7 @@ A page is still torn when you get it, and one ingredient is missing. Cooking the
 
 1. **First Night.** The hearth is cold and the pantry is empty. Beetrice sits on the first page, and bringing it home lights the hearth again.
 2. **The first pages.** Every mended page brings something back to the kitchen: flowers, bread, a lantern. A room full of things is a book full of recipes, without any text to read.
-3. **Chapters.** A chapter with all its pages mended tells you a piece of the story, and light falls into the kitchen where its things stand. There are six: the Tide, the Hearth, the Long Road, the Garden, the Caravan and the Bakery.
+3. **Chapters.** A chapter with all its pages mended tells you a piece of the story, and light falls into the kitchen where its things stand. There are seven: the Tide, the Hearth, the Long Road, the Garden, the Caravan, the Bakery and the Pressed Pages. The last one is about six pages that the Table never found, because the Mycelium pressed them flat between its roots. They only turn up in what it grows, and the book says nothing of them until it is awake.
 4. **The Critic.** Beating him gives you the spine of the book, and wakes the Mycelium.
 5. **The whole book** *(later)*. The light reaches the other worlds. What happens then is in the plan.
 

@@ -31,6 +31,8 @@ static func store(run: RunState, path: String, with_meal: bool) -> bool:
 		"version": 1,
 		"stock": stock,
 		"meal": cooking.meal if with_meal else {},
+		"last_meal": cooking.last_meal if with_meal or cooking.meal.is_empty() else cooking.meal,
+		"last_served": cooking.last_served if with_meal or cooking.meal.is_empty() else cooking.served,
 		"cooked": cooked,
 		"served": cooking.served if with_meal else {},
 		"benches": cooking.benches,
@@ -91,6 +93,7 @@ static func restore(run: RunState, path: String) -> bool:
 	run.restore_parts(content.get("parts"), content.get("iron", 0), content.get("builds"))
 	run.restore_loadout(str(content.get("chef", "")), str(content.get("secondary", "")), content.get("unlocked", []))
 	run.cooking.restore(content.stock, content.get("meal", {}), content.get("known", []), content.get("known_reactions", []), content.get("known_mixes", []), content.get("pages", content.get("tomes", [])))
+	run.cooking.restore_last(content.get("last_meal"), content.get("last_served"))
 	run.cooking.restore_cooked(content.get("cooked"), content.get("served"))
 	run.cooking.benches.clear()
 	for dish: Variant in content.get("benches", []):

@@ -1,7 +1,7 @@
 extends "res://tests/scene_test.gd"
 ## The recipes with exact ingredients, and the recipe book. Torn pages are in test_guardians.gd.
 ## The recipes that come from a form and flavors are in test_twists.gd. Must print RECIPES OK.
-## "-- --part=first", "garden", "caravan", "bakery" or "book" does only that.
+## "-- --part=first", "garden", "caravan", "bakery", "pressed" or "book" does only that.
 
 const Data := preload("res://scripts/core/data.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
@@ -17,6 +17,9 @@ const Tag := preload("res://scripts/game/tag.gd")
 const DateBomb := preload("res://scripts/game/date_bomb.gd")
 const Spikes := preload("res://scripts/game/spikes.gd")
 const Decoy := preload("res://scripts/game/decoy.gd")
+const Second := preload("res://scripts/game/second.gd")
+const Heap := preload("res://scripts/game/heap.gd")
+const Forage := preload("res://scripts/game/forage.gd")
 const TonicPlant := preload("res://scripts/game/tonic_plant.gd")
 const BOUILLABAISSE := {"main_dish/protein/0": "clam:2", "main_dish/topping/0": "fish:1", "main_dish/spice/0": "garlic:1"}
 const CARBONARA := {"main_dish/protein/0": "egg:1", "main_dish/carb/0": "flour:1", "main_dish/extra/0": "cheese:1"}
@@ -52,6 +55,8 @@ func _run() -> void:
 		await _test_caravan()
 	if part in ["", "bakery"]:
 		await _test_bakery()
+	if part in ["", "pressed"]:
+		await _test_pressed()
 	if part in ["", "book"]:
 		await _test_book()
 	DirAccess.remove_absolute(save)
@@ -558,6 +563,86 @@ func _test_bakery() -> void:
 	check(main.run.rooted == 1.0 and specials()._slices == 0 and specials()._melting.is_empty(), "a new room starts fresh")
 
 
+# The Pressed Pages.
+
+func _test_pressed() -> void:
+	await ready(at(-10, 0), {"main_dish/protein/0": "drumstick:3:heirloom", "main_dish/extra/0": "carrot:1", "main_dish/topping/0": "onion:1"}, "sunday_roast")
+	var you := get_nodes_in_group(Second.SECONDS_OF_YOU)
+	check(you.size() == 1 and you[0].position.distance_to(main.player.global_position) > 20.0, "a second you, beside you")
+	var foe := still_enemy(at(4, 0))
+	foe.vitals.max_health = 10000.0
+	foe.vitals.health = 10000.0
+	key(KEY_D, true)
+	await frames(55)
+	key(KEY_D, false)
+	check(you[0].position.x > at(-10, 0).x and you[0].position.x < main.player.global_position.x, "it follows (%s, %s)" % [you[0].position.x - at(0, 0).x, main.player.global_position.x - at(0, 0).x])
+	await shot("recipe_sunday_roast")
+	main.player._use("main_dish")
+	check(you[0]._waiting.size() == 1, "and copies you")
+	await frames(30)
+	check(you[0]._waiting.is_empty(), "a moment later")
+	main.run.cooking.clear_meal()
+	await frames(3)
+	check(get_nodes_in_group(Second.SECONDS_OF_YOU).is_empty(), "gone with the meal")
+
+	await ready(at(-10, 5), {"appetizer/protein/0": "fish:3:smoked", "appetizer/topping/0": "honey:1", "appetizer/spice/0": "salt:1"}, "smokehouse")
+	for x: float in [-6.0, 0.0, 6.0]:
+		still_enemy(at(x, -4))
+	await frames(2)
+	for enemy: Enemy in main.room.enemies.duplicate():
+		enemy.vitals.kill()
+	await frames(25)
+	check(get_nodes_in_group(Heap.HEAPS).size() == 3, "all that dies smolders")
+	foe = still_enemy(at(6.8, -4))
+	var far := still_enemy(at(0, 6))
+	await shot("recipe_smokehouse")
+	main.player.global_position = at(-6, -4)
+	await frames(10)
+	check(get_nodes_in_group(Heap.HEAPS).size() == 3, "walking over it does nothing")
+	await dash_through(at(-7.5, -4))
+	await frames(30)
+	check(get_nodes_in_group(Heap.HEAPS).is_empty() and lost(foe) > 5.0 and lost(far) == 0.0, "a dash sets all of it off (%s)" % lost(foe))
+	foe.vitals.kill()
+	await frames(5)
+	specials().exploded(at(0, 0), 20.0)
+	check(get_nodes_in_group(Heap.HEAPS).size() == 1, "not from over there")
+	specials().exploded(at(6, -4), 60.0)
+	check(get_nodes_in_group(Heap.HEAPS).is_empty(), "or something that explodes there")
+	await frames(20)
+
+	await ready(at(-8, 4), {"drink/flavor/0": "coffee:3:dark_roast", "drink/liquid/0": "strawberry:1", "drink/enhancement/0": "cheese:1"}, "affogato")
+	main.run.refill_potions()
+	foe = add_enemy("onion", at(8, 4))
+	foe._cooldown = 100.0
+	await frames(30)
+	await tap(KEY_Q)
+	var x := foe.global_position.x
+	hit_with("main_dish", foe)
+	hit_with("main_dish", foe)
+	await frames(60)
+	await shot("recipe_affogato")
+	check(absf(foe.global_position.x - x) < 2.0 and lost(foe) == 0.0, "time stands still (%s)" % lost(foe))
+	await frames(130)
+	check(lost(foe) >= 20.0 and foe.is_physics_processing(), "and then all of it lands (%s)" % lost(foe))
+	await frames(30)
+	check(foe.global_position.x < x - 3.0 and foe.sprite.self_modulate == Color.WHITE, "it goes on")
+
+	await ready(at(-8, 4), {"main_dish/protein/0": "mushroom:3:wild", "main_dish/topping/0": "honey:1", "main_dish/carb/0": "peas:1"}, "foragers_plate")
+	specials().room_cleared()
+	await frames(30)
+	await shot("recipe_foragers_plate")
+	var two := main.room.get_children().filter(func(node: Node) -> bool: return node is Forage)
+	check(two.size() == 2, "two mushrooms after a fight")
+	var to: String = two[1].to
+	main.player.global_position = two[1].global_position
+	await frames(2)
+	check("into" in main.prompt.text or main.prompt.visible, "it says what it does")
+	await tap(KEY_E)
+	await frames(3)
+	check(to in main.run.cooking.flavors("main_dish") and main.room.get_children().all(func(node: Node) -> bool: return not node is Forage), "you get that one, and the other goes")
+	main.run.cooking.clear_meal()
+
+
 func texts(node: Node) -> String:
 	var all: String = node.text + "\n" if node is Label or node is Button else ""
 	for child in node.get_children():
@@ -611,7 +696,7 @@ func _test_book() -> void:
 		await shot("book_" + sheet.to_lower().replace(" ", "_"))
 		all = texts(book)
 		check(sheet in all and not "The Tide" in all and chapters_fit(), "%s has its own sheet, and fits" % sheet)
-		check(book.pages.size() == (12 if sheet == "The Caravan" else 6), "all its pages")
+		check(book.pages.size() == 12, "all its pages")
 	for recipe: String in Data.twists.recipes:
 		cooking.known_mixes.erase(recipe)
 		cooking.pages[recipe] = true

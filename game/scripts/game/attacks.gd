@@ -420,6 +420,7 @@ func explode(dish: String, spot: Vector2, thrown_from: Vector2, seconds: float, 
 	bomb.position = spot
 	bomb.setup(thrown_from, seconds, radius, func(centre: Vector2) -> void:
 		Feel.sound("explode")
+		specials.exploded(centre, radius)
 		var victims := player._fighters_seen_from(centre, centre, radius, Fighter.ENEMY_LAYER)
 		for enemy in victims:
 			strike(dish, make.call(centre.direction_to(enemy.global_position)), enemy, jumps, how)
@@ -682,6 +683,7 @@ func _roll_ball(dish: String, from: Vector2, aim: Vector2, power: float) -> void
 		strike(dish, hit, enemy, 0, From.AFTER),
 	func(end: Vector2, touched: Array[Node2D]) -> void:
 		Feel.sound("explode", 1.5)
+		specials.exploded(end, radius)
 		flavors.moment(dish, "ball", end, aim, touched, run.weapon_damage(dish) * power))
 	ball.add_to_group(group)
 	add(ball)

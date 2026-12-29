@@ -13,7 +13,9 @@
 		{"name": "The Caravan", "sheet": 1, "recipes": ["curry", "stuffed_dates", "prickly_pear_sorbet", "spiced_nuts", "mole", "mint_tea"],
 			"text": "There was no desert, only a market so long that nobody ever saw both ends. When its page went, everyone packed up at once. The sand is all the spice they dropped."},
 		{"name": "The Bakery", "sheet": 2, "recipes": ["croque_madame", "strawberry_tart", "meringue", "gingerbread", "bread_pudding", "hot_chocolate"],
-			"text": "It was the last page they tore, because even the Table had a birthday once. The Queen baked them a cake every year. They always sent it back, and she always ate it alone."}
+			"text": "It was the last page they tore, because even the Table had a birthday once. The Queen baked them a cake every year. They always sent it back, and she always ate it alone."},
+		{"name": "The Pressed Pages", "sheet": 2, "pressed": true, "recipes": ["sunday_roast", "smokehouse", "affogato", "kimchi", "leftover_pie", "foragers_plate"],
+			"text": "The Table never found these six. The Mycelium had pressed them flat between its roots, one for each kind of night it dreams."}
 	],
 	"brings": {
 		"deviled_egg": ["lantern", -540, -62], "popcorn": ["bread_shelf", -330, 290], "shakshuka": ["garden_flowers", -545, 100],
@@ -25,6 +27,8 @@
 		"curry": ["desert_spice_sacks", 330, 292], "stuffed_dates": ["desert_sandstone", 20, 292], "prickly_pear_sorbet": ["desert_cacti", 545, -110],
 		"spiced_nuts": ["desert_bit_3", 285, 296], "mole": ["desert_skull", 400, 296], "mint_tea": ["shore_clamshell", 548, -160],
 		"croque_madame": ["bakery_flour", 440, 292], "strawberry_tart": ["bakery_cupcake", -60, 292], "meringue": ["bakery_gumdrops", -440, 296],
-		"gingerbread": ["bakery_candy_canes", -545, -215], "bread_pudding": ["bakery_bit_2", -290, 296], "hot_chocolate": ["candles", 548, -225]
+		"gingerbread": ["bakery_candy_canes", -545, -215], "bread_pudding": ["bakery_bit_2", -290, 296], "hot_chocolate": ["candles", 548, -225],
+		"sunday_roast": ["ham", 110, 66], "smokehouse": ["cellar_barrel", 122, 12], "affogato": ["cellar_sacks", 176, -14],
+		"kimchi": ["cellar_jars", 232, 10], "leftover_pie": ["bread_shelf", 244, 62], "foragers_plate": ["garden_mushrooms", 178, 88]
 	}
 }

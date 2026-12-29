@@ -339,6 +339,8 @@ func _on_room_cleared() -> void:
 		_on_boss_beaten()
 	if room.info.kind == FloorPlan.Kind.MINIBOSS:
 		run.cooking.reducing = true
+		if run.cooking.ferment():
+			Feel.found(player, "Your whole meal got better", Color(str(Data.traits.traits.fermented.color)))
 		if not plan.spore.is_empty():
 			_find_benches()
 	player.vitals.heal(run.stat("room_heal"))
@@ -580,6 +582,10 @@ func _restock() -> void:
 	var ids := Data.pantry()
 	for extra: String in Data.traits.traits:
 		run.cooking.add(Data.make_item(ids[_rng.randi() % ids.size()], 3, extra))
+	for id: String in Data.twists.recipes:
+		var needed := Data.mix_trait(id)
+		if not needed.is_empty():
+			run.cooking.add(Data.make_item("honey" if needed.on == "" else str(needed.on), 3, needed.id))
 
 
 ## For testing: one of every level, each with another quality.

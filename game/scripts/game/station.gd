@@ -400,12 +400,12 @@ func _list_combos() -> void:
 	_clear(combo_list)
 	var dish := Data.dish_of(selected)
 	var combos := _cooking.known_combos(dish)
-	book_button.text = "Recipe book  %d / %d" % [_cooking.recipes_cooked(), Data.twists.recipes.size()]
+	book_button.text = "Recipe book  %d / %d" % [_cooking.recipes_cooked(), _cooking.book().size()]
 	for id in _cooking.told_recipes(dish):
 		var about := _cooking.page(id)
 		var hint := StationLine.new()
 		hint.setup({"kind": "page", "ingredients": about.ingredients.filter(func(one: String) -> bool: return one != ""),
-				"text": "%s: these and one more. \"%s\"" % [about.name, about.text]})
+				"text": "%s: %s and one more. \"%s\"" % [about.name, "these" if Data.mix_trait(id).is_empty() else " + ".join(about.names.filter(func(one: String) -> bool: return one != "?")), about.text]})
 		combo_list.add_child(hint)
 	_combo_title.text = "Combos you know (%d)" % combos.size() if not combos.is_empty() else "No combos known here yet"
 	for combo in combos:

@@ -14,6 +14,7 @@ const Enemy := preload("res://scripts/game/enemy.gd")
 const RoomArt := preload("res://scripts/game/room_art.gd")
 const Pickup := preload("res://scripts/game/pickup.gd")
 const Usable := preload("res://scripts/game/usable.gd")
+const Forage := preload("res://scripts/game/forage.gd")
 const Stockpot := preload("res://scripts/game/stockpot.gd")
 const WeaponDrop := preload("res://scripts/game/weapon_drop.gd")
 const Spore := preload("res://scripts/core/spore.gd")
@@ -620,6 +621,10 @@ func _drop_loot(cell: Vector2i, own: String) -> void:
 		items.append(rare)
 	if not less and info.kind == FloorPlan.Kind.MINIBOSS and rules.level >= int(Data.traits.sure_from) and not items.any(func(item: String) -> bool: return Data.trait_of(item) != ""):
 		items.append(Loot.with_trait(_rng, Data.make_item(own, 3), rules, true))
+	# Whoever guards a recipe that needs a trait has the ingredient with it, so luck can't keep it from you.
+	var needed := Data.mix_trait(info.recipe) if info.kind == FloorPlan.Kind.PAGE else {}
+	if not needed.is_empty() and rules.level >= int(Data.traits.sure_from):
+		items.append(Data.make_item(own if needed.on == "" else str(needed.on), 3, needed.id))
 	for item in items:
 		_add_pickup(item, to_local(centre_of(_free_tile_near(cell))))
 	if less:
@@ -698,6 +703,7 @@ func _leave_blast(spot: Vector2) -> void:
 	bomb.position = spot
 	bomb.setup(spot, mod.seconds, Data.pixels(mod.radius), func(centre: Vector2) -> void:
 		Feel.sound("explode")
+		player.attacks.specials.exploded(centre, Data.pixels(mod.radius))
 		for victim in player._fighters_seen_from(centre, centre, Data.pixels(mod.radius), Player.PLAYER_LAYER | Player.ENEMY_LAYER):
 			victim.take_hit(Hit.new(roundf(mod.damage * rules.damage if victim == player else mod.damage_to_enemies * rules.health)).of("fire")))
 	bomb.get_node("Marker").color = BLAST_WARNING
@@ -778,6 +784,20 @@ func add_weapon(id: String, spot: Vector2) -> void:
 	add_child(drop)
 
 
+## What a Forager's Plate finds: two flavors that one of yours can become.
+func offer_forage(about: Dictionary) -> void:
+	var both: Array[Forage] = []
+	for i in 2:
+		var one := Forage.new()
+		one.from = about.from
+		one.to = about.to[i]
+		one.position = _spot_near(Vector2i(i * 6 - 3, 3))
+		one.setup(run)
+		one.rivals = both
+		both.append(one)
+		add_child(one)
+
+
 ## The nearest floor tile without a drop on it, so none of them hide each other.
 ## Never the way out, where E would be needed twice.
 func _free_tile_near(start: Vector2i) -> Vector2i:
@@ -785,7 +805,7 @@ func _free_tile_near(start: Vector2i) -> Vector2i:
 	if info.kind in [FloorPlan.Kind.SAFE, FloorPlan.Kind.BOSS]:
 		taken.append(Vector2i.ZERO)
 	for node in get_children():
-		if node is WeaponDrop or node is SporePickup or node is PartPickup or node is TornPage or (node is Pickup and node.count > 0):
+		if node is Forage or node is WeaponDrop or node is SporePickup or node is PartPickup or node is TornPage or (node is Pickup and node.count > 0):
 			taken.append(cell_at(node.global_position))
 	var queue: Array[Vector2i] = [start]
 	for cell in queue:

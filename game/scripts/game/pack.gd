@@ -99,8 +99,7 @@ func _page_lines() -> Array[String]:
 	var lines: Array[String] = []
 	for id: String in Data.twists.recipes:
 		if run.cooking.pages.has(id) and not run.cooking.known_mixes.has(id):
-			var names: Array = run.cooking.page(id).ingredients.map(func(one: String) -> String: return "?" if one == "" else str(Data.ingredients[one].name))
-			lines.append("%s: %s" % [Data.twists.recipes[id].name, " + ".join(names)])
+			lines.append("%s: %s" % [Data.twists.recipes[id].name, " + ".join(run.cooking.page(id).names)])
 	return lines
 
 

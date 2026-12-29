@@ -45,6 +45,10 @@ func _physics_process(delta: float) -> void:
 			_attacks.flavors.ghost_faded(self)
 		return
 	_sprite.modulate.a = COLOR.a * minf(_left / FADE_SECONDS, 1.0)
+	_do_waiting(delta)
+
+
+func _do_waiting(delta: float) -> void:
 	for attack in _waiting:
 		attack.wait -= delta
 	while not _waiting.is_empty() and _waiting[0].wait <= 0.0:

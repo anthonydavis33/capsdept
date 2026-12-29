@@ -1,5 +1,5 @@
 extends Node
-## What the recipes of the Garden, the Caravan and the Bakery do. The player, attacks.gd and the room
+## What the recipes of the Garden, the Caravan, the Bakery and the Pressed Pages do. The player, attacks.gd and the room
 ## tell it when something happens, and it looks at what is in the meal. Numbers are in `recipes` in
 ## twists.json. The older recipes happen where their forms and flavors do, in flavors.gd and attacks.gd.
 ## What a recipe does by itself hurts through flavors._hurt, so nothing goes on forever.
@@ -15,6 +15,8 @@ const Tag := preload("res://scripts/game/tag.gd")
 const DateBomb := preload("res://scripts/game/date_bomb.gd")
 const Spikes := preload("res://scripts/game/spikes.gd")
 const Decoy := preload("res://scripts/game/decoy.gd")
+const Second := preload("res://scripts/game/second.gd")
+const Heap := preload("res://scripts/game/heap.gd")
 const TonicPlant := preload("res://scripts/game/tonic_plant.gd")
 const Shot := preload("res://scripts/game/shot.gd")
 const Flame := preload("res://scripts/game/flame.gd")
@@ -28,6 +30,8 @@ const PEA := Color(0.62, 0.82, 0.4, 0.85)
 const MINT := Color(0.6, 1.45, 1.05)
 const COCOA := Color(0.45, 0.24, 0.14)
 const JAM := Color(0.95, 0.2, 0.3)
+const STOPPED := Color(0.62, 0.7, 1.1)
+const SMOKE := Color(0.8, 0.75, 0.75)
 const FOAM := Color(1.0, 0.97, 0.9)
 const VEGETABLES: Array[Color] = [Color(0.95, 0.3, 0.2), Color(0.75, 0.4, 0.75), Color(0.95, 0.92, 0.85)]
 
@@ -55,6 +59,9 @@ var _tea_left := 0.0
 var _tick := false  # every other frame, while there's tea
 var _slowed: Array[Node] = []
 var _second_cup := false
+var _stop_left := 0.0  # while time stands still
+var _kept := {}  # enemy's id -> {"damage", "effects", "push"} until it goes on
+var _rng := RandomNumberGenerator.new()
 
 
 ## Call before adding it to the tree.
@@ -62,6 +69,7 @@ func setup(attacks: Node, who: Fighter, state: RunState) -> void:
 	_attacks = attacks
 	_player = who
 	_run = state
+	_rng.randomize()
 
 
 ## Whether this recipe is in the meal, in its own dish.
@@ -90,6 +98,8 @@ func start() -> void:
 	_slices = 0
 	_second_cup = false
 	_run.rooted = 1.0
+	_kept.clear()
+	_stop_left = 0.0
 	_end_tea()
 
 
@@ -116,6 +126,10 @@ func tick(delta: float, way: Vector2) -> void:
 	_leave_gingerbread(delta, way)
 	if _tea_left > 0.0:
 		_steep(delta)
+	if _stop_left > 0.0:
+		_stand_still(delta)
+	_bring_second()
+	_watch_for_smoke()
 
 
 # Every hit of a weapon.
@@ -268,6 +282,7 @@ func _heat_up(dish: String, damage: float, spot: Vector2) -> void:
 		var centre := heat.global_position
 		Feel.sound("explode", 1.2)
 		_attacks.flavors._show("boom", centre, Data.pixels(rules.radius), BLAST)
+		exploded(centre, Data.pixels(rules.radius))
 		for enemy: Node2D in _attacks.by_distance(centre, [] as Array[int], Data.pixels(rules.radius)):
 			var hit := Hit.new(damage * rules.damage, ["fire"] as Array[String])
 			hit.push = centre.direction_to(enemy.global_position) * Data.pixels(rules.push)
@@ -285,6 +300,7 @@ func _hand_bomb(dish: String, damage: float, victim: Node2D) -> void:
 		var radius: float = rules.radius + rules.radius_per_pass * passes
 		Feel.sound("explode")
 		_attacks.flavors._show("boom", spot, Data.pixels(radius))
+		exploded(spot, Data.pixels(radius))
 		for enemy: Node2D in _attacks.by_distance(spot, [] as Array[int], Data.pixels(radius)):
 			var hit := Hit.new(damage * (rules.damage + rules.damage_per_pass * passes))
 			hit.push = spot.direction_to(enemy.global_position) * Data.pixels(rules.push)
@@ -462,7 +478,7 @@ func _leave_spikes() -> void:
 
 ## Whether a potion does something even if you're fine.
 func wants_potion() -> bool:
-	return has("garden_tonic") or (has("mint_tea") and not get_tree().get_nodes_in_group(ENEMIES).is_empty())
+	return has("garden_tonic") or ((has("mint_tea") or has("affogato")) and not get_tree().get_nodes_in_group(ENEMIES).is_empty())
 
 
 ## `again` is the second cup of a Hot Chocolate.
@@ -475,6 +491,10 @@ func drank(again: bool = false) -> void:
 	if has("mint_tea") and not get_tree().get_nodes_in_group(ENEMIES).is_empty():
 		_tea_left = _rules("mint_tea").seconds
 		_attacks.flavors._show("puff", _player.global_position, 90.0, MINT)
+	if has("affogato") and not get_tree().get_nodes_in_group(ENEMIES).is_empty():
+		_stop_left = _rules("affogato").seconds
+		Feel.sound("block", 0.4)
+		_attacks.flavors._show("puff", _player.global_position, 160.0, STOPPED)
 	if has("hot_chocolate") and not again:
 		_second_cup = not get_tree().get_nodes_in_group(ENEMIES).is_empty()
 
@@ -485,6 +505,10 @@ func has_second_cup() -> bool:
 
 
 func room_cleared() -> void:
+	if has("foragers_plate") and _player.room != null:
+		var found := _run.cooking.forage(_rng)
+		if not found.is_empty():
+			_player.room.offer_forage(found)
 	if _second_cup:
 		_second_cup = false
 		if has("hot_chocolate"):
@@ -498,12 +522,56 @@ func _steep(delta: float) -> void:
 		_end_tea()
 		return
 	_tick = not _tick
+	_hold_back_time(_tick, MINT)
+
+
+func _stand_still(delta: float) -> void:
+	_stop_left -= delta
+	if _stop_left > 0.0:
+		_hold_back_time(false, STOPPED)
+		return
+	_end_tea()
+	var kept := _kept
+	_kept = {}
+	if kept.is_empty():
+		return
+	Feel.sound("heavy_hit", 0.6)
+	for id: int in kept:
+		var who: Variant = instance_from_id(id)
+		if not _is_there(who):
+			continue
+		var effects: Array[String] = []
+		effects.assign(kept[id].effects)
+		var hit := Hit.new(kept[id].damage, effects)
+		hit.push = kept[id].push
+		hit.crit = true
+		_attacks.flavors._show("splash", who.global_position, 40.0, STOPPED)
+		_player.deal(hit, who)
+
+
+## While time stands still nobody feels anything yet. Returns whether it kept the hit.
+func keep_for_later(hit: Hit, victim: Node2D) -> bool:
+	if _stop_left <= 0.0 or not victim.is_in_group(ENEMIES):
+		return false
+	var all: Dictionary = _kept.get_or_add(victim.get_instance_id(), {"damage": 0.0, "effects": [], "push": Vector2.ZERO})
+	all.damage += hit.damage
+	for effect in hit.effects:
+		if effect not in all.effects:
+			all.effects.append(effect)
+	if hit.push.length() > all.push.length():
+		all.push = hit.push
+	Tag.on(victim, "mole").lasts(_stop_left)
+	Feel.sound("hit", 0.6)
+	return true
+
+
+func _hold_back_time(moves: bool, paint: Color) -> void:
 	for node in get_tree().get_nodes_in_group(ENEMIES) + get_tree().get_nodes_in_group("shots").filter(_is_theirs):
 		if node not in _slowed:
 			_slowed.append(node)
 			if node.is_in_group(ENEMIES):
-				node.sprite.self_modulate = MINT
-		node.set_physics_process(_tick)
+				node.sprite.self_modulate = paint
+		node.set_physics_process(moves)
 
 
 func _is_theirs(node: Node) -> bool:
@@ -518,6 +586,73 @@ func _end_tea() -> void:
 			if node.is_in_group(ENEMIES):
 				node.sprite.self_modulate = Color.WHITE
 	_slowed.clear()
+
+
+# A second you, and what smolders.
+
+func _bring_second() -> void:
+	var there := get_tree().get_nodes_in_group(Second.SECONDS_OF_YOU)
+	if not has("sunday_roast"):
+		for one in there:
+			one.queue_free()
+	elif there.is_empty():
+		var second := Second.new()
+		second.follow(_attacks, _player, _rules("sunday_roast"))
+		_attacks.add(second)
+
+
+func _watch_for_smoke() -> void:
+	if not has("smokehouse"):
+		return
+	for enemy in get_tree().get_nodes_in_group(ENEMIES):
+		if not enemy.has_meta("smokehouse"):
+			enemy.set_meta("smokehouse", true)
+			enemy.died.connect(_smolder.bind(enemy))
+
+
+func _smolder(enemy: Node2D) -> void:
+	if not has("smokehouse"):
+		return
+	var there := get_tree().get_nodes_in_group(Heap.HEAPS)
+	if there.size() >= int(_rules("smokehouse").most):
+		there[0].queue_free()
+		there[0].remove_from_group(Heap.HEAPS)
+	var heap := Heap.new()
+	heap.setup(enemy.global_position, _player, Data.pixels(_rules("smokehouse").touch), _light_heaps)
+	heap.add_to_group(Heap.HEAPS)
+	_attacks.add(heap)
+
+
+## Something of yours or of the room blew up here.
+func exploded(spot: Vector2, radius: float) -> void:
+	if get_tree().get_nodes_in_group(Heap.HEAPS).any(func(heap: Node2D) -> bool: return heap.global_position.distance_to(spot) <= radius + 12.0):
+		_light_heaps()
+
+
+## All of them, one after the other, the nearest first. What dies by it smolders again.
+func _light_heaps() -> void:
+	var rules := _rules("smokehouse")
+	var heaps := get_tree().get_nodes_in_group(Heap.HEAPS)
+	var from := _player.global_position
+	heaps.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.distance_squared_to(from) < b.global_position.distance_squared_to(from))
+	for i in heaps.size():
+		var heap: Node2D = heaps[i]
+		heap.remove_from_group(Heap.HEAPS)
+		heap.set_physics_process(false)
+		var there: WeakRef = weakref(heap)
+		var spot := heap.global_position
+		_attacks.flavors.later(0.01 + i * rules.apart, func() -> void:
+			if there.get_ref() == null or there.get_ref().is_queued_for_deletion():
+				return
+			there.get_ref().queue_free()
+			Feel.sound("explode", 1.0 + 0.05 * i)
+			_attacks.flavors._show("boom", spot, Data.pixels(rules.radius))
+			_attacks.flavors._show("puff", spot, Data.pixels(rules.radius) * 1.2, SMOKE)
+			for enemy: Node2D in _attacks.by_distance(spot, [] as Array[int], Data.pixels(rules.radius)):
+				var hit := Hit.new(_run.weapon_damage("appetizer") * rules.damage)
+				hit.push = spot.direction_to(enemy.global_position) * Data.pixels(rules.push)
+				hit.weight = 0.5
+				_attacks.flavors._hurt("appetizer", hit, enemy))
 
 
 # What the player shows as marks around their feet: [done, all of them], or [].

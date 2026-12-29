@@ -693,14 +693,21 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 14 * 25 + 30, "380 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 14 * 25 + 36, "386 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in Data.mix_dishes(mix):
 			var c := Pantry.fill(RunState.new()).cooking
 			var combo := {"mix": mix, "dish": dish, "ingredients": Data.mix_ingredients(mix)}
 			for id: String in combo.ingredients:
 				c.add(id + ":1")
-			check(c.place_combo(combo) and c.is_placed(combo), "%s fits in %s" % [mix, dish])
+			var needed := Data.mix_trait(mix)
+			if not needed.is_empty():
+				check(not c.place_combo(combo) and c.missing_for(combo).size() == 1, "%s needs its trait" % mix)
+				c.add(Data.make_item("honey" if needed.on == "" else str(needed.on), 3, needed.id))
+			check(c.place_combo(combo), "%s can be put in %s" % [mix, dish])
+			if needed.get("on", "none") == "":  # which one it is, is up to you
+				check(not c.is_placed(combo) and c.place(Data.make_item("honey", 3, needed.id), "dessert/sweetener/0"), "a leftover of your choice")
+			check(c.is_placed(combo), "%s fits in %s" % [mix, dish])
 			c.eat()
 			check(c.has_mix(dish, mix) and mix in c.new_mixes, "%s in %s" % [mix, dish])
 			check(c.mix_combos().any(func(known: Dictionary) -> bool: return known.mix == mix and known.dish == dish), "%s is listed" % mix)
@@ -727,7 +734,110 @@ func _test_twists() -> void:
 	check(Data.twist_value("ricochet", 20) == 6.0, "there's a limit")
 
 
+## Recipes that need a trait.
+func _test_pressed() -> void:
+	var run := Pantry.fill(RunState.new())
+	var c := run.cooking
+	var pressed: Array = Data.story.chapters.back().recipes
+	for id: String in pressed:
+		var needed := Data.mix_trait(id)
+		check(Data.traits.traits.has(needed.id) and Data.mod_of(needed.id) != "" and needed.on != Data.twists.recipes[id].riddle_for, "%s: nobody has to guess the one with the trait" % id)
+	check(pressed.size() == 6 and Data.twists.recipes.keys().all(func(id: String) -> bool: return Data.mix_trait(id).is_empty() != (id in pressed)), "six of them")
+	# The same without the trait is nothing.
+	for item: String in ["drumstick:3", "drumstick:3:heirloom", "drumstick:3:smoked", "carrot:1", "onion:1"]:
+		c.add(item, 5)
+	for item: String in ["drumstick:3", "drumstick:3:smoked", "drumstick:3:heirloom"]:
+		c.place(item, "main_dish/protein/0")
+		c.place("carrot:1", "main_dish/extra/0")
+		c.place("onion:1", "main_dish/topping/0")
+		c.eat()
+		check(c.has_mix("main_dish", "sunday_roast") == ("heirloom" in item), "%s %s" % [item, "works" if "heirloom" in item else "doesn't"])
+	# Clicking it in the station swaps a plain one for the right one.
+	c.place("drumstick:3", "main_dish/protein/0")
+	var combo := {"mix": "sunday_roast", "dish": "main_dish", "ingredients": Data.mix_ingredients("sunday_roast")}
+	check(c.place_combo(combo) and c.slotted["main_dish/protein/0"] == "drumstick:3:heirloom", "it takes the Heirloom one, because it says so")
+	# Pages.
+	c.known_mixes.clear()
+	check(not c.untold().has("sunday_roast") and c.untold(["twin"]).has("sunday_roast") and not c.untold(["twin"]).has("kimchi"), "only where the trait grows")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	run.nights = 5
+	run.rumor = true
+	var found := func(spore: Dictionary) -> int:
+		run.planted = spore
+		return range(1000).filter(func(_i: int) -> bool: return run.hidden_page(rng) in pressed).size()
+	check(found.call({}) == 0 and found.call({"level": 1, "mods": ["crowded"]}) == 0, "never without")
+	var often: int = found.call({"level": 1, "mods": ["twin"]})
+	check(often > 550 and often < 720, "often with it (%d)" % often)
+	run.planted = {}
+	check(c.book().size() == 30 and not c.pressed, "the book keeps quiet about them")
+	run.critic_wins = 1
+	check(c.book().size() == 36 and c.page("kimchi").text == "Grows with a Famine Spore", "until the Mycelium is awake (%s)" % c.page("kimchi").text)
+	c.read_page("sunday_roast")
+	check(c.page("sunday_roast").names == (["Heirloom Drumstick", "?", "Onion"] as Array[String]) and "Heirloom Drumstick and Onion" in c.page_text("sunday_roast"), "a page tells you which one (%s)" % c.page_text("sunday_roast"))
+	c.read_page("leftover_pie")
+	check(c.page("leftover_pie").names == (["Flour", "?", "Leftover anything"] as Array[String]), "or that it can be any (%s)" % [c.page("leftover_pie").names])
+	# Kimchi: the trait survives getting better, and so does the recipe.
+	c.clear_meal()
+	for item: String in ["garlic:3:fermented", "chili:1", "onion:1", "clam:1", "honey:1", "egg:1", "flour:1", "honey:3:leftover"]:
+		c.add(item, 9)
+	c.place("garlic:3:fermented", "side/spice/0")
+	c.place("chili:1", "side/spice/1")
+	c.place("onion:1", "side/base/0")
+	c.place("clam:1", "main_dish/protein/0")
+	c.eat()
+	var before := c.twist("main_dish", "ricochet")
+	check(c.has_mix("side", "kimchi") and c.ferment() and c.twist("main_dish", "ricochet") > before, "a miniboss makes all of it better")
+	for i in 5:
+		c.age()
+	check(c.has_mix("side", "kimchi") and c.ferment() and c.risen == 2, "as often as there are any")
+	c.clear_meal()
+	check(c.risen == 0 and not c.ferment(), "until the run ends")
+	# Leftover Pie: that meal had a Main Dish and a Side.
+	var pie := func(also: String) -> void:
+		c.place("egg:1", "dessert/base/0")
+		c.place("flour:1", "dessert/texture/0")
+		c.place("honey:3:leftover", "dessert/sweetener/0")
+		if also != "":
+			c.place(also, "main_dish/protein/0")
+		c.eat()
+	c.place("clam:1", "main_dish/protein/0")
+	c.place("onion:1", "side/base/0")
+	c.eat()
+	c.clear_meal()
+	pie.call("")
+	check(c.kept == "main_dish" and c.meal["main_dish/protein/0"] == "clam:1" and not c.meal.has("side/base/0") and c.twist("main_dish", "ricochet") > 0.0, "one dish is still from last time (%s)" % c.meal)
+	check(c.count("honey:3") >= 1 and "from your last meal" in c.meal_names()[0], "and says so (%s)" % [c.meal_names()])
+	var plain := c.count("honey:3")
+	pie.call("egg:1")
+	check(c.kept == "" and c.count("honey:3") == plain + 1, "nothing left of a Side that wasn't there")
+	c.clear_meal()
+	SaveFile.store(run, "user://test_pressed.json", true)
+	var again := RunState.new()
+	SaveFile.restore(again, "user://test_pressed.json")
+	check(again.cooking.last_meal == c.last_meal and not c.last_meal.is_empty(), "and it's saved")
+	DirAccess.remove_absolute("user://test_pressed.json")
+	# Forager's Plate.
+	c.clear_meal()
+	for item: String in ["mushroom:3:wild", "peas:1"]:
+		c.add(item)
+	c.place("mushroom:3:wild", "main_dish/protein/0")
+	c.place("honey:1", "main_dish/topping/0")
+	c.place("peas:1", "main_dish/carb/0")
+	c.eat()
+	c.grow_wild(rng)
+	check(c.has_mix("main_dish", "foragers_plate"), "a Wild Mushroom")
+	for i in 20:
+		var offer := c.forage(rng)
+		check(offer.to[0] != offer.to[1] and offer.from in c.flavors("main_dish") and not offer.to.any(func(id: String) -> bool: return id in c.flavors("main_dish")), "two new ones (%s)" % offer)
+		c.turn_flavor(offer.from, offer.to[i % 2])
+		check(offer.to[i % 2] in c.flavors("main_dish") and not offer.from in c.flavors("main_dish") and c.foraged.size() == 1, "one becomes the other")
+	check(c.has_mix("main_dish", "foragers_plate"), "and it's still that dish")
+	c.eat()
+
+
 func _test_recipes() -> void:
+	_test_pressed()
 	var names := {}
 	for id: String in Data.twists.recipes:
 		var recipe: Dictionary = Data.twists.recipes[id]
@@ -735,7 +845,7 @@ func _test_recipes() -> void:
 		var ids := Data.mix_ingredients(id)
 		check(recipe.riddle_for in ids and recipe.riddle != "" and ids.size() in [2, 3], "%s has a riddle" % id)
 		check(not " " + str(Data.ingredients[recipe.riddle_for].name).to_lower() in " " + recipe.riddle.to_lower(), "that doesn't give it away")
-	check(names.size() == 30, "thirty recipes")
+	check(names.size() == 36, "thirty-six recipes")
 	for id: String in RunState.favor_ingredients():
 		check(Data.biome_of(id) != "" and id not in Data.rare(), "%s can be found" % id)
 	# Every ingredient counts, and only in its own dish.

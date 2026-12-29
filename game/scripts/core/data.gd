@@ -239,6 +239,28 @@ static func mix_ingredients(mix: String) -> Array[String]:
 	return ids
 
 
+## The trait a recipe needs: {"id", "on"}, the ingredient that must have it, or "" for any. {} for most.
+static func mix_trait(mix: String) -> Dictionary:
+	return twists.recipes[mix].get("trait", {}) if twists.recipes.has(mix) else {}
+
+
+## What a trait comes from: the modifier of a Spore.
+static func mod_of(trait_id: String) -> String:
+	return traits.mods.find_key(trait_id)
+
+
+## The names of what makes it, for people. With a trait first, and "?" for a hidden ingredient.
+static func mix_names(mix: String, hidden: String = "") -> Array[String]:
+	var names: Array[String] = []
+	var needed := mix_trait(mix)
+	for id in mix_ingredients(mix):
+		var prefix := str(traits.traits[needed.id].name) + " " if needed.get("on", "") == id else ""
+		names.append("?" if id == hidden else prefix + str(ingredients[id].name))
+	if not needed.is_empty() and needed.on == "":
+		names.append("%s anything" % traits.traits[needed.id].name)
+	return names
+
+
 static func mix_text(mix: String) -> String:
 	if "/" not in mix:
 		return "%s: %s" % [twists.recipes[mix].name, twists.recipes[mix].text]

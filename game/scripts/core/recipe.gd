@@ -11,8 +11,9 @@ const LESS_IS_BETTER := ["dodge_cooldown"]
 ## Only the listed reactions are considered, so a preview can leave out undiscovered ones.
 ## Extras are items in the Main Dish without a slot, from a stockpot.
 ## Gifts are flavors that come from no ingredient: {dish: {flavor: level}}. Better adds levels to every form and flavor.
+## Swaps turn flavors of the Main Dish into others: {flavor: flavor}.
 ## Results say how well each dish was cooked: {dish: number in benches.json}.
-static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = [], gifts: Dictionary = {}, better: int = 0, results: Dictionary = {}) -> Dictionary:
+static func totals(contents: Dictionary[String, String], reactions: Array, extras: Array[String] = [], gifts: Dictionary = {}, better: int = 0, results: Dictionary = {}, swaps: Dictionary = {}) -> Dictionary:
 	var sums := {}
 	for dish: Dictionary in Data.dishes:
 		var items: Array[String] = []
@@ -22,11 +23,11 @@ static func totals(contents: Dictionary[String, String], reactions: Array, extra
 			if contents.has(slot) and Data.dish_of(slot) == dish.id:
 				items.append(contents[slot])
 		if not items.is_empty():
-			sums[dish.id] = _dish(dish.id, items, reactions, gifts.get(dish.id, {}), better, Data.benches.results[results.get(dish.id, 0)])
+			sums[dish.id] = _dish(dish.id, items, reactions, gifts.get(dish.id, {}), better, Data.benches.results[results.get(dish.id, 0)], swaps if dish.id == "main_dish" else {})
 	return sums
 
 
-static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Dictionary, better: int, cooked: Dictionary) -> Dictionary:
+static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Dictionary, better: int, cooked: Dictionary, swaps: Dictionary) -> Dictionary:
 	var items: Array[String] = []
 	for item in once:
 		for i in int(Data.traits.traits.heirloom.times) if Data.trait_of(item) == "heirloom" else 1:
@@ -49,6 +50,10 @@ static func _dish(dish: String, once: Array[String], reactions: Array, gifts: Di
 			flavors[effect.flavor] = flavors.get(effect.flavor, 0) + Data.quality_of(item)
 		amplify += effect.amplify
 		deepen += effect.deepen
+	var turned := {}
+	for id: String in flavors:
+		turned[swaps.get(id, id)] = turned.get(swaps.get(id, id), 0) + flavors[id]
+	flavors = turned
 	for id: String in gifts:
 		flavors[id] = flavors.get(id, 0) + gifts[id]
 	for twists: Dictionary in [forms, flavors]:
@@ -94,9 +99,14 @@ static func mixes(forms: Dictionary, flavors: Dictionary, dish: String = "", ite
 			if forms.has_all(recipe.forms) and flavors.has_all(recipe.flavors):
 				found.append(id)
 		elif dish == recipe.dish and recipe.ingredients.all(func(needed: String) -> bool:
-				return items.any(func(item: String) -> bool: return item.get_slice(":", 0) == needed)):
+				return items.any(func(item: String) -> bool: return item.get_slice(":", 0) == needed)) and _has_trait(recipe, items):
 			found.append(id)
 	return found
+
+
+static func _has_trait(recipe: Dictionary, items: Array[String]) -> bool:
+	return not recipe.has("trait") or items.any(func(item: String) -> bool:
+		return Data.trait_of(item) == recipe.trait.id and recipe.trait.on in ["", item.get_slice(":", 0)])
 
 
 ## A reaction needs all its tags, nothing that blocks it, and at least two items that take part.

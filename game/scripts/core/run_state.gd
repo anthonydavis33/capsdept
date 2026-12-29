@@ -26,7 +26,10 @@ var chef: String = Data.balance.starting_chef
 var secondary: String  # the one in hand
 var home_secondary: String  # chosen in the kitchen, and safe
 var unlocked: Array[String] = []  # secondaries
-var critic_wins := 0  # how often the first boss was beaten
+var critic_wins := 0:  # how often the first boss was beaten
+	set(times):
+		critic_wins = times
+		cooking.pressed = times > 0
 var spores: Array[Dictionary] = []  # see spore.gd
 var spore_bag: Array[Dictionary] = []  # found this run, not safe yet
 var planted := {}  # what the next dungeon grows from, or {}
@@ -96,7 +99,10 @@ func read_page(id: String) -> void:
 
 ## The recipe whose page is in the next dungeon, or "". You never know, unless someone saw it.
 func hidden_page(rng: RandomNumberGenerator) -> String:
-	var left := cooking.untold()
+	var left := cooking.untold(planted.get("mods", []))
+	var pressed := left.filter(func(id: String) -> bool: return not Data.mix_trait(id).is_empty())
+	if not pressed.is_empty() and rng.randf() * 100.0 < Data.balance.pages.pressed_percent:
+		left.assign(pressed)
 	if left.is_empty() or not is_open("guests"):
 		return ""
 	var percent: float = Data.balance.pages.percent + Data.balance.pages.percent_per_level * int(planted.get("level", 0))

@@ -77,7 +77,7 @@ func show_keys() -> void:
 
 
 func sheets() -> int:
-	return 1 + int(Data.story.chapters.back().sheet)
+	return 1 + int(_cooking.chapters().back().sheet)
 
 
 func turn() -> void:
@@ -101,10 +101,10 @@ func _show_sheet() -> void:
 		chapters.remove_child(child)
 		child.queue_free()
 	pages.clear()
-	var here: Array = Data.story.chapters.filter(func(chapter: Dictionary) -> bool: return int(chapter.sheet) == sheet)
+	var here: Array = _cooking.chapters().filter(func(chapter: Dictionary) -> bool: return int(chapter.sheet) == sheet)
 	for chapter: Dictionary in here:
 		_add_chapter(chapter, IN_ROW if here.size() > 1 else 3)
-	_count.text = "%s\n%d of %d pages mended." % [Data.story.whole if _cooking.recipes_cooked() == Data.twists.recipes.size() else Data.story.foreword, _cooking.recipes_cooked(), Data.twists.recipes.size()]
+	_count.text = "%s\n%d of %d pages mended." % [Data.story.whole if _cooking.recipes_cooked() == _cooking.book().size() else Data.story.foreword, _cooking.recipes_cooked(), _cooking.book().size()]
 
 
 ## Its piece of the story comes with its last page.
@@ -143,17 +143,19 @@ func _page(about: Dictionary, wide: float) -> Control:
 		var secret := _label("???", 26, PALE, wide)
 		secret.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		all.add_child(secret)
+		if about.text != "":
+			var where := _label(about.text, 13, PALE, wide)
+			where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			all.add_child(where)
 		return paper
 	all.add_child(_label(about.name, 20, INK, wide))
 	all.add_child(_label(" or ".join(about.dishes.map(Data.dish_name)), 13, Color(INK, 0.75), wide))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	all.add_child(row)
-	var names: Array[String] = []
 	for id: String in about.ingredients:
-		names.append("?" if id == "" else str(Data.ingredients[id].name))
 		row.add_child(_label("?", 25, RIDDLE) if id == "" else StationLine.picture(id, 36.0))
-	all.add_child(_label(" + ".join(names), 13, INK, wide))
+	all.add_child(_label(" + ".join(about.names), 13, INK, wide))
 	all.add_child(_label(about.text + "." if about.is_known else "\"%s\"" % about.text, 14, INK if about.is_known else RIDDLE, wide))
 	return paper
 
