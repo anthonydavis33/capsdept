@@ -52,6 +52,7 @@ var _bump: Callable  # (enemy)
 var _bump_wait := 0.0
 var _quick := 1.0  # walks and gets ready for the next attack this much faster
 var _stunned_left := 0.0
+var _blind_left := 0.0
 var _frozen_left := 0.0
 var _warm_left := 0.0  # can't freeze again yet
 var _slide_left := 0.0
@@ -160,6 +161,22 @@ func stun(seconds: float) -> void:
 
 func is_stunned() -> bool:
 	return _stunned_left > 0.0
+
+
+## Can't see the player, so it wanders about. An attack that has already started goes on.
+func lose_sight(seconds: float) -> void:
+	_blind_left = maxf(_blind_left, seconds)
+
+
+## Whether a gingerbread player fools it right now.
+func falls_for_decoys() -> bool:
+	return state in [State.IDLE, State.CHASE]
+
+
+## Bigger from now on.
+func swell(times: float) -> void:
+	_size *= times
+	_set_size(_size)
 
 
 func is_stuck() -> bool:
@@ -314,6 +331,8 @@ func _physics_process(delta: float) -> void:
 			state = State.CHASE
 			velocity = _way_from(_scared_of) * _speed()
 			_turn_towards(velocity, _stats.turn_speed if _stats.has("turn_speed") else 8.0, delta)
+		elif _blind_left > 0.0 and state in [State.IDLE, State.CHASE]:
+			_look_around(delta)
 		elif state != State.IDLE:
 			_act(to_target, delta)
 		elif to_target.length() <= Data.pixels(_stats.notice_range) or vitals.health < vitals.max_health:
@@ -324,6 +343,7 @@ func _physics_process(delta: float) -> void:
 		velocity = _push_velocity + (Vector2.ZERO if _staggered else velocity)
 	_stuck_left = maxf(_stuck_left - delta, 0.0)
 	_scared_left = maxf(_scared_left - delta, 0.0)
+	_blind_left = maxf(_blind_left - delta, 0.0)
 	_tipsy_left = maxf(_tipsy_left - delta, 0.0)
 	sprite.skew = 0.4 * sin(_tipsy_left * 8.0)
 	_slide_left = maxf(_slide_left - delta, 0.0)
@@ -341,6 +361,11 @@ func _physics_process(delta: float) -> void:
 			_shown_for = _state_left + delta
 		marker.share = 1.0 - _state_left / _shown_for
 	marker.visible = state == State.WINDUP
+
+
+func _look_around(delta: float) -> void:
+	velocity = _free_way(facing.rotated(1.2 * sin(_step * 2.0 + get_instance_id() % 7))) * _speed() * 0.4
+	_turn_towards(velocity, 4.0, delta)
 
 
 func _stagger(delta: float) -> void:

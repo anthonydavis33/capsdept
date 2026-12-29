@@ -44,6 +44,13 @@ const BEAT_WAITING := Color(1.0, 1.0, 1.0, 0.3)
 const BEAT_BACK := Color(0.0, 0.0, 0.0, 0.6)
 const FIRM := Color(1.0, 0.85, 0.4, 0.75)
 const LEAP_HEIGHT := 26.0
+const LEAF := Color(0.45, 0.8, 0.3)
+const LEAF_BACK := Color(0.1, 0.2, 0.08)
+const TASTY := Color(0.95, 0.4, 0.25, 0.95)
+const NUTTY := Color(1.0, 0.7, 0.3, 0.95)
+const COCOA := Color(0.5, 0.27, 0.16)
+const JAM := Color(0.93, 0.16, 0.25)
+const GRIP := 3.5  # how fast you get going or stop on something slippery
 const AGAIN_SECONDS := 0.14  # between an attack and the same one again
 const BUFFERED := ["attack", "secondary", "dodge", "potion"]
 
@@ -63,6 +70,7 @@ var _swing_shown := 0.0
 var _secondary_shown := 0.0  # it's in hand for a moment after using it
 var _pulled := Vector2.ZERO
 var _flung := Vector2.ZERO
+var _glide := Vector2.ZERO  # how you were going, without anything that drags you
 var _flung_left := 0.0
 var _held_left := 0.0  # something holds on to you
 var _hold_safe := 0.0  # before anything can again
@@ -101,6 +109,12 @@ var _leap_velocity := Vector2.ZERO
 var _leap := {}  # what happens when it lands
 var _slowed := 0.0  # seconds left of walking slower, from a Heavy handle
 var _leads := 0.0  # seconds in which an attack is the first after a dash
+var slices := 0  # of tart, that a guardian put on you
+var _dash_length := 0.2  # seconds
+var _dash_height := 0.0  # of a Meringue
+var _slick_left := 0.0  # seconds of sliding around
+var _tired_left := 0.0  # seconds of walking slower, from cold tea
+var _tired := 1.0
 var _slip := 0.0  # evasion, counted up. At 1 a hit misses.
 
 var _pad_aim := Vector2.UP  # without the help
@@ -139,7 +153,7 @@ func pull(way: Vector2) -> void:
 ## Throws the player this far, unless a dash is keeping them safe. Hits alone never move them.
 ## Returns whether it worked.
 func fling(way: Vector2) -> bool:
-	if _safe_left > 0.0 or vitals.is_dead():
+	if _safe_left > 0.0 or vitals.is_dead() or run.rooted > 1.0:
 		return false
 	_flung = way / FLING_SECONDS
 	_flung_left = FLING_SECONDS
@@ -177,6 +191,17 @@ func _haste() -> float:
 
 func is_filling() -> bool:
 	return _fill >= 0.0
+
+
+## Something slippery is under your feet.
+func slip() -> void:
+	_slick_left = 0.15
+
+
+## Walks slower for a while.
+func tire(seconds: float, share: float) -> void:
+	_tired_left = seconds
+	_tired = share
 
 
 func let_go() -> void:
@@ -296,6 +321,10 @@ func start_room() -> void:
 	blocks = int(run.stat("room_block"))
 	_fill = -1.0
 	_leap_left = 0.0
+	slices = 0
+	_slick_left = 0.0
+	_tired_left = 0.0
+	attacks.specials.start()
 	let_go()
 
 
@@ -332,6 +361,8 @@ func _physics_process(delta: float) -> void:
 	_held_left = maxf(_held_left - delta, 0.0)
 	_slowed = maxf(_slowed - delta, 0.0)
 	_leads = maxf(_leads - delta, 0.0)
+	_slick_left = maxf(_slick_left - delta, 0.0)
+	_tired_left = maxf(_tired_left - delta, 0.0)
 
 	rush_left = maxf(rush_left - delta, 0.0)
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -339,7 +370,11 @@ func _physics_process(delta: float) -> void:
 	facing = aim_direction
 	if _pressed.has("dodge") and dodge_wait <= 0.0 and _dash_left <= 0.0:
 		_dodge(direction.normalized() if direction != Vector2.ZERO else aim_direction)
-	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() * (1.0 - vitals.stacks("frosted") * Data.balance.effects.frosted.slow) * (run.handle().get("slow", 1.0) if _slowed > 0.0 or is_filling() else 1.0) + _pulled
+	velocity = direction * Data.pixels(run.stat("move_speed")) * _haste() * (1.0 - vitals.stacks("frosted") * Data.balance.effects.frosted.slow) * (run.handle().get("slow", 1.0) if _slowed > 0.0 or is_filling() else 1.0) * (_tired if _tired_left > 0.0 else 1.0)
+	if _slick_left > 0.0:
+		velocity = _glide.lerp(velocity, minf(GRIP * delta, 1.0))
+	_glide = velocity
+	velocity += _pulled if run.rooted == 1.0 else Vector2.ZERO
 	_pulled = Vector2.ZERO
 	if is_held():
 		velocity = Vector2.ZERO
@@ -361,6 +396,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	attacks.flavors.walked(global_position - before)
 	attacks.passives.tick(delta, global_position - before)
+	attacks.specials.tick(delta, global_position - before)
 	if _dash_left > 0.0:
 		_touch_enemies()
 		attacks.passives.dashing()
@@ -374,6 +410,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_hops = false
 				attacks.passives.dash_ended()
+				attacks.specials.dash_ended()
 	if _charge_left > 0.0:
 		_charge_into_enemies()
 		_charge_left -= delta
@@ -419,6 +456,8 @@ func _animate(delta: float) -> void:
 	if moves.is_empty():
 		return
 	sprite.position.y = -LEAP_HEIGHT * sin(PI * _leap_left / _leap_seconds) if _leap_left > 0.0 else 0.0
+	if _dash_left > 0.0 and _dash_height > 0.0:
+		sprite.position.y -= _dash_height * sin(PI * clampf(_dash_left / _dash_length, 0.0, 1.0))
 	_dash_shown = maxf(_dash_shown - delta, 0.0)
 	_hurt_shown = maxf(_hurt_shown - delta, 0.0)
 	_breath = fmod(_breath + delta / moves.idle.seconds, 1.0)
@@ -458,7 +497,10 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, DASH_RING + 7.0 * (1.0 - left), 0.0, TAU, 32, Color(DASH_COLOR, DASH_COLOR.a * left), 3.0)
 	_draw_beats(attacks.passives.beats(), BEAT_RING, BEAT)
 	_draw_beats(attacks.passives.brew(), BEAT_RING + 9.0, BREW)
+	_draw_beats(attacks.specials.hits(), BEAT_RING + 18.0, TASTY)
+	_draw_beats(attacks.specials.steps(), BEAT_RING + 27.0, NUTTY)
 	draw_set_transform(Vector2.ZERO)
+	_draw_extras()
 	if attacks.passives.is_firm():
 		for i in 6:
 			draw_arc(BUBBLE_MIDDLE, 38.0, TAU * i / 6.0 + 0.12, TAU * (i + 1) / 6.0 - 0.12, 6, FIRM, 3.0)
@@ -476,6 +518,27 @@ func _draw() -> void:
 		_draw_shell()
 	for i in blocks:
 		draw_arc(BUBBLE_MIDDLE, 34.0 + i * 4.0, 0.0, TAU, 32, BUBBLE, 2.0)
+
+
+## Leaves while you're planted, a cup while there's more in it, and slices that aren't yours.
+func _draw_extras() -> void:
+	if run.rooted > 1.0:
+		for i in 6:
+			var way := Vector2.from_angle(TAU * i / 6.0 + 0.3) * Vector2(1.0, 0.5)
+			var foot := Vector2(0, 10) + way * 9.0
+			var tip := Vector2(0, 10) + way * 27.0 + Vector2(0, -4)
+			var side := way.orthogonal().normalized() * 5.0
+			draw_colored_polygon([foot, foot.lerp(tip, 0.5) + side * 1.4, tip + way * 3.0, foot.lerp(tip, 0.5) - side * 1.4], LEAF_BACK)
+			draw_colored_polygon([foot, foot.lerp(tip, 0.5) + side, tip, foot.lerp(tip, 0.5) - side], LEAF)
+	if attacks.specials.has_second_cup():
+		var cup := Vector2(25, -52)
+		draw_rect(Rect2(cup + Vector2(-7, -6), Vector2(17, 14)), Color(0.12, 0.06, 0.05))
+		draw_rect(Rect2(cup + Vector2(-5, -4), Vector2(11, 10)), Color(1.0, 0.96, 0.9))
+		draw_rect(Rect2(cup + Vector2(-4, -4), Vector2(9, 3)), COCOA)
+	for i in slices:
+		var spot := Vector2((i - (slices - 1) / 2.0) * 14.0, -70)
+		draw_colored_polygon([spot + Vector2(-8, -7), spot + Vector2(8, -7), spot + Vector2(0, 9)], Color(0.2, 0.05, 0.05))
+		draw_colored_polygon([spot + Vector2(-5, -5), spot + Vector2(5, -5), spot + Vector2(0, 6)], JAM)
 
 
 ## A mark for each attack until something happens. The last one glows once it's next.
@@ -555,7 +618,7 @@ func _show_weapon() -> void:
 	held.offset.x = held.texture.get_width() / 2.0 + 9.0
 	held.visible = (dish == PRIMARY and not is_instance_valid(_blade)) or run.weapon(dish).kind in ["swing", "charge"]
 	held.position = HAND + Vector2(-Data.moves.hand_side[run.chef] * aim_direction.y, 0)  # the right hand
-	held.modulate = CHARGED if attacks.passives.is_charged() or _fill >= 1.0 else Color.WHITE
+	held.modulate = CHARGED if attacks.passives.is_charged() or attacks.specials.soaked > 0.0 or _fill >= 1.0 else Color.WHITE
 	held.scale = Vector2.ONE * (1.0 + 0.45 * maxf(_fill, 0.0) if dish == PRIMARY else 1.0)
 	if dish == PRIMARY and run.fitted("temper") != Data.parts.start.temper:
 		held.modulate *= Color.WHITE.lerp(Color(str(Data.elements.kinds[run.fitted("temper")].color)), 0.4) * 1.25
@@ -686,14 +749,20 @@ func _dodge(direction: Vector2) -> void:
 	dodge_wait = attacks.passives.dashed(maxf(run.stat("dodge_cooldown"), _stats.dodge_min_cooldown))
 	_dodge_full = maxf(dodge_wait, 0.01)
 	_safe_left = run.stat("dodge_safety")
-	_dash_left = _stats.dodge_seconds
-	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _dash_left
+	var longer: float = attacks.specials.dashed()
+	_dash_length = _stats.dodge_seconds * longer
+	_dash_left = _dash_length
+	_dash_height = Data.twists.recipes.meringue.height if longer > 1.0 else 0.0
+	_dash_velocity = direction * Data.pixels(run.stat("dodge_distance")) / _stats.dodge_seconds
+	if longer > 1.0:  # nothing on the floor or in the air gets you up there
+		_safe_left = maxf(_safe_left, _dash_length)
+	slices = 0
 	_dash_touched.clear()
 	_dash_way = direction
 	_leap_left = 0.0
 	_leads = run.handle().get("seconds", 0.0)
 	_dash_shown = Data.moves.get(run.chef, {}).get("dash", {}).get("seconds", 0.0)
-	_hops = room != null and room.is_high(global_position)
+	_hops = room != null and (longer > 1.0 or room.is_high(global_position))
 	_charge_left = 0.0
 	vitals.heal(run.stat("dodge_heal"))
 	Feel.sound("dash")
@@ -721,7 +790,7 @@ func _leave_ghost(seconds: float) -> void:
 ## Spread evenly over the dash.
 func _fire_while_dashing() -> void:
 	var total := int(run.twist("dessert", "dash_shot"))
-	var done: float = 1.0 - _dash_left / _stats.dodge_seconds
+	var done: float = 1.0 - _dash_left / _dash_length
 	if _dash_shots > 0 and done >= float(total - _dash_shots) / total:
 		_dash_shots -= 1
 		var strength: float = 2.0 * run.weapon(PRIMARY).get("least", 0.5)  # nothing you hold is full in a dash
@@ -735,19 +804,32 @@ func _touch_enemies() -> void:
 		if enemy not in _dash_touched:
 			_dash_touched.append(enemy)
 			attacks.passives.touched(enemy, _dash_way)
+			attacks.specials.touched(enemy)
 			if not effects.is_empty() and is_instance_valid(enemy) and not enemy.vitals.is_dead():
 				deal(Hit.new(0.0, effects, run.cooking.lasting("dessert")), enemy)
 
 
 ## Does nothing, and keeps the potion, if it would be wasted.
 func _drink() -> void:
-	var twice := run.cooking.has_mix("drink", "hot_toddy")
-	var useful := twice or vitals.health < vitals.max_health or run.stat("potion_shield") > vitals.shield or not run.cooking.effects("drink").is_empty()
+	var useful := run.cooking.has_mix("drink", "hot_toddy") or attacks.specials.wants_potion() or vitals.health < vitals.max_health or run.stat("potion_shield") > vitals.shield or not run.cooking.effects("drink").is_empty()
 	if useful and run.use_potion():
-		vitals.heal(run.stat("potion_heal"))
-		vitals.shield = maxf(vitals.shield, run.stat("potion_shield"))
-		if twice:
-			_twice = int(Data.twists.recipes.hot_toddy.attacks)
+		_swallow()
+		attacks.specials.drank()
+
+
+## The second cup of a Hot Chocolate, which costs nothing.
+func sip() -> void:
+	Feel.sound("block", 1.6)
+	Feel.effect("puff", self, Vector2(0, -30), COCOA.lightened(0.4), 0.0, 0.7)
+	_swallow()
+	attacks.specials.drank(true)
+
+
+func _swallow() -> void:
+	vitals.heal(run.stat("potion_heal"))
+	vitals.shield = maxf(vitals.shield, run.stat("potion_shield"))
+	if run.cooking.has_mix("drink", "hot_toddy"):
+		_twice = int(Data.twists.recipes.hot_toddy.attacks)
 
 
 func take_hit(hit: Hit) -> float:
@@ -775,6 +857,7 @@ func take_hit(hit: Hit) -> float:
 	if done > 0.0:
 		_suffer(hit, _shares(hit))
 		attacks.passives.hurt()
+		attacks.specials.hurt(done)
 		_hurt_shown = Data.moves.get(run.chef, {}).get("hurt", {}).get("seconds", 0.0)
 	return done
 

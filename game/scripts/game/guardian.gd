@@ -14,6 +14,12 @@ const Wave := preload("res://scripts/game/wave.gd")
 const Noodles := preload("res://scripts/game/noodles.gd")
 const HotPan := preload("res://scripts/game/hot_pan.gd")
 const Scraps := preload("res://scripts/game/scraps.gd")
+const Slick := preload("res://scripts/game/slick.gd")
+const CakeDoll := preload("res://scripts/game/cake_doll.gd")
+const DateBomb := preload("res://scripts/game/date_bomb.gd")
+const Spikes := preload("res://scripts/game/spikes.gd")
+const Slabs := preload("res://scripts/game/slabs.gd")
+const Enemy := preload("res://scripts/game/enemy.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const PUFFBALL := preload("res://art/effects/puffball.png")
 const PEARL := preload("res://art/effects/pearl.png")
@@ -28,6 +34,12 @@ const SHADE := Color(0.55, 0.7, 1.4, 0.55)
 const SUGAR := Color(1.0, 0.72, 0.3)
 const GLOW := Color(1.0, 0.88, 0.6, 0.5)
 const SCRAPS := 7
+const PEA := Color(0.62, 0.78, 0.42, 0.95)
+const VINE := Color(0.55, 0.85, 0.35)
+const MINT := Color(0.65, 1.0, 0.8)
+const COCOA := Color(0.5, 0.28, 0.17)
+const EYES := Color(1.0, 1.0, 0.55)
+const SOAKED := Color(1.7, 1.35, 0.7)
 
 var recipe: String
 var shell_left := 0.0  # seconds that sugar is around it
@@ -38,6 +50,15 @@ var _run_up := 0.0  # seconds it has been running, for Trail Mix
 var _later: Array = []  # [seconds, what to do]
 var _mine: Array[Node] = []  # goes with it
 var _time := 0.0
+var _paint := Color.WHITE  # for one that borrows the look of another
+var _fog: SwingMarker
+var _row := 0.0  # which rows it hits first, for Tomato Salad
+var _from := Vector2.ZERO  # where this dash started, for Prickly Pear Sorbet
+var _serves := false  # a tart is about to be served
+var _height := 0.0  # above its shadow, for Meringue
+var _fallen := false
+var _soaked := 0.0  # what you did to a glowing Bread Pudding
+var _has_risen := false
 
 
 func setup(kind: String, health_factor: float, _elite: bool = false) -> void:
@@ -48,6 +69,7 @@ func setup(kind: String, health_factor: float, _elite: bool = false) -> void:
 	_kind = _stats.look
 	_moves = Data.moves.get(_kind, {})
 	_size = SIZE
+	_paint = Color(str(_stats.get("paint", "#ffffff")))
 
 
 func _ready() -> void:
@@ -62,9 +84,13 @@ func ingredient() -> String:
 
 ## Whatever it started stops with it.
 func _on_vitals_died() -> void:
+	if _rises():
+		return
+	if is_instance_valid(target) and target.get("slices") != null:
+		target.slices = 0
 	_later.clear()
 	for node in _mine:
-		if is_instance_valid(node):
+		if is_instance_valid(node) and node is not Enemy:  # those wither
 			node.queue_free()
 	super()
 
@@ -95,10 +121,10 @@ func _act(to_target: Vector2, delta: float) -> void:
 	match state:
 		State.CHASE:
 			if _walk(to_target, delta):
-				_leaps = 2 if angry else 1
+				_leaps = int(_stats.get("leaps", 1)) + int(angry)
 				_wind_up(_stats.windup)
 		State.WINDUP:
-			if _state_left > LOCKED:
+			if _state_left > LOCKED and recipe != "gingerbread":  # its doubles can't follow you either
 				facing = to_target.normalized()
 				marker.rotation = facing.angle()
 			if _state_left <= 0.0:
@@ -106,7 +132,10 @@ func _act(to_target: Vector2, delta: float) -> void:
 				if state == State.WINDUP:
 					_finish_attack()
 		State.ROLL:
-			_leap()
+			match recipe:
+				"spiced_nuts": _run(delta)
+				"meringue": _fly()
+				_: _leap()
 		State.DIZZY, State.OPEN:
 			if _state_left <= 0.0:
 				state = State.CHASE
@@ -467,6 +496,10 @@ func _do_creme_brulee() -> void:
 
 
 func take_hit(hit: Hit) -> float:
+	if _is_soaking() and hit.damage > 0.0:
+		_soaked += hit.damage
+		hit = hit.times(_stats.takes)
+		Feel.effect("orb", self, Vector2(randf_range(-20, 20), -30), SUGAR)
 	if shell_left <= 0.0 or hit.damage <= 0.0:
 		return super(hit)
 	shell_left = 0.0
@@ -513,7 +546,11 @@ func _start_leap() -> void:
 
 func _leap() -> void:
 	velocity = facing * Data.pixels(_stats.leap_speed)
-	if not _has_hit:
+	if not _has_hit and recipe == "stuffed_dates":
+		_has_hit = _hurt(global_position, _stats.leap_radius + 30.0, 0.3)
+		if _has_hit:
+			_hand_over()
+	elif not _has_hit:
 		_has_hit = _hurt(global_position, _stats.leap_radius + 30.0, 1.2, 200)
 	if _state_left > 0.0:
 		return
@@ -521,6 +558,8 @@ func _leap() -> void:
 	_leaps -= 1
 	if recipe == "creme_brulee":
 		shell_left = _stats.shell
+	elif recipe == "prickly_pear_sorbet":
+		_leave_spikes()
 	if _leaps > 0:
 		_wind_up(_stats.windup * 0.8)
 	else:
@@ -549,6 +588,548 @@ func _do_hot_toddy() -> void:
 	echo.add_child(shade)
 
 
+# Ratatouille: a splash, a ring and a rolling tomato, and then all three again in a row.
+
+func _begin_ratatouille() -> void:
+	match _attacks % 4:
+		0: marker.radius = 16.0
+		1:
+			marker.radius = 14.0
+			marker.spokes = int(_stats.shots) + 2 * int(angry)
+		2:
+			marker.radius = Data.pixels(_stats.width)
+			marker.lane = Data.pixels(_stats.reach)
+		3: marker.radius = 60.0
+
+
+func _do_ratatouille() -> void:
+	match _attacks % 4:
+		0: _splash_garlic()
+		1: _ring_of_onion(0.0)
+		2: _roll_tomato(facing)
+		3:
+			_splash_garlic()
+			_later.append([_stats.apart, func() -> void: _ring_of_onion(0.5)])
+			_later.append([_stats.apart * 1.2, func() -> void:
+				var way := global_position.direction_to(target.global_position)
+				var omen := _omen(global_position, 0.6, _stats.width, _roll_tomato.bind(way))
+				omen.marker.lane = Data.pixels(_stats.reach)
+				omen.rotation = way.angle()])
+
+
+func _splash_garlic() -> void:
+	Feel.sound("throw")
+	var spot := _inside(target.global_position)
+	_throw(Data.icon("garlic"), _hands(), spot, 0.75, _stats.radius, func() -> void:
+		_boom(spot, _stats.radius, "splash", 46.0, Color(0.95, 0.9, 1.0))
+		_hurt(spot, _stats.radius, 1.0, 80))
+
+
+func _ring_of_onion(turned: float) -> void:
+	Feel.sound("throw", 0.8)
+	var amount := int(_stats.shots) + 2 * int(angry)
+	for i in amount:
+		_shoot(global_position, facing.rotated(TAU * (i + turned) / amount), _stats.shot_speed, Data.icon("onion"))
+
+
+func _roll_tomato(way: Vector2) -> void:
+	Feel.sound("throw", 0.6)
+	_shoot(global_position, way, 1100, Data.icon("tomato"), Data.pixels(_stats.width) * 0.8)
+
+
+# Roast Carrots: glaze on the floor, and then a shove that sends you much further if you stand in it.
+
+func _begin_roast_carrots() -> void:
+	if _attacks % 2 == 1:
+		marker.radius = Data.pixels(_stats.shove_width)
+		marker.lane = Data.pixels(_stats.shove_reach)
+
+
+func _do_roast_carrots() -> void:
+	if marker.lane > 0.0:
+		Feel.sound("dash", 0.6)
+		Feel.effect("slash", self, Vector2(0, -12), SUGAR, facing.angle(), 3.0)
+		var along := (target.global_position - global_position).rotated(-marker.rotation)
+		if along.x > 0.0 and along.x <= marker.lane and absf(along.y) <= marker.radius + 8.0 and target.take_hit(Hit.new(_damage)) > 0.0:
+			var is_on := _mine.any(func(node: Variant) -> bool: return is_instance_valid(node) and node is Slick and node.holds(target.global_position))
+			target.fling(facing * Data.pixels(_stats.shove_on_slick if is_on else _stats.shove))
+		return
+	Feel.sound("throw")
+	for i in int(_stats.slicks) + int(angry):
+		var spot := _near_target(210.0 * i)
+		_throw(Data.icon("carrot"), _hands(), spot, 0.7, _stats.slick_radius * 0.5, func() -> void:
+			_hurt(spot, _stats.slick_radius * 0.5, 0.5)
+			var there := _mine.filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Slick and not node.is_queued_for_deletion())
+			if there.size() >= int(_stats.most):
+				there[0].queue_free()
+			var slick := Slick.new()
+			slick.setup(spot, target, Data.pixels(_stats.slick_radius), _stats.slick_seconds)
+			_put(slick))
+
+
+# Pea Soup: hides in its own fog. Only its eyes show, and what it's about to do.
+
+func _do_pea_soup() -> void:
+	_fan_out(global_position, facing, marker.spokes, _stats.fan, _stats.shot_speed, Data.icon("peas"))
+	if angry:
+		_later.append([_stats.again, func() -> void:
+			_fan_out(global_position, global_position.direction_to(target.global_position), int(_stats.shots) - 1, _stats.fan, _stats.shot_speed, Data.icon("peas"))])
+
+
+func _begin_pea_soup() -> void:
+	_aim_fan()
+
+
+func _is_hidden() -> bool:
+	return recipe == "pea_soup" and state != State.DIZZY and not _is_gone()
+
+
+func _spread_fog() -> void:
+	if _fog == null:
+		_fog = SwingMarker.new()
+		_fog.style = SwingMarker.FOG
+		_fog.color = PEA
+		_fog.z_index = 1
+		add_child(_fog)
+	_fog.radius = move_toward(_fog.radius, Data.pixels(_stats.fog) if _is_hidden() else 1.0, 6.0)
+	sprite.modulate.a = 0.0 if _is_hidden() and _flash <= 0.0 else 1.0
+	$Shadow.visible = not _is_hidden()
+
+
+# Honey Cake: ties you to a cake that looks like you, and hits that.
+
+func _do_honey_cake() -> void:
+	Feel.sound("throw")
+	var spot := _near_target(150.0)
+	_throw(Data.icon("honey"), _hands(), spot, 0.7, _stats.radius, func() -> void:
+		_hurt(spot, _stats.radius, 0.4)
+		var doll := CakeDoll.new()
+		doll.setup(spot, target, Data.pixels(_stats.rope))
+		_put(doll)
+		_slam_doll(doll, int(_stats.slams) + int(angry)))
+
+
+func _slam_doll(doll: CakeDoll, times: int) -> void:
+	_omen(doll.global_position, _stats.slam_after, _stats.slam_radius, func() -> void:
+		if not is_instance_valid(doll):
+			return
+		_boom(doll.global_position, _stats.slam_radius, "dirt", 26.0)
+		if doll.is_tied:
+			target.take_hit(Hit.new(roundf(_damage * 0.8)))
+		else:
+			_hurt(doll.global_position, _stats.slam_radius, 0.8)
+		if times > 1:
+			_slam_doll(doll, times - 1)
+		else:
+			doll.queue_free())
+
+
+# Tomato Salad: takes root, and hits every other row of the room. Then the ones in between.
+
+func _begin_tomato_salad() -> void:
+	marker.radius = 60.0
+
+
+func _do_tomato_salad() -> void:
+	for i in (int(_stats.rounds) + int(angry)):
+		_later.append([i * _stats.apart, _warn_rows.bind(i % 2)])
+
+
+## The first rows always have you in one of them.
+func _warn_rows(odd: int) -> void:
+	if odd == 0:
+		_row = target.global_position.y
+	var high := Data.pixels(_stats.row)
+	var middle: Vector2 = target.room_centre
+	var y := fposmod(_row - middle.y + FLOOR_HALF.y + high * odd, high * 2.0) - FLOOR_HALF.y - high * 2.0
+	while y <= FLOOR_HALF.y + high:
+		var spot := middle + Vector2(-FLOOR_HALF.x, y)
+		if absf(y) <= FLOOR_HALF.y + high * 0.4:
+			var omen := _omen(spot, _stats.warns, _stats.row / 2.0, func() -> void:
+				for i in 5:
+					Feel.effect("dirt", self, spot + Vector2(FLOOR_HALF.x * 2.0 * (i + 0.5) / 5.0, 0) - global_position, VINE, 0.0, 0.8)
+				if absf(target.global_position.y - spot.y) <= high / 2.0:
+					target.take_hit(Hit.new(_damage)))
+			omen.marker.lane = FLOOR_HALF.x * 2.0
+		y += high * 2.0
+	_later.append([_stats.warns, func() -> void: Feel.sound("explode", 1.2)])
+
+
+# Garden Tonic: grows plants that heal it until you cut them down.
+
+func _do_garden_tonic() -> void:
+	var there := _mine.filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Enemy and not node.is_queued_for_deletion())
+	if _attacks % 3 == 1:
+		for i in mini(int(_stats.plants), int(_stats.most) - there.size()):
+			var plant: Node2D = spawn.call("sprout", _free_spot(Vector2.from_angle(randf() * TAU), 260))
+			plant.mother = self
+			plant.heals = _stats.heals
+			_mine.append(plant)
+			died.connect(plant.wither)
+	for i in int(_stats.lobs) + int(angry):
+		_later.append([i * _stats.apart, func() -> void:
+			var spot := _inside(target.global_position)
+			Feel.sound("throw", 1.2)
+			_throw(Data.icon("lemon"), _hands(), spot, 0.75, _stats.radius, func() -> void:
+				_boom(spot, _stats.radius, "splash", 46.0, Color(1.0, 0.95, 0.35))
+				_hurt(spot, _stats.radius, 0.8, 60))])
+
+
+# Curry: heats the floor in a pattern, and stomps.
+
+func _begin_curry() -> void:
+	marker.radius = 50.0
+
+
+func _do_curry() -> void:
+	Feel.sound("block", 0.5)
+	var grid := Data.pixels(_stats.grid)
+	var middle := target.global_position
+	var spots: Array[Vector2] = [middle]
+	for x in range(-3, 4):
+		for y in range(-3, 4):
+			if (x != 0 or y != 0) and (x + y) % 2 == 0:
+				spots.append(middle + Vector2(x, y) * grid)
+	var most := int(_stats.tiles) + 6 * int(angry)
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(middle) < b.distance_squared_to(middle))
+	for spot in spots.slice(0, most * 2 - 1):
+		if _inside(spot) != spot:
+			continue
+		_omen(spot, _stats.heats, _stats.radius, func() -> void:
+			_boom(spot, _stats.radius)
+			_hurt(spot, _stats.radius, 1.0, 60)
+			var flame := Flame.new()
+			flame.setup(target, roundf(_damage * 0.4), Data.pixels(_stats.radius) * 0.6, 0.2, _stats.burns)
+			flame.position = spot
+			_put(flame))
+
+
+# Stuffed Dates: jumps at you to hand you a bomb. Touch it, and it has it back.
+
+func _begin_stuffed_dates() -> void:
+	_aim_leap()
+
+
+func _do_stuffed_dates() -> void:
+	_start_leap()
+
+
+func _hand_over() -> void:
+	if _mine.any(func(node: Variant) -> bool: return is_instance_valid(node) and node is DateBomb and not node.is_queued_for_deletion()):
+		return
+	var bomb := DateBomb.new()
+	bomb.setup(target, _stats.fuse, Data.pixels(_stats.touch), _stats.again, func() -> Array: return [target, self], func(spot: Vector2, _passes: int) -> void:
+		_boom(spot, _stats.blast)
+		if bomb.carrier == self and not _is_gone():
+			vitals.damage(_stats.own_damage)
+			_attacks = 0
+			_leaps = 0
+			state = State.DIZZY
+			_state_left = _stats.tired_seconds
+		_hurt(spot, _stats.blast, 1.5, 200))
+	_put(bomb)
+
+
+# Prickly Pear Sorbet: dashes right through where you are, again and again, and leaves spikes.
+
+func _begin_prickly_pear_sorbet() -> void:
+	_from = global_position
+	_aim_leap()
+
+
+func _do_prickly_pear_sorbet() -> void:
+	_from = global_position
+	_start_leap()
+
+
+func _leave_spikes() -> void:
+	if _from.distance_to(global_position) < Data.TILE_PIXELS:
+		return
+	var spikes := Spikes.new()
+	spikes.prey = target
+	spikes.setup(_from, global_position, _stats.spikes, Data.pixels(_stats.touch), 0.6, func(victim: Node2D) -> void:
+		victim.take_hit(Hit.new(roundf(_damage * 0.6)).of("cold", true)))
+	_put(spikes)
+
+
+# Spiced Nuts: runs at you, faster and harder the longer it runs. It can't turn well, and a wall stops it.
+
+func _begin_spiced_nuts() -> void:
+	marker.radius = Data.pixels(_stats.radius)
+	marker.lane = 260.0
+
+
+func _do_spiced_nuts() -> void:
+	Feel.sound("dash", 0.6)
+	state = State.ROLL
+	_state_left = _stats.runs
+	_run_up = 0.0
+	_has_hit = false
+
+
+func _run(delta: float) -> void:
+	_run_up += delta
+	var share := clampf(_run_up / _stats.ramp, 0.0, 1.0)
+	var off := facing.angle_to(global_position.direction_to(target.global_position))
+	facing = facing.rotated(clampf(off, -_stats.turn * delta, _stats.turn * delta))
+	velocity = facing * Data.pixels(lerpf(_stats.run_speed, _stats.top_speed * (1.15 if angry else 1.0), share))
+	if not _has_hit and _hurt(global_position, _stats.radius + 25.0, lerpf(0.6, 1.7, share), lerpf(80, 420, share)):
+		_has_hit = true
+		_state_left = minf(_state_left, 0.25)
+	var crashed := test_move(global_transform, facing * 6.0)
+	if crashed and share > 0.35:
+		Feel.crashed()
+		_attacks = 0
+		state = State.DIZZY
+		_state_left = _stats.tired_seconds
+	elif crashed or _state_left <= 0.0:
+		_finish_attack()
+
+
+# Mole: whatever it does happens two seconds later. So remember where you've been.
+
+func _do_mole() -> void:
+	for i in int(_stats.marks) + 2 * int(angry):
+		_later.append([i * _stats.apart, func() -> void:
+			var spot := _inside(target.global_position)
+			Feel.sound("throw", 0.7)
+			_omen(spot, _stats.late, _stats.radius, func() -> void:
+				_boom(spot, _stats.radius, "splash", 46.0, COCOA)
+				_hurt(spot, _stats.radius, 1.0, 100))])
+
+
+# Mint Tea: a cup that slows you down, and then it pours where you'll be.
+
+func _do_mint_tea() -> void:
+	var spot := _inside(target.global_position)
+	Feel.sound("throw", 0.9)
+	_throw(Data.icon("ice"), _hands(), spot, 0.75, _stats.radius, func() -> void:
+		_boom(spot, _stats.radius, "splash", 46.0, MINT)
+		if _hurt(spot, _stats.radius, 0.4):
+			target.tire(_stats.slows, _stats.slow))
+	for i in int(_stats.marks) + int(angry):
+		_later.append([0.8 + i * _stats.apart, func() -> void:
+			var next := _inside(target.global_position + target.velocity * _stats.lands)
+			_throw(Data.icon("lemon"), next + Vector2(0, -260), next, _stats.lands, _stats.mark_radius, func() -> void:
+				_boom(next, _stats.mark_radius, "splash", 46.0, MINT)
+				_hurt(next, _stats.mark_radius, 0.9, 60))])
+
+
+# Croque Madame: two halves close around you. Get out at the open ends.
+
+func _do_croque_madame() -> void:
+	var angle := [0.0, PI / 2.0].pick_random() as float
+	for i in int(_stats.presses) + int(angry):
+		_later.append([i * _stats.apart, _close.bind(angle + PI / 2.0 * i)])
+
+
+func _close(angle: float) -> void:
+	var spot := _inside(target.global_position)
+	var half := Data.pixels(_stats.slab)
+	var slabs := Slabs.new()
+	slabs.setup(spot, angle, half, Data.pixels(_stats.gap), Data.pixels(_stats.thick), _stats.closes)
+	_put(slabs)
+	var across := Vector2.from_angle(angle)
+	var along := across.orthogonal()
+	var omen := _omen(spot - along * half, _stats.closes, _stats.thick * 1.5, func() -> void:
+		Feel.sound("heavy_hit", 0.6)
+		Feel.effect("spark", self, spot - global_position, Color(1.0, 0.8, 0.3), 0.0, 4.0)
+		var off: Vector2 = target.global_position - spot
+		if absf(off.dot(across)) <= Data.pixels(_stats.thick * 1.5) and absf(off.dot(along)) <= half and target.take_hit(Hit.new(roundf(_damage * 1.2))) > 0.0:
+			target.hold(0.4))
+	omen.marker.lane = half * 2.0
+	omen.rotation = along.angle()
+
+
+# Strawberry Tart: every slice that hits you stays on you, and five are served. A dash shakes them off.
+
+func _begin_strawberry_tart() -> void:
+	_aim_fan()
+
+
+func _do_strawberry_tart() -> void:
+	_throw_slices(facing)
+	for i in 1 + int(angry):
+		_later.append([_stats.again * (i + 1), func() -> void: _throw_slices(global_position.direction_to(target.global_position))])
+
+
+func _throw_slices(way: Vector2) -> void:
+	for slice in _fan_out(global_position, way, int(_stats.shots) + 2 * int(angry), _stats.fan, _stats.shot_speed, Data.icon("strawberry")):
+		slice.on_hit = func(victim: Node2D) -> void:
+			var before: int = target.slices
+			if victim.take_hit(Hit.new(roundf(_damage * _stats.share))) > 0.0 and victim == target:
+				target.slices = before + 2
+				if target.slices >= int(_stats.slices) and not _serves:
+					_serve()
+
+
+## You're told, and there's still time to dash.
+func _serve() -> void:
+	_serves = true
+	Feel.sound("block", 0.5)
+	var omen := _omen(target.global_position, _stats.serve, 110, func() -> void:
+		_serves = false
+		if target.slices >= int(_stats.slices):
+			target.slices = 0
+			_boom(target.global_position, 110, "splash", 46.0, Color(0.95, 0.2, 0.3))
+			target.take_hit(Hit.new(roundf(_damage * _stats.serves))))
+	omen.follows = target
+
+
+# Meringue: jumps out of the picture, and only its shadow tells you where it is.
+
+func _do_meringue() -> void:
+	_leaps = int(_stats.jumps) + int(angry)
+	_jump_up()
+
+
+func _jump_up() -> void:
+	Feel.sound("dash", 0.5)
+	state = State.ROLL
+	_state_left = _stats.air + _stats.lands
+	collision_layer = 0
+	_fallen = false
+
+
+func _fly() -> void:
+	velocity = Vector2.ZERO
+	var time: float = _stats.air + _stats.lands - _state_left
+	_height = 420.0 * minf(time / 0.3, 1.0) if _state_left > 0.18 else 420.0 * _state_left / 0.18
+	if _state_left > _stats.lands:
+		var there := target.global_position - global_position
+		velocity = there.limit_length(1.0) * minf(Data.pixels(_stats.follows), there.length() / 0.1)
+	elif not _fallen:
+		_fallen = true
+		var spot := global_position
+		_omen(spot, _state_left, _stats.radius, func() -> void:
+			_boom(spot, _stats.radius, "puff", 47.0, Color(1.0, 0.98, 0.92))
+			_hurt(spot, _stats.radius, 1.2, _stats.push))
+	if _state_left > 0.0:
+		return
+	_height = 0.0
+	collision_layer = ENEMY_LAYER
+	_leaps -= 1
+	if _leaps > 0:
+		_jump_up()
+	else:
+		_finish_attack()
+
+
+# Gingerbread: suddenly there are three of it around you. Only the real one casts a shadow.
+
+func _begin_gingerbread() -> void:
+	var turn := randf() * TAU
+	var real := randi() % 3
+	Feel.effect("puff", self, Vector2.ZERO, Color(0.9, 0.75, 0.5), 0.0, 1.0)
+	for i in 3:
+		var spot := _free_spot(Vector2.from_angle(turn + TAU * i / 3.0), _stats.around)
+		if i == real:
+			global_position = spot
+			continue
+		var fake := Node2D.new()
+		fake.add_to_group("shots")
+		fake.position = spot
+		var picture: Sprite2D = sprite.duplicate()
+		picture.modulate = Color.WHITE
+		picture.frame = move_frame(_kind, _stats.cast, 0.4, spot.direction_to(target.global_position))
+		fake.add_child(picture)
+		var shown := SwingMarker.new()
+		shown.color = WARN_COLOR
+		shown.radius = Data.pixels(_stats.leap_radius)
+		shown.lane = Data.pixels(_stats.leap_speed) * _stats.leap_seconds
+		shown.share = 0.3
+		shown.z_index = -1
+		shown.rotation = spot.angle_to_point(target.global_position)
+		fake.add_child(shown)
+		_put(fake)
+		var way := spot.direction_to(target.global_position) * shown.lane
+		var jump := fake.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		jump.tween_property(shown, "share", 1.0, _stats.windup)
+		jump.tween_callback(shown.hide)
+		jump.tween_property(fake, "position", spot + way, _stats.leap_seconds)
+		jump.tween_callback(func() -> void:
+			Feel.effect("dirt", fake, Vector2.ZERO, Color(0.8, 0.5, 0.25), 0.0, 0.7)
+			fake.queue_free())
+	facing = global_position.direction_to(target.global_position)
+	marker.rotation = facing.angle()
+	_aim_leap()
+
+
+func _do_gingerbread() -> void:
+	_start_leap()
+
+
+# Bread Pudding: soaks up what you do to it while it glows, and lets it all out. So stop for a moment.
+
+func _begin_bread_pudding() -> void:
+	_soaked = 0.0
+	marker.radius = Data.pixels(_stats.radius)
+
+
+func _do_bread_pudding() -> void:
+	_boom(global_position, _stats.radius, "splash", 46.0, SUGAR)
+	_hurt(global_position, _stats.radius, 1.0, 200)
+	var amount := mini(int(_stats.shots) + int(_soaked / _stats.per_shot), int(_stats.most))
+	_soaked = 0.0
+	Feel.sound("throw", 0.6)
+	for i in amount:
+		_shoot(global_position, facing.rotated(TAU * i / amount), _stats.shot_speed, Data.icon("bread"))
+
+
+func _is_soaking() -> bool:
+	return recipe == "bread_pudding" and state == State.WINDUP
+
+
+# Hot Chocolate: throws marshmallows, and gets up once more if any of them are left. Step on them.
+
+func _do_hot_chocolate() -> void:
+	for i in int(_stats.throws) + int(angry):
+		_later.append([i * _stats.apart, func() -> void:
+			var spot := _near_target(110.0 * i)
+			Feel.sound("throw", 1.3)
+			_throw(Data.icon("sugar"), _hands(), spot, 0.8, _stats.radius, func() -> void:
+				_boom(spot, _stats.radius, "splash", 46.0, COCOA)
+				_hurt(spot, _stats.radius, 0.9, 60)
+				if _marshmallows().size() >= int(_stats.most) or _has_risen:
+					return
+				var soft := Leftover.new()
+				soft.prey = target
+				soft.setup(spot, Data.icon("sugar"), INF, func(where: Vector2) -> void:
+					Feel.sound("hit", 1.5)
+					Feel.effect("puff", self, where - global_position, Color.WHITE, 0.0, 0.5), Data.pixels(_stats.step), 0.4)
+				_put(soft))])
+
+
+func _marshmallows() -> Array:
+	return _mine.filter(func(node: Variant) -> bool: return is_instance_valid(node) and node is Leftover and not node.is_queued_for_deletion())
+
+
+## Eats what is left of them. Returns whether that was enough.
+func _rises() -> bool:
+	if recipe != "hot_chocolate" or _has_risen or _marshmallows().is_empty():
+		return false
+	_has_risen = true
+	for soft: Node2D in _marshmallows():
+		Feel.effect("puff", self, soft.global_position - global_position, Color.WHITE, 0.0, 0.5)
+		soft.queue_free()
+	vitals.health = vitals.max_health * _stats.rises
+	_later.clear()
+	state = State.OPEN
+	_state_left = 1.0
+	Feel.sound("explode", 0.6)
+	_boom(global_position, 150, "puff", 47.0, COCOA)
+	announced.emit("The marshmallows brought it back!")
+	return true
+
+
+## A spot this far from you that way, or just before the wall that is in between.
+func _free_spot(way: Vector2, away: float) -> Vector2:
+	var from: Vector2 = target.global_position
+	var to := _inside(from + way * Data.pixels(away))
+	var wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(from, to, WORLD_LAYER | ENEMY_WALL_LAYER))
+	return to if wall.is_empty() else from.move_toward(wall.position, maxf(from.distance_to(wall.position) - 22.0, 0.0))
+
+
 # How it looks.
 
 func _move() -> String:
@@ -559,6 +1140,17 @@ func _move() -> String:
 	return super()
 
 
+func _update_vitals(delta: float) -> void:
+	super(delta)
+	if _flash <= 0.0:
+		sprite.modulate *= _paint
+		if _is_soaking():
+			sprite.modulate *= Color.WHITE.lerp(SOAKED, 0.6 + 0.4 * sin(_time * 16.0))
+	sprite.position.y -= _height
+	if recipe == "pea_soup":
+		_spread_fog()
+
+
 func _move_share(move: String) -> float:
 	if move == _stats.cast:
 		return _windup_share() if state == State.WINDUP else 1.0
@@ -567,6 +1159,17 @@ func _move_share(move: String) -> float:
 
 ## Light, and scraps of the page that circle around it.
 func _draw() -> void:
+	if _is_hidden():
+		for side: float in [-1.0, 1.0]:
+			draw_circle(Vector2(side * 9.0, -30) + facing * 5.0, 7.0, Color(0.1, 0.15, 0.05))
+			draw_circle(Vector2(side * 9.0, -30) + facing * 5.0, 4.5 if fmod(_time, 2.6) > 0.12 else 1.0, EYES)
+		return
+	if _height > 30.0:  # its shadow is all you get
+		draw_set_transform(Vector2(0, 14), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 40.0 + 3.0 * sin(_time * 9.0), Color(0.05, 0.02, 0.08, 0.6))
+		draw_circle(Vector2.ZERO, 26.0, Color(0.05, 0.02, 0.08, 0.5))
+		draw_set_transform(Vector2.ZERO)
+		return
 	draw_texture_rect(LIGHT, Rect2(-62, -62, 124, 110), false, GLOW)
 	for i in SCRAPS:
 		var angle := _time * (3.4 if state == State.WINDUP else 1.6) + TAU * i / SCRAPS

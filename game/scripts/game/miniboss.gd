@@ -41,6 +41,14 @@ func stun(_seconds: float) -> void:
 	pass
 
 
+func lose_sight(_seconds: float) -> void:
+	pass
+
+
+func falls_for_decoys() -> bool:
+	return false
+
+
 func scare(_spot: Vector2, _seconds: float) -> void:
 	pass
 

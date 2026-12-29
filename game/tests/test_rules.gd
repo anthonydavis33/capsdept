@@ -693,7 +693,7 @@ func _test_twists() -> void:
 				check(Data.twist(Data.flavor_of(id, dish.id)).ingredient == id, "flavor of " + id)
 	check(forms.size() == Data.twists.forms.size() and flavors.size() == Data.twists.flavors.size(), "every form and flavor can be cooked")
 	# Every mix has to fit in its dishes, and be known after eating it.
-	check(Data.all_mixes().size() == 14 * 25 + 12, "362 mixes (%d)" % Data.all_mixes().size())
+	check(Data.all_mixes().size() == 14 * 25 + 30, "380 mixes (%d)" % Data.all_mixes().size())
 	for mix in Data.all_mixes():
 		for dish: String in Data.mix_dishes(mix):
 			var c := Pantry.fill(RunState.new()).cooking
@@ -735,7 +735,7 @@ func _test_recipes() -> void:
 		var ids := Data.mix_ingredients(id)
 		check(recipe.riddle_for in ids and recipe.riddle != "" and ids.size() in [2, 3], "%s has a riddle" % id)
 		check(not " " + str(Data.ingredients[recipe.riddle_for].name).to_lower() in " " + recipe.riddle.to_lower(), "that doesn't give it away")
-	check(names.size() == 12, "twelve recipes")
+	check(names.size() == 30, "thirty recipes")
 	for id: String in RunState.favor_ingredients():
 		check(Data.biome_of(id) != "" and id not in Data.rare(), "%s can be found" % id)
 	# Every ingredient counts, and only in its own dish.

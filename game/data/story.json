@@ -2,17 +2,29 @@
 	"foreword": "It held every recipe in every world, and kept them all alive. Then somebody tore it up. A page mended is a world remembered.",
 	"whole": "The First Cookbook is whole. Somewhere far below, a hearth that isn't yours goes warm.",
 	"chapters": [
-		{"name": "The Tide", "recipes": ["bouillabaisse", "chowder", "sticky_shell", "crab_melt"],
+		{"name": "The Tide", "sheet": 0, "recipes": ["bouillabaisse", "chowder", "sticky_shell", "crab_melt"],
 			"text": "The sea was the first soup. When its page was torn, the crabs forgot they were ever dinner."},
-		{"name": "The Hearth", "recipes": ["deviled_egg", "shakshuka", "carbonara", "stink_garden"],
+		{"name": "The Hearth", "sheet": 0, "recipes": ["deviled_egg", "shakshuka", "carbonara", "stink_garden"],
 			"text": "One fire burned in every kitchen at once. They called themselves the Table, and let it go out between two courses."},
-		{"name": "The Long Road", "recipes": ["popcorn", "trail_mix", "creme_brulee", "hot_toddy"],
-			"text": "Travelers carried the book from door to door. The last one to carry it brought it to the Critic, and asked what he thought."}
+		{"name": "The Long Road", "sheet": 0, "recipes": ["popcorn", "trail_mix", "creme_brulee", "hot_toddy"],
+			"text": "Travelers carried the book from door to door. The last one to carry it brought it to the Critic, and asked what he thought."},
+		{"name": "The Garden", "sheet": 1, "recipes": ["ratatouille", "roast_carrots", "pea_soup", "honey_cake", "tomato_salad", "garden_tonic"],
+			"text": "Every seed knew one word, and the word was grow. The Table pulled that page out by its roots. Beetrice has been shouting it at the soil ever since."},
+		{"name": "The Caravan", "sheet": 1, "recipes": ["curry", "stuffed_dates", "prickly_pear_sorbet", "spiced_nuts", "mole", "mint_tea"],
+			"text": "There was no desert, only a market so long that nobody ever saw both ends. When its page went, everyone packed up at once. The sand is all the spice they dropped."},
+		{"name": "The Bakery", "sheet": 2, "recipes": ["croque_madame", "strawberry_tart", "meringue", "gingerbread", "bread_pudding", "hot_chocolate"],
+			"text": "It was the last page they tore, because even the Table had a birthday once. The Queen baked them a cake every year. They always sent it back, and she always ate it alone."}
 	],
 	"brings": {
 		"deviled_egg": ["lantern", -540, -62], "popcorn": ["bread_shelf", -330, 290], "shakshuka": ["garden_flowers", -545, 100],
 		"chowder": ["shore_big_nets", -250, 285], "stink_garden": ["garden_mushrooms", -545, 150], "carbonara": ["cellar_cheeses", 170, 292],
 		"trail_mix": ["desert_urn", 60, 292], "hot_toddy": ["garden_pots", 548, 105], "creme_brulee": ["bakery_cookies", 120, 296],
-		"sticky_shell": ["garden_pumpkin", -180, 292], "crab_melt": ["wine_rack", 215, 290], "bouillabaisse": ["garden_big_cabbages", 545, 160]
+		"sticky_shell": ["garden_pumpkin", -180, 292], "crab_melt": ["wine_rack", 215, 290], "bouillabaisse": ["garden_big_cabbages", 545, 160],
+		"ratatouille": ["home_crate", -400, 292], "roast_carrots": ["garden_bit_2", -545, 200], "pea_soup": ["garden_bit_4", -545, -110],
+		"honey_cake": ["home_barrel", -110, 292], "tomato_salad": ["garden_rock", -20, 296], "garden_tonic": ["garden_bit_1", 548, 215],
+		"curry": ["desert_spice_sacks", 330, 292], "stuffed_dates": ["desert_sandstone", 20, 292], "prickly_pear_sorbet": ["desert_cacti", 545, -110],
+		"spiced_nuts": ["desert_bit_3", 285, 296], "mole": ["desert_skull", 400, 296], "mint_tea": ["shore_clamshell", 548, -160],
+		"croque_madame": ["bakery_flour", 440, 292], "strawberry_tart": ["bakery_cupcake", -60, 292], "meringue": ["bakery_gumdrops", -440, 296],
+		"gingerbread": ["bakery_candy_canes", -545, -215], "bread_pudding": ["bakery_bit_2", -290, 296], "hot_chocolate": ["candles", 548, -225]
 	}
 }

@@ -1,6 +1,6 @@
 extends "res://tests/scene_test.gd"
 ## The guardians of torn pages, and the rooms they are in. Must print GUARDIANS OK.
-## "-- --part=fights" or "pages" does half of it.
+## "-- --part=fights", "tricks" or "pages" does only that.
 
 const Data := preload("res://scripts/core/data.gd")
 const RunState := preload("res://scripts/core/run_state.gd")
@@ -13,6 +13,11 @@ const HotPan := preload("res://scripts/game/hot_pan.gd")
 const Imp := preload("res://scripts/game/imp.gd")
 const Leftover := preload("res://scripts/game/leftover.gd")
 const Wave := preload("res://scripts/game/wave.gd")
+const Omen := preload("res://scripts/game/omen.gd")
+const Slick := preload("res://scripts/game/slick.gd")
+const CakeDoll := preload("res://scripts/game/cake_doll.gd")
+const DateBomb := preload("res://scripts/game/date_bomb.gd")
+const Spikes := preload("res://scripts/game/spikes.gd")
 const Loot := preload("res://scripts/core/loot.gd")
 
 var save := "user://test_guardians.json"
@@ -31,10 +36,13 @@ func _run() -> void:
 	if part != "pages":
 		main._start_plan(FloorPlan.kitchen(), FloorPlan.PRACTICE_CELL)
 		await frames(3)
+	if not part in ["pages", "tricks"]:
 		for recipe: String in Data.guardians:
 			await _test_fight(recipe)
 		await _test_tricks()
-	if part != "fights":
+	if not part in ["fights", "pages"]:
+		await _test_new_tricks()
+	if not part in ["fights", "tricks"]:
 		await _test_page_room()
 		await _test_rumor()
 		await _test_kitchen()
@@ -139,6 +147,214 @@ func _test_tricks() -> void:
 	main.player.global_position = at(0.6, 0)
 	await frames(12)
 	check(main.player.global_position.x > at(1.5, 0).x and main.player.vitals.health < main.player.vitals.max_health, "you don't (%.1f)" % ((main.player.global_position.x - main.room.position.x) / TILE))
+
+
+func full() -> bool:
+	return main.player.vitals.health == main.player.vitals.max_health
+
+
+func things(script: GDScript) -> Array:
+	return get_nodes_in_group("shots").filter(func(node: Node) -> bool: return node.get_script() == script and not node.is_queued_for_deletion())
+
+
+## One that does nothing by itself.
+func calm(recipe: String, spot: Vector2, you: Vector2) -> Guardian:
+	var foe := await guardian(recipe, spot, you)
+	foe.asleep = 1000.0
+	foe.facing = foe.global_position.direction_to(you)
+	return foe
+
+
+func _test_new_tricks() -> void:
+	# You slide on glaze, and a shove on it sends you further.
+	var foe := await calm("roast_carrots", at(-9, 0), at(-6, 0))
+	var went: Array[float] = []
+	for on_slick: bool in [false, true]:
+		main.player.global_position = at(-6, 0)
+		main.player.vitals.heal(1000.0)
+		main.player._hurt_safe = 0.0
+		main.player._safe_left = 0.0
+		if on_slick:
+			var slick := Slick.new()
+			slick.setup(at(-6, 0), main.player, Data.pixels(150), 8.0)
+			foe._put(slick)
+		await frames(2)
+		foe.marker.lane = 1000.0
+		foe.marker.radius = 60.0
+		foe._do_roast_carrots()
+		await frames(60)
+		went.append(main.player.global_position.x - at(-6, 0).x)
+	check(went[0] > 40.0 and went[1] > went[0] * 1.8, "a shove goes further on glaze (%s)" % [went])
+	# It can't be seen in its fog, until it's tired.
+	foe = await guardian("pea_soup", at(0, 0), at(-6, 0))
+	await frames(5)
+	check(foe.sprite.modulate.a == 0.0, "hidden in the fog")
+	foe.state = Guardian.State.DIZZY
+	foe._state_left = 1.0
+	await frames(3)
+	check(foe.sprite.modulate.a == 1.0, "but not when it's tired")
+	# What hits the cake hits you, unless the honey snaps.
+	for far: bool in [false, true]:
+		foe = await calm("honey_cake", at(4, -4), at(-3, 0))
+		var doll := CakeDoll.new()
+		doll.setup(at(-6, 0), main.player, Data.pixels(360))
+		foe._put(doll)
+		foe._slam_doll(doll, 1)
+		if far:
+			main.player.global_position = at(3, 0)
+		await frames(5)
+		await shot("trick_honey_cake")
+		await frames(70)
+		check(full() == far, "the cake hurts you%s" % (" no more" if far else ""))
+	# Its rows leave the ones in between free.
+	foe = await calm("tomato_salad", at(0, -5), at(-6, 0))
+	foe._warn_rows(0)
+	await frames(2)
+	await shot("trick_tomato_salad")
+	main.player.global_position = at(-6, 0) + Vector2(0, Data.pixels(140))
+	await frames(70)
+	check(full(), "the next row is free")
+	foe._warn_rows(1)
+	await frames(70)
+	check(not full(), "until it's their turn")
+	# Its plants heal it, and wither with it.
+	foe = await calm("garden_tonic", at(0, 0), at(-6, 0))
+	foe.vitals.health = foe.vitals.max_health * 0.5
+	var health := foe.vitals.health
+	foe._attacks = 1
+	foe._do_garden_tonic()
+	await frames(240)
+	check(foe.vitals.health > health, "plants heal it")
+	foe.vitals.kill()
+	await frames(50)
+	check(main.room.enemies.is_empty(), "and wither when it dies (%d)" % main.room.enemies.size())
+	# Between the hot spots, nothing happens.
+	foe = await calm("curry", at(4, -4), at(-3, 0))
+	foe._do_curry()
+	main.player.global_position += Vector2(Data.pixels(170), 0)
+	await frames(75)
+	check(full(), "there's a way between the heat")
+	# Give the bomb back.
+	foe = await calm("stuffed_dates", at(0, 0), at(-6, 0))
+	foe._hand_over()
+	await frames(40)
+	var bomb: DateBomb = things(DateBomb)[0]
+	check(bomb.carrier == main.player, "you have the bomb")
+	main.player.global_position = at(-1, 0)
+	await frames(3)
+	check(bomb.carrier == foe, "now it has it")
+	main.player.global_position = at(-8, 0)
+	health = foe.vitals.health
+	await frames(140)
+	check(full() and foe.vitals.health < health and foe.is_weak(), "it goes off in its own hands")
+	# Its spikes hurt, but don't stop you.
+	foe = await calm("prickly_pear_sorbet", at(4, -4), at(-6, 0))
+	foe._from = at(-3, 5)
+	foe.global_position = at(-3, -5)
+	foe._leave_spikes()
+	key(KEY_D, true)
+	await frames(50)
+	key(KEY_D, false)
+	check(not full() and main.player.global_position.x > at(-2.5, 0).x, "walking through spikes hurts")
+	# It runs into walls.
+	foe = await calm("spiced_nuts", at(0, 5), at(-6, -5))
+	foe.asleep = 0.0
+	foe.facing = Vector2.RIGHT
+	foe._stats = foe._stats.duplicate()
+	foe._stats.turn = 0.0
+	foe._do_spiced_nuts()
+	await frames(150)
+	check(foe.is_weak(), "a wall stops it for a while")
+	# Mole lands late, where you were.
+	foe = await calm("mole", at(4, -4), at(-6, 0))
+	foe._do_mole()
+	await frames(100)
+	check(full() and things(Omen).size() == 5, "five marks, and nothing yet")
+	await frames(25)
+	check(not full(), "after two seconds they land")
+	# Cold tea makes you slow.
+	foe = await calm("mint_tea", at(4, -4), at(-6, 0))
+	foe._do_mint_tea()
+	await frames(50)
+	check(main.player._tired_left > 0.0, "tea slows you down")
+	# Out at the open ends.
+	for out: bool in [true, false]:
+		foe = await calm("croque_madame", at(4, -4), at(-6, 0))
+		foe._close(0.0)
+		await frames(20)
+		await shot("trick_croque_madame")
+		if out:
+			main.player.global_position += Vector2(0, 260)
+		await frames(50)
+		check(full() == out, "the sandwich closes%s" % (" without you" if out else ""))
+	# A dash shakes the slices off.
+	for dashes: bool in [true, false]:
+		foe = await calm("strawberry_tart", at(4, -4), at(-6, 0))
+		main.player.slices = 5
+		foe._serve()
+		await frames(20)
+		await shot("trick_strawberry_tart")
+		if dashes:
+			main.player.dodge_wait = 0.0
+			key(KEY_D, true)
+			await tap(KEY_SPACE)
+			key(KEY_D, false)
+			check(main.player.slices == 0, "a dash drops them all")
+		await frames(50)
+		check(full() == dashes, "you're served%s" % (" nothing" if dashes else ""))
+	# Nothing hits it up there.
+	foe = await guardian("meringue", at(0, 0), at(-6, 0))
+	foe._leaps = 1
+	foe._jump_up()
+	await frames(25)
+	await shot("trick_meringue")
+	check(foe.collision_layer == 0 and foe._height > 300.0, "it's out of reach")
+	await frames(80)
+	check(foe.collision_layer != 0 and foe._height == 0.0, "and it comes down again")
+	# Only the real one hurts, and it's the one with a shadow.
+	foe = await guardian("gingerbread", at(0, 0), at(-3, 0))
+	foe._cooldown = 0.0
+	for i in 60:
+		await frames(1)
+		if foe.state == Enemy.State.WINDUP:
+			break
+	await frames(20)
+	await shot("trick_gingerbread")
+	check(get_nodes_in_group("shots").size() == 2, "two doubles")
+	# Hitting it while it glows makes it worse.
+	var bread: Array[int] = []
+	for hit: bool in [false, true]:
+		foe = await calm("bread_pudding", at(0, 0), at(-8, 0))
+		foe._soaked = 0.0
+		foe.state = Enemy.State.WINDUP
+		if hit:
+			health = foe.vitals.health
+			foe.take_hit(Hit.new(200.0))
+			check(is_equal_approx(health - foe.vitals.health, 70.0), "it takes less (%s)" % (health - foe.vitals.health))
+		foe._do_bread_pudding()
+		bread.append(get_nodes_in_group("shots").size())
+	check(bread[1] == bread[0] + 8, "and gives it back (%s)" % [bread])
+	# Any marshmallow left brings it back, once.
+	for step: bool in [true, false]:
+		foe = await calm("hot_chocolate", at(4, -4), at(-6, 0))
+		foe._do_hot_chocolate()
+		await frames(75)
+		main.player.global_position = at(-8, 5)
+		await frames(5)
+		check(foe._marshmallows().size() >= 2, "marshmallows are left (%d)" % foe._marshmallows().size())
+		if step:
+			for soft: Node2D in foe._marshmallows():
+				main.player.global_position = soft.global_position
+				await frames(30)
+			check(foe._marshmallows().is_empty(), "you can squash them")
+		foe.vitals.kill()
+		await frames(3)
+		check(foe.vitals.is_dead() == step if is_instance_valid(foe) else step, "it %s" % ("stays down" if step else "gets up again"))
+		if not step:
+			check(is_equal_approx(foe.vitals.health, foe.vitals.max_health * 0.35) and foe._marshmallows().is_empty(), "with some of its health")
+			foe.vitals.kill()
+			await frames(3)
+			check(main.room.enemies.is_empty(), "but only once")
 
 
 func _test_page_room() -> void:
@@ -275,7 +491,7 @@ func _test_kitchen() -> void:
 		cooking.known_mixes[id] = true
 	main.go_to_kitchen("")
 	await frames(5)
-	check(things.call() == 12, "twelve for all of them")
+	check(things.call() == 30, "one for each of them")
 	await shot("kitchen_full")
 	for id: String in Data.story.brings:
 		var place: Array = Data.story.brings[id]

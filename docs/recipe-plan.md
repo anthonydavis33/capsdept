@@ -1,13 +1,12 @@
 # Recipe plan, on paper
 
-Twelve recipes, torn pages, page rooms and their guardians are built, see [design.md](design.md). **Everything below is on paper**, for picking apart. The story is in [story.md](story.md).
+Thirty recipes in six chapters, torn pages, page rooms and their guardians are built, see [design.md](design.md). **Everything below is on paper**, for picking apart. The story is in [story.md](story.md).
 
 ## The shape of the book
 
 | Part | Recipes | Where you find them | Needs |
 |---|---|---|---|
-| Three chapters | 12 | any dungeon, by chance | built |
-| Three more chapters | 18 | any dungeon, by chance | nothing new |
+| Six chapters | 30 | any dungeon, by chance | built |
 | The Pressed Pages | 6 | dungeons grown from a Spore | an ingredient with a trait |
 | The Host's page | 1 | behind the big door | the whole book |
 
@@ -20,43 +19,6 @@ A run may have a page, and may not. That stays true to the end: pages never beco
 - It works as an attack against you too. If it can't be dodged, or isn't fun to dodge, it's not a recipe. This is the best test we have.
 - Its ingredients make sense as that dish, and don't all come from one biome if it can be helped.
 - It works with every weapon.
-
-## Eighteen more
-
-Effects are first ideas. All ingredients fit their dish, which is checked. "Guardian" is how it would fight you.
-
-**The Garden**
-
-| Recipe | Dish and ingredients | What it does | Guardian |
-|---|---|---|---|
-| Ratatouille | Main: Tomato, Onion, Garlic | every fourth hit repeats the last three at once | repeats its last three attacks in a row |
-| Roast Carrots | Appetizer: Carrot, Pepper, Salt | a kill leaves a slick, and enemies on it slide until a wall | turns the floor to slicks, then shoves you |
-| Pea Soup | Main: Peas, Salt, Pepper | fog around you, and enemies in it lose sight of you | hides in fog, only its eyes show |
-| Honey Cake | Dessert: Honey, Egg, Flour | dashing through an enemy ties the next one to it, and they share damage | ties you to a dummy that it hits |
-| Tomato Salad | Side: Tomato, Salt, Pepper | standing still for a second plants you: longer reach, no pushing | takes root and hits the whole room in rows |
-| Garden Tonic | Drink: Carrot, Lemon, Honey | the potion grows a plant that heals whoever stands by it, enemies too | heals at its plants until you cut them down |
-
-**The Desert**
-
-| Recipe | Dish and ingredients | What it does | Guardian |
-|---|---|---|---|
-| Curry | Main: Curry, Drumstick, Ginger | hits leave heat in the floor, which erupts when you hit nearby again | heats tiles you must not be on when it stomps |
-| Stuffed Dates | Appetizer: Date, Cheese, Almond | an enemy you hit carries a bomb, and passes it on by touching another | hands you the bomb, and you have to give it back |
-| Prickly Pear Sorbet | Dessert: Prickly Pear, Sugar, Lemon | your dash leaves a row of spikes behind it | dashes past you in patterns |
-| Spiced Nuts | Side: Almond, Curry, Ginger | the longer you walk without stopping, the harder the next hit | winds up while it runs |
-| Mole | Main: Chili, Coffee, Almond | the first hit on each enemy does nothing, and comes back double after two seconds | its hits land two seconds late |
-| Mint Tea | Drink: Ginger, Sugar, Lemon | the potion slows everything but you for three seconds | slows you, and marks where you'll be |
-
-**The Bakery**
-
-| Recipe | Dish and ingredients | What it does | Guardian |
-|---|---|---|---|
-| Croque Madame | Main: Bread, Cheese, Egg | two enemies that touch are pressed into one, with one health bar | two halves that try to close around you |
-| Strawberry Tart | Dessert: Strawberry, Flour, Butter | dashing through enemies puts slices on them, and the eighth slice serves them all | collects slices on you, and dashing drops them |
-| Meringue | Dessert: Egg, Sugar, Lemon | the dash is a jump: over shots and gaps, and landing pushes | jumps, and you watch its shadow |
-| Gingerbread | Side: Ginger, Flour, Salt | you leave a gingerbread self that enemies attack instead | three of it, and one casts a shadow |
-| Bread Pudding | Main: Bread, Egg, Honey | damage you take in two seconds comes back out with your next hit | stores what you do to it, so stop when it glows |
-| Hot Chocolate | Drink: Strawberry, Coffee, Sugar | the potion works a second time when you clear the room | gets up once more, unless you clear its marshmallows |
 
 ## The Pressed Pages: recipes that need a trait
 
@@ -101,10 +63,8 @@ This gives the end an engine: write, get beaten by your own cooking, write somet
 ## In which order
 
 1. Play what is built. Are guardians fun, and is a page a nice surprise or a nuisance?
-2. One new chapter of six, the one you like best. Each recipe with its guardian.
-3. The Pressed Pages. The traits they need are built.
-4. The other two chapters.
-5. The blank page, the Host and the Long Table.
+2. The Pressed Pages. The traits they need are built.
+3. The blank page, the Host and the Long Table.
 
 ## Still open
 

@@ -45,6 +45,7 @@ var iron := 0  # from those you already had
 var builds: Dictionary[String, Dictionary] = {}  # chef -> {"head", "handle", "temper"}, without what they start with
 var dungeon := {}  # the rules of the room you're in, see spore.gd
 var rumor := false  # someone saw a page behind the left door, so there will be one
+var rooted := 1.0  # how much further your weapons reach while Tomato Salad has you planted
 var _made: Dictionary[String, Dictionary] = {}  # weapons put together, by "head/handle"
 
 
@@ -421,27 +422,34 @@ func weapon_id(dish: String) -> String:
 
 ## Main Dish goes with the primary weapon, and Appetizer with the secondary.
 func weapon(dish: String) -> Dictionary:
-	if dish == "appetizer":
-		return Data.weapons[secondary]
-	var key := fitted("head") + "/" + fitted("handle")
+	var key := secondary if dish == "appetizer" else fitted("head") + "/" + fitted("handle")
 	if not _made.has(key):
-		_made[key] = _put_together(fitted("head"), Data.parts.handles[fitted("handle")])
-	return _made[key]
+		_made[key] = Data.weapons[secondary] if dish == "appetizer" else _put_together(fitted("head"), Data.parts.handles[fitted("handle")])
+	if rooted == 1.0:
+		return _made[key]
+	var far := "%s/%s" % [key, rooted]
+	if not _made.has(far):
+		_made[far] = _made[key].duplicate()
+		_lengthen(_made[far], rooted)
+	return _made[far]
 
 
 ## A head on a handle.
 static func _put_together(head: String, grip: Dictionary) -> Dictionary:
 	var made: Dictionary = Data.weapons[head].duplicate()
-	if grip.has("reach"):
-		for what: String in ["forward", "radius"] if made.kind == "swing" else ["range", "distance"]:
-			if made.has(what):
-				made[what] *= grip.reach
+	_lengthen(made, grip.get("reach", 1.0))
 	made.interval *= grip.get("interval", 1.0)
 	if made.has("hold"):
 		made.hold *= grip.get("interval", 1.0)
 	if grip != Data.parts.handles[Data.parts.start.handle]:
 		made.name = "%s %s" % [grip.name, made.name]
 	return made
+
+
+static func _lengthen(made: Dictionary, times: float) -> void:
+	for what: String in ["forward", "radius"] if made.kind == "swing" else ["range", "distance"]:
+		if made.has(what):
+			made[what] *= times
 
 
 ## What a chef has on their weapon: a "head", "handle" or "temper".

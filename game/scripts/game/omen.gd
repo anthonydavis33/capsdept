@@ -7,6 +7,7 @@ const COLOR := Color(1.0, 0.5, 0.12, 0.35)
 const ARC := 52.0
 
 var marker := SwingMarker.new()
+var follows: Node2D  # goes where this goes
 var _seconds: float
 var _go: Callable  # ()
 var _time := 0.0
@@ -44,6 +45,8 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var share := minf(_time / _seconds, 1.0)
 	marker.share = share
+	if is_instance_valid(follows):
+		position = follows.global_position
 	if _thrown != null:
 		_thrown.position = _from.lerp(Vector2.ZERO, share) + Vector2.UP * sin(share * PI) * ARC
 		_thrown.rotation += 9.0 * delta

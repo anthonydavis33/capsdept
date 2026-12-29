@@ -342,6 +342,7 @@ func _on_room_cleared() -> void:
 		if not plan.spore.is_empty():
 			_find_benches()
 	player.vitals.heal(run.stat("room_heal"))
+	player.attacks.specials.room_cleared()
 	if not room.info.refilled:
 		run.did({FloorPlan.Kind.BOSS: "boss", FloorPlan.Kind.MINIBOSS: "miniboss"}.get(room.info.kind, "room"))
 	var better := run.cooking.age()

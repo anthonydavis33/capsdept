@@ -22,6 +22,7 @@ const Cream := preload("res://scripts/game/cream.gd")
 const Zap := preload("res://scripts/game/zap.gd")
 const Flavors := preload("res://scripts/game/flavors.gd")
 const Passives := preload("res://scripts/game/passives.gd")
+const Specials := preload("res://scripts/game/specials.gd")
 const SHOT_SCENE := preload("res://scenes/shot.tscn")
 const LID_SCENE := preload("res://scenes/lid.tscn")
 const BOMB_SCENE := preload("res://scenes/bomb.tscn")
@@ -40,6 +41,7 @@ var player: Fighter
 var run: RunState
 var flavors := Flavors.new()
 var passives := Passives.new()
+var specials := Specials.new()
 var beats: Dictionary[String, int] = {}  # dish -> hits since the last drumbeat
 var _plain := false  # the attack that starts now goes without its forms
 var sure_crit := false  # the attack that starts now crits, from a Balanced handle
@@ -59,6 +61,8 @@ func setup(who: Fighter, state: RunState) -> void:
 	add_child(flavors)
 	passives.setup(self, who, state)
 	add_child(passives)
+	specials.setup(self, who, state)
+	add_child(specials)
 
 
 ## An attack by the player or a ghost, which only has part of the power. A plain one goes without
@@ -151,14 +155,15 @@ func make_hit(dish: String, direction: Vector2, power: float = 1.0, plain: bool 
 func strike(dish: String, hit: Hit, victim: Node2D, jumps: int, from: From = From.MAIN, been: Array[int] = []) -> void:
 	var spot := victim.global_position
 	if from != From.AFTER:
-		hit = passives.sharpen(hit, victim)
+		hit = specials.sharpen(dish, passives.sharpen(hit, victim), victim)
 	if not hit.plain:
 		mark(dish, victim)
-	player.deal(hit, victim)
+	player.deal(specials.hold_back(dish, hit, victim) if from != From.AFTER else hit, victim)
 	if from != From.AFTER:
 		passives.landed(victim, spot)
 		if dish == PRIMARY:
 			_forged(hit, victim, spot)
+		specials.landed(dish, hit, victim, spot)
 	flavors.blow_up_dust(spot)
 	if hit.plain:
 		return
@@ -441,6 +446,7 @@ func form_blast(dish: String, form: String, spot: Vector2, seconds: float, radiu
 ## Whatever finishes an enemy off, it explodes once it has been hit by an attack with that form.
 ## The explosion marks others in turn, so a crowd can go off one after the other.
 func mark(dish: String, victim: Node2D) -> void:
+	specials.mark(dish, victim)
 	if run.twist(dish, "burst") > 0.0 and not victim.has_meta("bursts"):
 		victim.set_meta("bursts", true)
 		victim.died.connect(_burst.bind(dish, victim))
